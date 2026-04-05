@@ -24,7 +24,9 @@ import {
     TableRow,
     Tabs,
     TextField,
-    Typography
+    Typography,
+    useMediaQuery,
+    useTheme
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { AdminAPI } from '../api/admin';
@@ -120,15 +122,7 @@ interface DeletePreview {
 }
 
 interface DeleteResult {
-    deleted: {
-        sessions: number;
-        gps: number;
-        can: number;
-        stability: number;
-        rotativo: number;
-        events: number;
-        violations: number;
-    };
+    deleted: Record<string, number>;
 }
 
 const formatDate = (date: string | null) => {
@@ -162,7 +156,23 @@ const statusColors: Record<string, 'success' | 'warning' | 'error' | 'default' |
     default: 'default'
 };
 
+function StatCard({ label, value, color }: { label: string; value: string | number; color?: string }) {
+    return (
+        <Card sx={{ minWidth: 0 }}>
+            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+                <Typography variant="body2" color="text.secondary" noWrap>{label}</Typography>
+                <Typography variant="h5" fontWeight="bold" color={color} sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
+                    {typeof value === 'number' ? formatNumber(value) : value}
+                </Typography>
+            </CardContent>
+        </Card>
+    );
+}
+
 export default function AdminOperationsPanel() {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
     const [organizations, setOrganizations] = useState<Organization[]>([]);
     const [selectedOrg, setSelectedOrg] = useState<string>('');
     const [loadingOrgs, setLoadingOrgs] = useState(true);
@@ -193,11 +203,9 @@ export default function AdminOperationsPanel() {
         try {
             const data = await AdminAPI.getOrganizationsList();
             setOrganizations(data as unknown as Organization[]);
-            if (data.length > 0) {
-                setSelectedOrg(data[0].id);
-            }
-        } catch (e) {
-            console.error('Error loading organizations', e);
+            if (data.length > 0) setSelectedOrg(data[0].id);
+        } catch {
+            // Error loading orgs
         } finally {
             setLoadingOrgs(false);
         }
@@ -208,8 +216,8 @@ export default function AdminOperationsPanel() {
         try {
             const data = await AdminAPI.getOperations(orgId);
             setOperationsData(data as OperationsData);
-        } catch (e) {
-            console.error('Error loading operations', e);
+        } catch {
+            // Error loading operations
         } finally {
             setLoadingData(false);
         }
@@ -220,8 +228,8 @@ export default function AdminOperationsPanel() {
             const data = await AdminAPI.getAuditLog(orgId, 100, 0);
             setAuditLogs(data.logs as unknown as AuditLog[]);
             setAuditTotal(data.total);
-        } catch (e) {
-            console.error('Error loading audit logs', e);
+        } catch {
+            // Error loading audit logs
         }
     };
 
@@ -231,8 +239,8 @@ export default function AdminOperationsPanel() {
         try {
             const data = await AdminAPI.getDeletePreview(orgId);
             setDeletePreview(data as DeletePreview);
-        } catch (e) {
-            console.error('Error loading delete preview', e);
+        } catch {
+            // Error loading preview
         } finally {
             setLoadingPreview(false);
         }
@@ -249,8 +257,8 @@ export default function AdminOperationsPanel() {
             setDeletePreview(null);
             loadOperations(selectedOrg);
             loadAuditLogs(selectedOrg);
-        } catch (e) {
-            console.error('Error deleting sessions', e);
+        } catch {
+            // Error deleting
         } finally {
             setDeleting(false);
         }
@@ -258,37 +266,38 @@ export default function AdminOperationsPanel() {
 
     if (loadingOrgs) {
         return (
-            <Box sx={{ p: 3 }}>
-                <Skeleton variant="rectangular" height={200} />
+            <Box sx={{ p: { xs: 2, md: 3 } }}>
+                <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 1 }} />
             </Box>
         );
     }
 
     return (
-        <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+        <Box sx={{ p: { xs: 1.5, sm: 2, md: 3 }, maxWidth: 1400, mx: 'auto' }}>
             {/* Header */}
-            <Box sx={{ mb: 3 }}>
-                <Typography variant="h4" fontWeight="bold" gutterBottom>
+            <Box sx={{ mb: { xs: 2, md: 3 } }}>
+                <Typography variant={isMobile ? 'h5' : 'h4'} fontWeight="bold" gutterBottom>
                     Panel de Operaciones
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Supervisión técnica de organizaciones — métricas, jobs y auditoría
+                    Supervisión técnica — métricas, jobs, sesiones y gestión de datos
                 </Typography>
             </Box>
 
             {/* Selector de Organización */}
-            <Card sx={{ mb: 3 }}>
-                <CardContent>
-                    <FormControl fullWidth sx={{ maxWidth: 400 }}>
+            <Card sx={{ mb: { xs: 2, md: 3 } }}>
+                <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+                    <FormControl fullWidth>
                         <InputLabel>Organización</InputLabel>
                         <Select
                             value={selectedOrg}
                             label="Organización"
                             onChange={(e) => setSelectedOrg(e.target.value)}
+                            size={isMobile ? 'small' : 'medium'}
                         >
                             {organizations.map((org) => (
                                 <MenuItem key={org.id} value={org.id}>
-                                    {org.name} ({org._count.Vehicle} vehículos, {org._count.User} usuarios)
+                                    {org.name} ({org._count.Vehicle}v, {org._count.User}u)
                                 </MenuItem>
                             ))}
                         </Select>
@@ -299,64 +308,47 @@ export default function AdminOperationsPanel() {
             {!selectedOrg ? (
                 <Typography color="text.secondary">Selecciona una organización</Typography>
             ) : loadingData ? (
-                <OptimizedLoadingSpinner message="Cargando datos de operaciones..." />
+                <OptimizedLoadingSpinner message="Cargando datos..." />
             ) : operationsData ? (
                 <>
-                    {/* Tabs */}
-                    <Tabs value={currentTab} onChange={(_, v) => setCurrentTab(v)} sx={{ mb: 3 }}>
+                    {/* Tabs — scrollable on mobile */}
+                    <Tabs
+                        value={currentTab}
+                        onChange={(_, v) => setCurrentTab(v)}
+                        variant="scrollable"
+                        scrollButtons="auto"
+                        allowScrollButtonsMobile
+                        sx={{ mb: { xs: 2, md: 3 }, borderBottom: 1, borderColor: 'divider' }}
+                    >
                         <Tab label="Resumen" />
                         <Tab label={`Jobs (${operationsData.jobs.recent.length})`} />
                         <Tab label={`Sesiones (${operationsData.sessions.recent.length})`} />
                         <Tab label={`Auditoría (${auditTotal})`} />
-                        <Tab label="Gestión de Datos" />
+                        <Tab label="Gestión de Datos" sx={{ color: 'error.main' }} />
                     </Tabs>
 
-                    {/* Resumen Tab */}
+                    {/* ==================== RESUMEN ==================== */}
                     {currentTab === 0 && (
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Vehículos</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalVehicles)}</Typography>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Sesiones</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalSessions)}</Typography>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">GPS</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalGpsMeasurements)}</Typography>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Estabilidad</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalStabilityEvents)}</Typography>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Rotativo</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalRotativoMeasurements)}</Typography>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Geofence Events</Typography>
-                                    <Typography variant="h3">{formatNumber(operationsData.summary.totalGeofenceEvents)}</Typography>
-                                </CardContent>
-                            </Card>
+                        <Box sx={{
+                            display: 'grid',
+                            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(4, 1fr)' },
+                            gap: { xs: 1, sm: 1.5, md: 2 }
+                        }}>
+                            <StatCard label="Vehículos" value={operationsData.summary.totalVehicles} />
+                            <StatCard label="Sesiones" value={operationsData.summary.totalSessions} />
+                            <StatCard label="GPS" value={operationsData.summary.totalGpsMeasurements} />
+                            <StatCard label="Estabilidad" value={operationsData.summary.totalStabilityEvents} />
+                            <StatCard label="Rotativo" value={operationsData.summary.totalRotativoMeasurements} />
+                            <StatCard label="Geofence" value={operationsData.summary.totalGeofenceEvents} />
 
-                            <Card sx={{ gridColumn: 'span 2' }}>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Última Ingesta</Typography>
+                            <Card sx={{ gridColumn: { xs: 'span 2', md: 'span 2' } }}>
+                                <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+                                    <Typography variant="body2" color="text.secondary">Última Ingesta</Typography>
                                     {operationsData.summary.lastIngestion ? (
                                         <>
-                                            <Typography variant="body1">{operationsData.summary.lastIngestion.fileName}</Typography>
+                                            <Typography variant="body1" noWrap sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}>
+                                                {operationsData.summary.lastIngestion.fileName}
+                                            </Typography>
                                             <Typography variant="caption" color="text.secondary">
                                                 {formatDate(operationsData.summary.lastIngestion.completedAt)}
                                             </Typography>
@@ -367,10 +359,10 @@ export default function AdminOperationsPanel() {
                                 </CardContent>
                             </Card>
 
-                            <Card sx={{ gridColumn: 'span 2' }}>
-                                <CardContent>
-                                    <Typography variant="h6" color="text.secondary">Jobs (últimos 7 días)</Typography>
-                                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
+                            <Card sx={{ gridColumn: { xs: 'span 2', md: 'span 2' } }}>
+                                <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+                                    <Typography variant="body2" color="text.secondary" gutterBottom>Jobs (7 días)</Typography>
+                                    <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                                         {Object.entries(operationsData.jobs.stats).map(([status, count]) => (
                                             <Chip
                                                 key={status}
@@ -385,84 +377,129 @@ export default function AdminOperationsPanel() {
                         </Box>
                     )}
 
-                    {/* Jobs Tab */}
+                    {/* ==================== JOBS ==================== */}
                     {currentTab === 1 && (
-                        <TableContainer component={Card}>
-                            <Table>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>Archivo</TableCell>
-                                        <TableCell>Estado</TableCell>
-                                        <TableCell>Vehículo</TableCell>
-                                        <TableCell>Creado</TableCell>
-                                        <TableCell>Completado</TableCell>
-                                        <TableCell>Sesiones</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {operationsData.jobs.recent.map((job) => (
-                                        <TableRow key={job.id} hover>
-                                            <TableCell sx={{ maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                {job.fileName}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Chip
-                                                    label={job.status}
-                                                    color={statusColors[job.status] || 'default'}
-                                                    size="small"
-                                                />
-                                            </TableCell>
-                                            <TableCell>{job.vehicleId || '-'}</TableCell>
-                                            <TableCell>{formatDate(job.createdAt)}</TableCell>
-                                            <TableCell>{formatDate(job.completedAt)}</TableCell>
-                                            <TableCell>{job.sessionIds?.length || 0}</TableCell>
+                        <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                            <TableContainer component={Card} sx={{ minWidth: { xs: 500, sm: 'auto' } }}>
+                                <Table size={isMobile ? 'small' : 'medium'}>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell>Archivo</TableCell>
+                                            <TableCell>Estado</TableCell>
+                                            {!isMobile && <TableCell>Vehículo</TableCell>}
+                                            <TableCell>Creado</TableCell>
+                                            {!isMobile && <TableCell>Completado</TableCell>}
+                                            <TableCell>Sesiones</TableCell>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                                    </TableHead>
+                                    <TableBody>
+                                        {operationsData.jobs.recent.map((job) => (
+                                            <TableRow key={job.id} hover>
+                                                <TableCell sx={{ maxWidth: { xs: 120, sm: 250 }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {job.fileName}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Chip label={job.status} color={statusColors[job.status] || 'default'} size="small" />
+                                                </TableCell>
+                                                {!isMobile && <TableCell>{job.vehicleId || '-'}</TableCell>}
+                                                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(job.createdAt)}</TableCell>
+                                                {!isMobile && <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(job.completedAt)}</TableCell>}
+                                                <TableCell>{job.sessionIds?.length || 0}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
                     )}
 
-                    {/* Sesiones Tab */}
+                    {/* ==================== SESIONES ==================== */}
                     {currentTab === 2 && (
-                        <TableContainer component={Card}>
-                            <Table>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>Vehículo</TableCell>
-                                        <TableCell>Inicio</TableCell>
-                                        <TableCell>Duración</TableCell>
-                                        <TableCell>GPS</TableCell>
-                                        <TableCell>Estabilidad</TableCell>
-                                        <TableCell>Rotativo</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {operationsData.sessions.recent.map((session) => (
-                                        <TableRow key={session.id} hover>
-                                            <TableCell>{session.vehicleName}</TableCell>
-                                            <TableCell>{formatDate(session.startTime)}</TableCell>
-                                            <TableCell>{formatDuration(session.duration)}</TableCell>
-                                            <TableCell>{formatNumber(session.gpsCount)}</TableCell>
-                                            <TableCell>{session.stabilityCount}</TableCell>
-                                            <TableCell>{session.rotativoCount}</TableCell>
+                        <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                            <TableContainer component={Card} sx={{ minWidth: { xs: 450, sm: 'auto' } }}>
+                                <Table size={isMobile ? 'small' : 'medium'}>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell>Vehículo</TableCell>
+                                            <TableCell>Inicio</TableCell>
+                                            <TableCell>Duración</TableCell>
+                                            <TableCell align="right">GPS</TableCell>
+                                            <TableCell align="right">Estab.</TableCell>
+                                            <TableCell align="right">Rot.</TableCell>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                                    </TableHead>
+                                    <TableBody>
+                                        {operationsData.sessions.recent.map((session) => (
+                                            <TableRow key={session.id} hover>
+                                                <TableCell sx={{ maxWidth: { xs: 100, sm: 200 }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {session.vehicleName}
+                                                </TableCell>
+                                                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(session.startTime)}</TableCell>
+                                                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDuration(session.duration)}</TableCell>
+                                                <TableCell align="right">{formatNumber(session.gpsCount)}</TableCell>
+                                                <TableCell align="right">{session.stabilityCount}</TableCell>
+                                                <TableCell align="right">{session.rotativoCount}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
                     )}
 
-                    {/* Gestión de Datos Tab */}
+                    {/* ==================== AUDITORÍA ==================== */}
+                    {currentTab === 3 && (
+                        <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                            <TableContainer component={Card} sx={{ minWidth: { xs: 500, sm: 'auto' } }}>
+                                <Table size={isMobile ? 'small' : 'medium'}>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell>Fecha</TableCell>
+                                            <TableCell>Acción</TableCell>
+                                            {!isMobile && <TableCell>Entidad</TableCell>}
+                                            {!isMobile && <TableCell>Usuario</TableCell>}
+                                            <TableCell>Detalles</TableCell>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {auditLogs.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={isMobile ? 3 : 5} align="center">
+                                                    Sin registros de auditoría
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : (
+                                            auditLogs.map((log) => (
+                                                <TableRow key={log.id} hover>
+                                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(log.createdAt)}</TableCell>
+                                                    <TableCell>
+                                                        <Chip label={log.action} size="small" variant="outlined" />
+                                                    </TableCell>
+                                                    {!isMobile && <TableCell>{log.entity}</TableCell>}
+                                                    {!isMobile && <TableCell>{log.userId || '-'}</TableCell>}
+                                                    <TableCell sx={{ maxWidth: { xs: 150, sm: 300 }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        {log.details}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
+                    )}
+
+                    {/* ==================== GESTIÓN DE DATOS ==================== */}
                     {currentTab === 4 && (
                         <Box>
                             {/* Action buttons */}
-                            <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
+                            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mb: 3 }}>
                                 <Button
                                     variant="contained"
                                     onClick={() => loadDeletePreview(selectedOrg)}
                                     disabled={loadingPreview || deleting}
                                     startIcon={loadingPreview ? <CircularProgress size={16} /> : undefined}
+                                    fullWidth={isMobile}
                                 >
                                     {loadingPreview ? 'Cargando...' : 'Cargar Preview'}
                                 </Button>
@@ -472,6 +509,7 @@ export default function AdminOperationsPanel() {
                                     onClick={() => setDeleteDialogOpen(true)}
                                     disabled={!deletePreview || deleting || loadingPreview}
                                     startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : undefined}
+                                    fullWidth={isMobile}
                                 >
                                     {deleting ? 'Borrando...' : 'Borrar TODAS las Sesiones'}
                                 </Button>
@@ -483,14 +521,12 @@ export default function AdminOperationsPanel() {
                                     <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
                                         Eliminación completada
                                     </Typography>
-                                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
-                                        <Typography variant="body2">Sesiones: <strong>{formatNumber(deleteResult.deleted.sessions)}</strong></Typography>
-                                        <Typography variant="body2">GPS: <strong>{formatNumber(deleteResult.deleted.gps)}</strong></Typography>
-                                        <Typography variant="body2">CAN: <strong>{formatNumber(deleteResult.deleted.can)}</strong></Typography>
-                                        <Typography variant="body2">Estabilidad: <strong>{formatNumber(deleteResult.deleted.stability)}</strong></Typography>
-                                        <Typography variant="body2">Rotativo: <strong>{formatNumber(deleteResult.deleted.rotativo)}</strong></Typography>
-                                        <Typography variant="body2">Eventos: <strong>{formatNumber(deleteResult.deleted.events)}</strong></Typography>
-                                        <Typography variant="body2">Violaciones: <strong>{formatNumber(deleteResult.deleted.violations)}</strong></Typography>
+                                    <Box sx={{ display: 'flex', gap: { xs: 1, sm: 2 }, flexWrap: 'wrap', mt: 1 }}>
+                                        {Object.entries(deleteResult.deleted)
+                                            .filter(([, val]) => (val as number) > 0)
+                                            .map(([key, val]) => (
+                                                <Chip key={key} label={`${key}: ${formatNumber(val as number)}`} size="small" variant="outlined" />
+                                            ))}
                                     </Box>
                                 </Alert>
                             )}
@@ -498,84 +534,112 @@ export default function AdminOperationsPanel() {
                             {/* Preview summary cards */}
                             {deletePreview && (
                                 <>
-                                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 3 }}>
-                                        <Card sx={{ border: '1px solid', borderColor: 'error.light', bgcolor: 'error.50' }}>
-                                            <CardContent>
+                                    <Box sx={{
+                                        display: 'grid',
+                                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                                        gap: { xs: 1.5, md: 2 },
+                                        mb: 3
+                                    }}>
+                                        <Card sx={{ border: '2px solid', borderColor: 'error.light', bgcolor: 'error.50' }}>
+                                            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
                                                 <Typography variant="subtitle1" fontWeight="bold" color="error.main" gutterBottom>
                                                     Se eliminará
                                                 </Typography>
-                                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                                                    <Typography variant="body2">Sesiones: <strong>{formatNumber(deletePreview.totals.sessions)}</strong></Typography>
-                                                    <Typography variant="body2">GPS: <strong>{formatNumber(deletePreview.totals.gps)}</strong></Typography>
-                                                    <Typography variant="body2">CAN: <strong>{formatNumber(deletePreview.totals.can)}</strong></Typography>
-                                                    <Typography variant="body2">Estabilidad: <strong>{formatNumber(deletePreview.totals.stability)}</strong></Typography>
-                                                    <Typography variant="body2">Rotativo: <strong>{formatNumber(deletePreview.totals.rotativo)}</strong></Typography>
-                                                    <Typography variant="body2">Eventos: <strong>{formatNumber(deletePreview.totals.events)}</strong></Typography>
-                                                    <Typography variant="body2">Violaciones: <strong>{formatNumber(deletePreview.totals.violations)}</strong></Typography>
+                                                <Box sx={{
+                                                    display: 'grid',
+                                                    gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: '1fr' },
+                                                    gap: 0.5
+                                                }}>
+                                                    <Typography variant="body2">{deletePreview.totals.sessions} sesiones</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.gps)} GPS</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.can)} CAN</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.stability)} estabilidad</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.rotativo)} rotativo</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.events)} eventos</Typography>
+                                                    <Typography variant="body2">{formatNumber(deletePreview.totals.violations)} violaciones</Typography>
                                                 </Box>
                                             </CardContent>
                                         </Card>
-                                        <Card sx={{ border: '1px solid', borderColor: 'success.light', bgcolor: 'success.50' }}>
-                                            <CardContent>
+                                        <Card sx={{ border: '2px solid', borderColor: 'success.light', bgcolor: 'success.50' }}>
+                                            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
                                                 <Typography variant="subtitle1" fontWeight="bold" color="success.main" gutterBottom>
                                                     Se conserva
                                                 </Typography>
-                                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                                                    <Typography variant="body2">Vehículos: <strong>{formatNumber(deletePreview.preserved.vehicles)}</strong></Typography>
-                                                    <Typography variant="body2">Usuarios: <strong>{formatNumber(deletePreview.preserved.users)}</strong></Typography>
-                                                    <Typography variant="body2">Geocercas: <strong>{formatNumber(deletePreview.preserved.geofences)}</strong></Typography>
-                                                    <Typography variant="body2">Zonas: <strong>{formatNumber(deletePreview.preserved.zones)}</strong></Typography>
+                                                <Box sx={{
+                                                    display: 'grid',
+                                                    gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: '1fr' },
+                                                    gap: 0.5
+                                                }}>
+                                                    <Typography variant="body2">{deletePreview.preserved.vehicles} vehículos</Typography>
+                                                    <Typography variant="body2">{deletePreview.preserved.users} usuarios</Typography>
+                                                    <Typography variant="body2">{deletePreview.preserved.geofences} geocercas</Typography>
+                                                    <Typography variant="body2">{deletePreview.preserved.zones} zonas</Typography>
                                                 </Box>
                                             </CardContent>
                                         </Card>
                                     </Box>
 
                                     {/* Session detail table */}
-                                    <TableContainer component={Card}>
-                                        <Table size="small">
-                                            <TableHead>
-                                                <TableRow>
-                                                    <TableCell>Vehículo</TableCell>
-                                                    <TableCell>Inicio</TableCell>
-                                                    <TableCell>Fin</TableCell>
-                                                    <TableCell>Duración</TableCell>
-                                                    <TableCell align="right">GPS</TableCell>
-                                                    <TableCell align="right">CAN</TableCell>
-                                                    <TableCell align="right">Estabilidad</TableCell>
-                                                    <TableCell align="right">Rotativo</TableCell>
-                                                    <TableCell align="right">Eventos</TableCell>
-                                                    <TableCell align="right">Violaciones</TableCell>
-                                                </TableRow>
-                                            </TableHead>
-                                            <TableBody>
-                                                {deletePreview.sessions.map((session) => (
-                                                    <TableRow key={session.id} hover>
-                                                        <TableCell>{session.vehicleName}</TableCell>
-                                                        <TableCell>{formatDate(session.startTime)}</TableCell>
-                                                        <TableCell>{formatDate(session.endTime)}</TableCell>
-                                                        <TableCell>{formatDuration(session.duration)}</TableCell>
-                                                        <TableCell align="right">{formatNumber(session.gpsCount)}</TableCell>
-                                                        <TableCell align="right">{formatNumber(session.canCount)}</TableCell>
-                                                        <TableCell align="right">{session.stabilityCount}</TableCell>
-                                                        <TableCell align="right">{session.rotativoCount}</TableCell>
-                                                        <TableCell align="right">{session.eventCount}</TableCell>
-                                                        <TableCell align="right">{session.violationCount}</TableCell>
+                                    <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
+                                        Detalle por sesión ({deletePreview.sessions.length})
+                                    </Typography>
+                                    <Box sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                                        <TableContainer component={Card} sx={{ minWidth: 600 }}>
+                                            <Table size="small">
+                                                <TableHead>
+                                                    <TableRow>
+                                                        <TableCell>Vehículo</TableCell>
+                                                        <TableCell>Inicio</TableCell>
+                                                        {!isMobile && <TableCell>Fin</TableCell>}
+                                                        <TableCell>Duración</TableCell>
+                                                        <TableCell align="right">GPS</TableCell>
+                                                        <TableCell align="right">CAN</TableCell>
+                                                        <TableCell align="right">Estab.</TableCell>
+                                                        <TableCell align="right">Rot.</TableCell>
+                                                        <TableCell align="right">Eventos</TableCell>
+                                                        <TableCell align="right">Viol.</TableCell>
                                                     </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </TableContainer>
+                                                </TableHead>
+                                                <TableBody>
+                                                    {deletePreview.sessions.map((session) => (
+                                                        <TableRow key={session.id} hover>
+                                                            <TableCell sx={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                {session.vehicleName}
+                                                            </TableCell>
+                                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(session.startTime)}</TableCell>
+                                                            {!isMobile && <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(session.endTime)}</TableCell>}
+                                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDuration(session.duration)}</TableCell>
+                                                            <TableCell align="right">{formatNumber(session.gpsCount)}</TableCell>
+                                                            <TableCell align="right">{formatNumber(session.canCount)}</TableCell>
+                                                            <TableCell align="right">{session.stabilityCount}</TableCell>
+                                                            <TableCell align="right">{session.rotativoCount}</TableCell>
+                                                            <TableCell align="right">{session.eventCount}</TableCell>
+                                                            <TableCell align="right">{session.violationCount}</TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </TableContainer>
+                                    </Box>
                                 </>
                             )}
 
                             {!deletePreview && !loadingPreview && !deleteResult && (
-                                <Typography color="text.secondary">
-                                    Hacé clic en "Cargar Preview" para ver qué se eliminará antes de confirmar.
-                                </Typography>
+                                <Card sx={{ p: { xs: 2, sm: 3 }, textAlign: 'center' }}>
+                                    <Typography color="text.secondary">
+                                        Hacé clic en &quot;Cargar Preview&quot; para ver el detalle de todas las sesiones antes de borrar.
+                                    </Typography>
+                                </Card>
                             )}
 
                             {/* Confirmation dialog */}
-                            <Dialog open={deleteDialogOpen} onClose={() => { setDeleteDialogOpen(false); setConfirmText(''); }} maxWidth="sm" fullWidth>
+                            <Dialog
+                                open={deleteDialogOpen}
+                                onClose={() => { setDeleteDialogOpen(false); setConfirmText(''); }}
+                                maxWidth="sm"
+                                fullWidth
+                                fullScreen={isMobile}
+                            >
                                 <DialogTitle sx={{ color: 'error.main' }}>
                                     Confirmar eliminación de sesiones
                                 </DialogTitle>
@@ -586,17 +650,17 @@ export default function AdminOperationsPanel() {
                                                 Esta acción eliminará permanentemente:
                                             </Typography>
                                             <Box sx={{ pl: 2, mb: 2 }}>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.sessions)}</strong> sesiones</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.gps)}</strong> mediciones GPS</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.can)}</strong> datos CAN</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.stability)}</strong> eventos de estabilidad</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.rotativo)}</strong> mediciones rotativo</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.events)}</strong> eventos</Typography>
-                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.violations)}</strong> violaciones</Typography>
+                                                <Typography variant="body2"><strong>{deletePreview.totals.sessions}</strong> sesiones</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.gps)}</strong> mediciones GPS</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.can)}</strong> datos CAN</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.stability)}</strong> mediciones estabilidad</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.rotativo)}</strong> mediciones rotativo</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.events)}</strong> eventos</Typography>
+                                                <Typography variant="body2"><strong>{formatNumber(deletePreview.totals.violations)}</strong> violaciones</Typography>
                                             </Box>
-                                            <Typography variant="body2" color="success.main" gutterBottom>
-                                                Se conservarán: vehículos, usuarios, geocercas y zonas.
-                                            </Typography>
+                                            <Alert severity="info" sx={{ mb: 2 }}>
+                                                Se conservan: {deletePreview.preserved.vehicles} vehículos, {deletePreview.preserved.users} usuarios, {deletePreview.preserved.geofences} geocercas, {deletePreview.preserved.zones} zonas.
+                                            </Alert>
                                         </Box>
                                     )}
                                     <Typography variant="body2" gutterBottom sx={{ fontWeight: 'bold' }}>
@@ -605,13 +669,14 @@ export default function AdminOperationsPanel() {
                                     <TextField
                                         fullWidth
                                         value={confirmText}
-                                        onChange={(e) => setConfirmText(e.target.value)}
+                                        onChange={(e) => setConfirmText(e.target.value.toUpperCase())}
                                         placeholder="BORRAR"
                                         size="small"
                                         error={confirmText.length > 0 && confirmText !== 'BORRAR'}
+                                        autoFocus
                                     />
                                 </DialogContent>
-                                <DialogActions>
+                                <DialogActions sx={{ p: 2 }}>
                                     <Button onClick={() => { setDeleteDialogOpen(false); setConfirmText(''); }}>
                                         Cancelar
                                     </Button>
@@ -626,46 +691,6 @@ export default function AdminOperationsPanel() {
                                 </DialogActions>
                             </Dialog>
                         </Box>
-                    )}
-
-                    {/* Auditoría Tab */}
-                    {currentTab === 3 && (
-                        <TableContainer component={Card}>
-                            <Table>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>Fecha</TableCell>
-                                        <TableCell>Acción</TableCell>
-                                        <TableCell>Entidad</TableCell>
-                                        <TableCell>Usuario</TableCell>
-                                        <TableCell>Detalles</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {auditLogs.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={5} align="center">
-                                                Sin registros de auditoría
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        auditLogs.map((log) => (
-                                            <TableRow key={log.id} hover>
-                                                <TableCell>{formatDate(log.createdAt)}</TableCell>
-                                                <TableCell>
-                                                    <Chip label={log.action} size="small" variant="outlined" />
-                                                </TableCell>
-                                                <TableCell>{log.entity}</TableCell>
-                                                <TableCell>{log.userId || '-'}</TableCell>
-                                                <TableCell sx={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                    {log.details}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
                     )}
                 </>
             ) : (

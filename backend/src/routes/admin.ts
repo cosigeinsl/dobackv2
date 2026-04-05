@@ -618,7 +618,12 @@ router.get('/operations/:organizationId/delete-preview', authenticate, requireRo
                     duration: s.endTime && s.startTime
                         ? Math.round((s.endTime.getTime() - s.startTime.getTime()) / 1000)
                         : null,
-                    counts: s._count
+                    gpsCount: s._count.GpsMeasurement,
+                    canCount: s._count.CanMeasurement,
+                    stabilityCount: s._count.StabilityMeasurement,
+                    rotativoCount: s._count.RotativoMeasurement,
+                    eventCount: s._count.stability_events,
+                    violationCount: s._count.SpeedViolation,
                 })),
                 totals: {
                     sessions: sessions.length,

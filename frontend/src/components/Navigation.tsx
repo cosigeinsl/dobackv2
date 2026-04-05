@@ -661,6 +661,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             id: 'ingesta', title: 'Ingesta', icon: <CloudUploadIcon fontSize="small" />, items: [
                 { text: 'Subir Archivos', path: '/upload', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.SESSIONS_UPLOAD },
                 { text: 'Ingesta Automática', path: '/ingestion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER], requiredPermission: Permission.SESSIONS_UPLOAD },
+                { text: 'Gestión de Datos', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
