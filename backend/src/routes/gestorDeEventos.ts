@@ -1,10 +1,26 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { GestorDeEventoController } from '../controllers/GestorDeEventoController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
 import { prisma } from '../lib/prisma';
 import { GestorDeEventoService } from '../services/GestorDeEventoService';
 import { logger } from '../utils/logger';
+
+const createEventoSchema = z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    type: z.string().min(1),
+    status: z.string().optional(),
+    isPredefined: z.boolean().optional(),
+    logicOperator: z.enum(['AND', 'OR']).optional(),
+    timeWindowStart: z.string().optional(),
+    timeWindowEnd: z.string().optional(),
+    autoEvaluate: z.boolean().optional(),
+    conditions: z.array(z.record(z.unknown())).optional(),
+    vehicles: z.array(z.string()).optional(),
+});
 
 const router = Router();
 const controller = new GestorDeEventoController();
@@ -25,7 +41,7 @@ router.get('/executions/:id', authenticate, requireOrg, controller.obtenerEjecuc
 
 // Rutas principales de eventos (requireOrg asigna req.orgId para filtro multi-tenant)
 router.get('/', authenticate, requireOrg, controller.listarEventos.bind(controller));
-router.post('/', authenticate, requireOrg, controller.crearEvento.bind(controller));
+router.post('/', authenticate, requireOrg, validateBody(createEventoSchema), controller.crearEvento.bind(controller));
 router.get('/:id', authenticate, requireOrg, controller.obtenerEvento.bind(controller));
 router.put('/:id', authenticate, requireOrg, controller.actualizarEvento.bind(controller));
 router.delete('/:id', authenticate, requireOrg, controller.eliminarEvento.bind(controller));

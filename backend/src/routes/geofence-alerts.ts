@@ -4,10 +4,17 @@
  */
 
 import express, { Request, Response } from 'express';
+import { z } from 'zod';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
 import { geofenceAlertService } from '../services/GeofenceAlertService';
 import { logger } from '../utils/logger';
+
+const updateAlertConfigSchema = z.object({
+    longStayOutsideHours: z.number().min(1),
+    longStayInsideHours: z.number().min(1),
+}).passthrough();
 
 const router = express.Router();
 
@@ -103,7 +110,7 @@ router.get('/config', async (req: Request, res: Response) => {
  * PUT /api/geofence-alerts/config
  * Actualizar configuración de alertas
  */
-router.put('/config', async (req: Request, res: Response) => {
+router.put('/config', validateBody(updateAlertConfigSchema), async (req: Request, res: Response) => {
     try {
         const config = req.body;
 

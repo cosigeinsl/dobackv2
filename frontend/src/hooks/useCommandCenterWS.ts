@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { COMMAND_CENTER_ENDPOINTS } from '../config/api';
+import { tokenStore } from '../services/tokenStore';
 import { useCommandCenterStore } from '../store/commandCenterStore';
 import type { CCWebSocketMessage, VehiclePosition } from '../types/commandCenter';
 import { logger } from '../utils/logger';
-
-const AUTH_TOKEN_KEY = 'auth_token';
 const MAX_RETRIES = 3;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
@@ -49,7 +48,7 @@ export function useCommandCenterWS(): void {
     const connect = useCallback(() => {
         if (!mountedRef.current) return;
 
-        const token = localStorage.getItem(AUTH_TOKEN_KEY);
+        const token = tokenStore.getToken();
         if (!token) {
             logger.warn('[CommandCenterWS] No auth token — skipping connection');
             return;

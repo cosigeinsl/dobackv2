@@ -4,10 +4,25 @@
  */
 
 import { Request, Response, Router } from 'express';
+import { z } from 'zod';
 import { alertsDatabaseService } from '../services/alertsDatabaseService';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
 import { logger } from '../utils/logger';
+
+const createAlertRuleSchema = z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    type: z.string().min(1),
+    conditions: z.record(z.unknown()).optional(),
+    severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+    enabled: z.boolean().optional(),
+    escalationConfig: z.record(z.unknown()).optional(),
+    notificationConfig: z.record(z.unknown()).optional(),
+});
+
+const updateAlertRuleSchema = createAlertRuleSchema.partial();
 
 const router = Router();
 router.use(authenticate);
@@ -43,7 +58,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 });
 
 /** POST /api/alert-rules */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(createAlertRuleSchema), async (req: Request, res: Response) => {
     try {
         const orgId = req.orgId;
         if (!orgId) return res.status(400).json({ success: false, error: 'Organization ID requerido' });
@@ -68,7 +83,7 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 /** PUT /api/alert-rules/:id */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateBody(updateAlertRuleSchema), async (req: Request, res: Response) => {
     try {
         const orgId = req.orgId;
         const id = req.params.id;

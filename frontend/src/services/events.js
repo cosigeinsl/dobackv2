@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger.js';
 import { apiService } from './api.js';
+import { tokenStore } from './tokenStore';
 
 export const eventService = {
     async getEvents(filters = {}) {
@@ -27,7 +28,7 @@ export const eventService = {
             // Obtener organizationId del usuario autenticado si no se proporciona
             let finalOrganizationId = organizationId;
             if (!finalOrganizationId) {
-                const token = localStorage.getItem('auth_token');
+                const token = tokenStore.getToken();
                 if (token) {
                     try {
                         const payload = JSON.parse(atob(token.split('.')[1]));

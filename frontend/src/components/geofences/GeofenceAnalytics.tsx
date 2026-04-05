@@ -35,7 +35,6 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { logger } from '../../utils/logger';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || `${API_CONFIG.BASE_URL}`;
 
 interface GeofenceStats {
     totalGeofences: number;
@@ -71,7 +70,7 @@ export const GeofenceAnalytics: React.FC = () => {
         setError(null);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/geofences/stats/summary`, {
+            const response = await fetch(`${API_CONFIG.BASE_URL}/api/geofences/stats/summary`, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json',

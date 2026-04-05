@@ -1,4 +1,4 @@
-import { API_CONFIG } from '@/config/api';
+import { api } from '../services/api';
 import AddIcon from '@mui/icons-material/Add';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import ReportIcon from '@mui/icons-material/Assignment';
@@ -59,7 +59,6 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { tokenStore } from '../services/tokenStore';
 import { logger } from '../utils/logger';
 
 // Interfaces
@@ -405,38 +404,27 @@ const UnifiedReports: React.FC = () => {
 
         setGeneratingReport(true);
         try {
-            const response = await fetch(`${API_CONFIG.BASE_URL}/api/reports/generate`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${tokenStore.getToken()}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    module: selectedTemplate.category,
-                    template: selectedTemplate.id,
-                    params: reportParams,
-                    options: {
-                        includeKPIs: true,
-                        includeHeatmap: true,
-                        includeEvents: true,
-                        includeAI: selectedTemplate.category === 'compliance'
-                    }
-                })
+            const response = await api.post('/api/reports/generate', {
+                module: selectedTemplate.category,
+                template: selectedTemplate.id,
+                params: reportParams,
+                options: {
+                    includeKPIs: true,
+                    includeHeatmap: true,
+                    includeEvents: true,
+                    includeAI: selectedTemplate.category === 'compliance'
+                }
             });
 
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    // Recargar la lista de reportes
-                    setReports(mockReports);
-                    setShowGenerateDialog(false);
+            const data = response.data;
+            if (data.success) {
+                // Recargar la lista de reportes
+                setReports(mockReports);
+                setShowGenerateDialog(false);
 
-                    logger.info('Reporte generado exitosamente', { reportId: data.data.id });
-                } else {
-                    throw new Error(data.error || 'Error al generar el reporte');
-                }
+                logger.info('Reporte generado exitosamente', { reportId: data.data.id });
             } else {
-                throw new Error('Error en la respuesta del servidor');
+                throw new Error(data.error || 'Error al generar el reporte');
             }
         } catch (error) {
             logger.error('Error generando reporte:', error);
@@ -450,14 +438,12 @@ const UnifiedReports: React.FC = () => {
         try {
             logger.info('Descargando reporte:', report.id);
 
-            const response = await fetch(`/api/reports/${report.id}/download`, {
-                headers: {
-                    'Authorization': `Bearer ${tokenStore.getToken()}`
-                }
+            const response = await api.get(`/api/reports/${report.id}/download`, {
+                responseType: 'blob',
             });
 
-            if (response.ok) {
-                const blob = await response.blob();
+            {
+                const blob = response.data as Blob;
                 const url = window.URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
@@ -466,8 +452,6 @@ const UnifiedReports: React.FC = () => {
                 link.click();
                 document.body.removeChild(link);
                 window.URL.revokeObjectURL(url);
-            } else {
-                throw new Error('Error al descargar el reporte');
             }
         } catch (error) {
             logger.error('Error descargando reporte:', error);

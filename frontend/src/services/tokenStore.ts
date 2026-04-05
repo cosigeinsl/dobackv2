@@ -42,6 +42,10 @@ export const tokenStore = {
         }
     },
 
+    setUser(user: Record<string, unknown>): void {
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+    },
+
     hasTokens(): boolean {
         return Boolean(localStorage.getItem(TOKEN_KEY));
     }

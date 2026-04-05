@@ -9,7 +9,7 @@
  * - POST /api/ai/maintenance/predict - Predicciones de mantenimiento
  */
 
-import { API_URL } from '../config/api';
+import { API_CONFIG } from '../config/api';
 import { tokenStore } from './tokenStore';
 
 // ==================== TIPOS E INTERFACES ====================
@@ -98,7 +98,7 @@ class AIService {
       throw new Error('No estás autenticado. Por favor, inicia sesión.');
     }
 
-    const response = await fetch(`${API_URL}${endpoint}`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}${endpoint}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',

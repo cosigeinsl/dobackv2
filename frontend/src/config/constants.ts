@@ -114,46 +114,10 @@ export const UI_CONFIG = {
 // 🔧 CONFIGURACIÓN DE API Y RED
 // ============================================================================
 
-// Función para obtener la URL base de la API
-const getApiBaseUrl = (): string => {
-    // Si hay una variable de entorno explícita, usarla
-    if (import.meta.env.VITE_API_URL) {
-        return import.meta.env.VITE_API_URL;
-    }
-    // En producción (cuando se accede desde el servidor), usar rutas relativas
-    if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
-        return ''; // Rutas relativas - el proxy de Apache2 manejará /api
-    }
-    // En desarrollo local, usar localhost
-    return 'http://localhost:9998';
-};
-
-export const API_CONFIG = {
-    // URLs base (se pueden configurar via environment variables)
-    BASE_URL: getApiBaseUrl(), // Backend principal
-
-    // Configuración de timeouts
-    TIMEOUTS: {
-        REQUEST: 180000, // 3 minutos para KPIs con 241 sesiones
-        AUTH: 10000, // 10 segundos para operaciones de autenticación
-        UPLOAD: 120000, // 2 minutos para subidas de archivos grandes
-        REFRESH_TOKEN: 5000, // 5 segundos
-        GEOCODING: 5000 // 5 segundos
-    },
-
-    // Configuración de retry
-    RETRY: {
-        MAX_ATTEMPTS: 3,
-        DELAY: 1000, // 1 segundo
-        BACKOFF_MULTIPLIER: 2
-    },
-
-    // Configuración de caché
-    CACHE: {
-        STALE_TIME: 30000, // 30 segundos
-        REFETCH_ON_WINDOW_FOCUS: false
-    }
-} as const;
+// Re-exportamos API_CONFIG desde el SSOT oficial (api.ts) para evitar duplicación.
+// NO definir getApiBaseUrl() aquí — la lógica canónica vive en api.ts.
+import { API_CONFIG } from './api';
+export { API_CONFIG };
 
 // ============================================================================
 // 🎯 CONFIGURACIÓN DE EVENTOS

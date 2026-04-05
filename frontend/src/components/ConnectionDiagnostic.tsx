@@ -11,7 +11,7 @@ import Collapse from '@mui/material/Collapse';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import { API_CONFIG } from '../config/constants';
+import { API_CONFIG } from '../config/api';
 import { parseConnectionLikeError } from '../utils/errorMessages';
 import { logger } from '../utils/logger';
 

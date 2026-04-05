@@ -331,16 +331,11 @@ class ApiService {
         // Limpiar tokens y estado local inmediatamente antes de redirigir
         this.removeAuthToken();
 
-        // Intentar limpiar también en authService (sin esperar, ya que la redirección es inmediata)
+        // Limpiar tokens via tokenStore (única fuente de verdad)
         try {
-            // Limpiar localStorage directamente para asegurar que se limpia el estado
-            if (typeof window !== 'undefined') {
-                localStorage.removeItem('auth_token');
-                localStorage.removeItem('refresh_token');
-                localStorage.removeItem('auth_user');
-            }
+            tokenStore.clearTokens();
         } catch (error) {
-            logger.error('Error limpiando localStorage durante redireccion', error);
+            logger.error('Error limpiando tokens durante redireccion', error);
         }
 
         // Intentar logout en el backend (sin esperar, ya que redirigimos inmediatamente)

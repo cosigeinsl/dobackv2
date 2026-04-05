@@ -32,6 +32,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { t } from "../../i18n";
 import { apiService } from '../../services/api.js';
 import { eventService } from '../../services/events.js';
+import { tokenStore } from '../../services/tokenStore';
 import type { Event } from '../../types/events.js';
 import { EventCondition, EventStatus, EventType } from '../../types/events.js';
 import type { Vehicle } from '../../types/vehicle.js';
@@ -115,7 +116,7 @@ export const GestorEventos = () => {
             logger.debug('Iniciando carga de datos');
 
             // Obtener organizationId del token
-            const token = localStorage.getItem('auth_token');
+            const token = tokenStore.getToken();
             if (!token) {
                 throw new Error('No se encontró el token de autenticación');
             }

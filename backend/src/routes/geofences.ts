@@ -1,10 +1,30 @@
 import { GeofenceMode, GeofenceType } from '@prisma/client';
 import express, { Request, Response } from 'express';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
 import { GeofenceData, geofenceService } from '../services/GeofenceService';
 import { logger } from '../utils/logger';
+
+const createGeofenceSchema = z.object({
+    name: z.string().min(1),
+    description: z.string().optional(),
+    type: z.enum(['CIRCLE', 'POLYGON', 'RECTANGLE']).optional(),
+    mode: z.enum(['CAR', 'TRUCK', 'MOTORCYCLE']).optional(),
+    enabled: z.boolean().optional(),
+    live: z.boolean().optional(),
+    geometry: z.record(z.unknown()),
+    geometryCenter: z.record(z.unknown()).optional(),
+    geometryRadius: z.number().optional(),
+    tag: z.string().optional(),
+});
+
+const processGpsSchema = z.object({
+    vehicleId: z.string().min(1),
+    gpsPoints: z.array(z.record(z.unknown())).min(1),
+});
 
 const router = express.Router();
 
@@ -371,7 +391,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  * POST /api/geofences
  * Crear una nueva geocerca
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(createGeofenceSchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
         const geofenceData: GeofenceData = {
@@ -530,7 +550,7 @@ router.post('/import-radar', async (req: Request, res: Response) => {
  * POST /api/geofences/process-gps
  * Procesar puntos GPS y detectar eventos de geocerca
  */
-router.post('/process-gps', async (req: Request, res: Response) => {
+router.post('/process-gps', validateBody(processGpsSchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
         if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });

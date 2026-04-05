@@ -3,6 +3,7 @@ import { AuthResponse, BackendResponse, RegisterPayload, User, UserRole } from '
 import { logger } from '../utils/logger';
 import { apiService, post } from './api';
 import { invalidateCsrfToken } from './csrfToken';
+import { tokenStore } from './tokenStore';
 
 interface LoginResponse {
   access_token: string;
@@ -17,9 +18,6 @@ interface RefreshResponse {
 }
 
 class AuthService {
-  private readonly TOKEN_KEY = 'auth_token';
-  private readonly REFRESH_TOKEN_KEY = 'refresh_token';
-  private readonly USER_KEY = 'auth_user';
   private isRefreshing = false;
   private refreshPromise: Promise<void> | null = null;
   private currentUser: User | null = null;
@@ -31,9 +29,9 @@ class AuthService {
 
   private initialize() {
     try {
-      const userStr = localStorage.getItem(this.USER_KEY);
-      if (userStr) {
-        this.currentUser = JSON.parse(userStr) as User;
+      const user = tokenStore.getCurrentUser();
+      if (user) {
+        this.currentUser = user as User;
       }
       // No llamar apiService aquí: evita dependencia circular (api.ts importa authService).
       // AuthContext configura el token en apiService al arrancar.
@@ -46,14 +44,12 @@ class AuthService {
 
   private setUser(user: User) {
     this.currentUser = user;
-    localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+    tokenStore.setUser(user as Record<string, unknown>);
   }
 
   private clearAuth(deferApiService = false) {
     invalidateCsrfToken();
-    localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
-    localStorage.removeItem(this.USER_KEY);
+    tokenStore.clearTokens();
     this.currentUser = null;
     this.isInitialized = true;
     // Diferir removeAuthToken para evitar uso de apiService durante carga (dependencia circular)
@@ -263,7 +259,7 @@ class AuthService {
   }
 
   getToken(): string | null {
-    const token = localStorage.getItem(this.TOKEN_KEY);
+    const token = tokenStore.getToken();
     logger.debug('Obteniendo token', { hasToken: !!token });
     return token;
   }
@@ -273,11 +269,11 @@ class AuthService {
       logger.error('Intento de guardar token vacio');
       return;
     }
-    localStorage.setItem(this.TOKEN_KEY, token);
+    tokenStore.setToken(token);
   }
 
   getRefreshToken(): string | null {
-    const token = localStorage.getItem(this.REFRESH_TOKEN_KEY);
+    const token = tokenStore.getRefreshToken();
     logger.debug('Obteniendo refresh token', { hasToken: !!token });
     return token;
   }
@@ -287,23 +283,23 @@ class AuthService {
       logger.error('Intento de guardar refresh token vacio');
       return;
     }
-    localStorage.setItem(this.REFRESH_TOKEN_KEY, token);
+    tokenStore.setRefreshToken(token);
   }
 
   getCurrentUser(): User | null {
     if (!this.currentUser) {
-      const userStr = localStorage.getItem(this.USER_KEY);
-      logger.debug('🔍 getCurrentUser - localStorage userStr:', userStr);
-      if (userStr) {
+      const user = tokenStore.getCurrentUser();
+      logger.debug('🔍 getCurrentUser - tokenStore user:', user);
+      if (user) {
         try {
-          this.currentUser = JSON.parse(userStr) as User;
-          logger.debug('✅ Usuario parseado de localStorage:', this.currentUser);
+          this.currentUser = user as User;
+          logger.debug('✅ Usuario obtenido del tokenStore:', this.currentUser);
         } catch (error) {
-          logger.error('❌ Error al parsear usuario almacenado:', error);
+          logger.error('❌ Error al obtener usuario del tokenStore:', error);
           this.clearAuth();
         }
       } else {
-        logger.debug('No hay usuario en localStorage');
+        logger.debug('No hay usuario en tokenStore');
       }
     } else {
       logger.debug('✅ Usuario ya en memoria:', this.currentUser);
