@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antonio Hermoso González — Senior Full-Stack Engineer</title>
+  <meta name="description" content="Antonio Hermoso González — Senior Full-Stack Engineer & AI Engineering Lead. 676 commits, 1,952 archivos TypeScript, 94 modelos de datos.">
+  <meta property="og:title" content="Antonio Hermoso González — Senior Engineer">
+  <meta property="og:description" content="Construyo sistemas complejos dirigiendo inteligencia artificial. 676 commits, 6 meses, 1 persona. 59% del trabajo es calidad.">
+  <meta property="og:type" content="profile">
+  <meta property="og:locale" content="es_ES">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Antonio Hermoso González — Senior Engineer">
+  <meta name="twitter:description" content="676 commits. 1 persona. 6 meses. 59% del trabajo es calidad, no features.">
+  <meta name="theme-color" content="#09090b">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #09090b;
+      --surface:    #18181b;
+      --surface2:   #1f1f23;
+      --border:     #27272a;
+      --text:       #fafafa;
+      --text2:      #a1a1aa;
+      --text3:      #71717a;
+      --accent:     #a855f7;
+      --accent-dim: rgba(168,85,247,0.10);
+      --blue:       #3b82f6;
+      --green:      #22c55e;
+      --red:        #ef4444;
+      --amber:      #f59e0b;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 60px;
+      transition: background 0.3s, backdrop-filter 0.3s, border-bottom 0.3s;
+    }
+    nav.scrolled {
+      background: rgba(9,9,11,0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .nav-back {
+      font-size: 0.875rem;
+      color: var(--text2);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: color 0.2s;
+    }
+    .nav-back:hover { color: var(--text); }
+
+    /* ─── HERO ─── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 8rem 2rem 6rem;
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .hero-eyebrow {
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1.5rem;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.1s forwards;
+    }
+    .hero-name {
+      font-size: clamp(2.8rem, 7vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #a855f7 0%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1.25rem;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.2s forwards;
+    }
+    .hero-role {
+      font-size: clamp(1rem, 2.5vw, 1.25rem);
+      font-weight: 400;
+      color: var(--text2);
+      letter-spacing: -0.01em;
+      margin-bottom: 2rem;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.35s forwards;
+    }
+    .hero-tagline {
+      font-size: clamp(1.1rem, 2.8vw, 1.4rem);
+      font-weight: 400;
+      color: var(--text);
+      line-height: 1.5;
+      max-width: 640px;
+      margin-bottom: 3rem;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.5s forwards;
+    }
+    .hero-tagline em {
+      font-style: normal;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .hero-contacts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.65s forwards;
+    }
+    .hero-contacts a {
+      font-size: 0.875rem;
+      color: var(--text2);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: color 0.2s;
+    }
+    .hero-contacts a:hover { color: var(--text); }
+    .hero-contacts a svg { width: 15px; height: 15px; }
+    .hero-scroll-hint {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--text3);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0;
+      animation: fadeIn 1s ease 1.2s forwards;
+    }
+    .scroll-line {
+      width: 1px;
+      height: 40px;
+      background: linear-gradient(to bottom, var(--accent), transparent);
+      animation: scrollPulse 2s ease infinite;
+    }
+
+    /* ─── LAYOUT ─── */
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 2rem;
+    }
+    section {
+      padding: 6rem 0;
+    }
+    section + section {
+      border-top: 1px solid var(--border);
+    }
+
+    /* ─── SECTION LABEL ─── */
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+    .section-title {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 0.75rem;
+    }
+    .section-sub {
+      font-size: 1.05rem;
+      color: var(--text2);
+      line-height: 1.6;
+      max-width: 600px;
+      margin-bottom: 3rem;
+    }
+
+    /* ─── NUMBERS STRIP ─── */
+    .numbers-strip {
+      padding: 4rem 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .numbers-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+    .number-item {
+      padding: 1.5rem 2rem;
+      text-align: center;
+      position: relative;
+    }
+    .number-item + .number-item::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 20%; bottom: 20%;
+      width: 1px;
+      background: var(--border);
+    }
+    .number-value {
+      font-size: clamp(2.5rem, 5vw, 3.8rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--text) 0%, var(--text2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+    .number-label {
+      font-size: 0.8rem;
+      color: var(--text3);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    /* ─── PROSE ─── */
+    .prose p {
+      font-size: 1.05rem;
+      color: var(--text2);
+      line-height: 1.75;
+      margin-bottom: 1.25rem;
+    }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose strong { color: var(--text); font-weight: 600; }
+
+    /* ─── CALLOUT ─── */
+    .callout {
+      background: var(--accent-dim);
+      border: 1px solid rgba(168,85,247,0.25);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 1.75rem 2rem;
+      margin: 2.5rem 0;
+    }
+    .callout-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+    .callout p {
+      font-size: 1.05rem;
+      color: var(--text);
+      line-height: 1.65;
+      margin: 0;
+    }
+
+    /* ─── BUILD GRID ─── */
+    .build-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 2.5rem;
+    }
+    .build-cell {
+      background: var(--surface);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .build-cell:hover { background: var(--surface2); }
+    .build-num {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--text);
+      line-height: 1;
+    }
+    .build-label {
+      font-size: 0.8rem;
+      color: var(--text3);
+      font-weight: 400;
+    }
+
+    /* ─── DIFFERENTIATOR ─── */
+    .stat-huge {
+      font-size: clamp(5rem, 16vw, 10rem);
+      font-weight: 800;
+      letter-spacing: -0.06em;
+      line-height: 0.9;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--blue) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.25rem;
+    }
+    .stat-huge-label {
+      font-size: 1rem;
+      color: var(--text2);
+      font-weight: 400;
+      margin-bottom: 3rem;
+    }
+
+    /* Commit bar chart */
+    .commit-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin: 2.5rem 0;
+    }
+    .commit-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .commit-bar-label {
+      font-size: 0.8rem;
+      color: var(--text2);
+      width: 140px;
+      flex-shrink: 0;
+    }
+    .commit-bar-track {
+      flex: 1;
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .commit-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 1s cubic-bezier(0.16,1,0.3,1);
+    }
+    .commit-bar-fill.revealed { transform: scaleX(1); }
+    .commit-bar-pct {
+      font-size: 0.8rem;
+      color: var(--text3);
+      width: 36px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .bar-red   { background: var(--red); }
+    .bar-blue  { background: var(--blue); }
+    .bar-amber { background: var(--amber); }
+    .bar-green { background: var(--green); }
+    .bar-dim   { background: var(--border); }
+
+    .score-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      margin-top: 2.5rem;
+    }
+    .score-number {
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      color: var(--amber);
+      line-height: 1;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+    .score-number small {
+      font-size: 1.2rem;
+      color: var(--text3);
+      font-weight: 400;
+    }
+    .score-block p {
+      font-size: 0.9rem;
+      color: var(--text2);
+      line-height: 1.65;
+      margin-top: 0.75rem;
+    }
+
+    /* ─── STACK ─── */
+    .stack-group {
+      margin-bottom: 1.75rem;
+    }
+    .stack-group-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 0.75rem;
+    }
+    .stack-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .pill {
+      font-size: 0.8rem;
+      color: var(--text2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.3rem 0.7rem;
+      font-weight: 400;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .pill:hover {
+      color: var(--text);
+      border-color: var(--text3);
+    }
+
+    /* ─── TIMELINE ─── */
+    .timeline {
+      position: relative;
+      padding-left: 2rem;
+    }
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 8px; bottom: 8px;
+      width: 1px;
+      background: var(--border);
+    }
+    .timeline-item {
+      position: relative;
+      padding-bottom: 2rem;
+    }
+    .timeline-item:last-child { padding-bottom: 0; }
+    .timeline-dot {
+      position: absolute;
+      left: -2.375rem;
+      top: 6px;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--border);
+      border: 2px solid var(--surface);
+      transition: background 0.3s;
+    }
+    .timeline-item.highlight .timeline-dot {
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(168,85,247,0.5);
+    }
+    .timeline-month {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 0.2rem;
+    }
+    .timeline-item.highlight .timeline-month { color: var(--accent); }
+    .timeline-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.2rem;
+    }
+    .timeline-desc {
+      font-size: 0.875rem;
+      color: var(--text2);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .timeline-commits {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 0.15rem 0.55rem;
+    }
+    .timeline-item.highlight .timeline-commits {
+      color: var(--accent);
+      border-color: rgba(168,85,247,0.3);
+      background: var(--accent-dim);
+    }
+
+    /* ─── CTA ─── */
+    .cta-section {
+      text-align: center;
+      padding: 7rem 0 5rem;
+    }
+    .cta-section .section-title {
+      margin-bottom: 1rem;
+    }
+    .cta-section .section-sub {
+      margin: 0 auto 2.5rem;
+      text-align: center;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.8rem 1.75rem;
+      border-radius: 8px;
+      transition: opacity 0.2s, transform 0.2s;
+      letter-spacing: -0.01em;
+    }
+    .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1.5rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+    }
+    .cta-link {
+      font-size: 0.875rem;
+      color: var(--text2);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: color 0.2s;
+    }
+    .cta-link:hover { color: var(--text); }
+    .cta-divider {
+      color: var(--border);
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+    .cta-secondary-links {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem 2rem;
+      flex-wrap: wrap;
+      margin-top: 3.5rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border);
+    }
+    .cta-secondary-links a {
+      font-size: 0.875rem;
+      color: var(--text3);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .cta-secondary-links a:hover { color: var(--text2); }
+
+    /* ─── FOOTER ─── */
+    footer {
+      padding: 2rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text3);
+      border-top: 1px solid var(--border);
+    }
+
+    /* ─── REVEAL ─── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes scrollPulse {
+      0%, 100% { opacity: 0.4; }
+      50%       { opacity: 1; }
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 768px) {
+      .build-grid { grid-template-columns: repeat(2, 1fr); }
+      .stack-group { flex-wrap: wrap; }
+    }
+    @media (max-width: 640px) {
+      .numbers-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .number-item:nth-child(2)::before { display: none; }
+      .number-item:nth-child(3)::before { display: none; }
+      .number-item:nth-child(4)::before { display: none; }
+      .number-item:nth-child(odd)::before { display: none !important; }
+
+      .build-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .commit-bar-label { width: 100px; }
+      nav { padding: 0 1rem; }
+      .hero { padding: 7rem 1.25rem 4rem; }
+      .container { padding: 0 1.25rem; }
+      section { padding: 4rem 0; }
+    }
+    @media (max-width: 400px) {
+      .numbers-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .build-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav id="nav">
+    <span class="nav-name">Antonio Hermoso</span>
+    <a href="index.html" class="nav-back">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M10 12L6 8l4-4"/>
+      </svg>
+      Volver
+    </a>
+  </nav>
+
+  <!-- HERO -->
+  <div style="position:relative;">
+    <div class="hero">
+      <p class="hero-eyebrow">Portfolio profesional</p>
+      <h1 class="hero-name">Antonio Hermoso<br>González</h1>
+      <p class="hero-role">Senior Full-Stack Engineer · AI Engineering Lead</p>
+      <p class="hero-tagline">
+        Construyo sistemas complejos <em>dirigiendo inteligencia artificial</em><br>con criterio de ingeniero senior.
+      </p>
+      <div class="hero-contacts">
+        <a href="https://github.com/hermoso92" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836a9.59 9.59 0 012.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.202 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+          hermoso92
+        </a>
+        <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+          LinkedIn
+        </a>
+        <a href="mailto:ia@cosigein.es">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          ia@cosigein.es
+        </a>
+      </div>
+    </div>
+    <div class="hero-scroll-hint">
+      <span>scroll</span>
+      <div class="scroll-line"></div>
+    </div>
+  </div>
+
+  <!-- NUMBERS STRIP -->
+  <div class="numbers-strip">
+    <div class="numbers-grid container">
+      <div class="number-item reveal">
+        <span class="number-value" data-target="676">0</span>
+        <span class="number-label">commits en 6 meses</span>
+      </div>
+      <div class="number-item reveal" style="transition-delay:0.1s">
+        <span class="number-value" data-target="1952">0</span>
+        <span class="number-label">archivos TypeScript</span>
+      </div>
+      <div class="number-item reveal" style="transition-delay:0.2s">
+        <span class="number-value" data-target="94">0</span>
+        <span class="number-label">modelos de base de datos</span>
+      </div>
+      <div class="number-item reveal" style="transition-delay:0.3s">
+        <span class="number-value" data-target="1">0</span>
+        <span class="number-label">developer</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CASE STUDY -->
+  <div class="container">
+    <section>
+      <div class="reveal">
+        <p class="section-label">El caso de estudio</p>
+        <h2 class="section-title">DobackSoft V3</h2>
+        <p class="section-sub">Una plataforma que no existe en ningún portfolio típico.</p>
+      </div>
+
+      <div class="prose reveal" style="transition-delay:0.1s">
+        <p>
+          DobackSoft V3 es una plataforma de telemetría vehicular para flotas de emergencia.
+          <strong>Bomberos de la Comunidad de Madrid.</strong> 7 vehículos reales con sensores IMU 6-axis, GPS, y rotativo.
+          Multi-tenant, tiempo real, IA conversacional.
+        </p>
+        <p>
+          No es un side project. No es un prototipo. Es un sistema en producción que procesa sesiones reales de conducción,
+          detecta eventos de estabilidad con tolerancia milimétrica, y entrega inteligencia operativa a las flotas que lo usan.
+        </p>
+      </div>
+
+      <div class="callout reveal" style="transition-delay:0.15s">
+        <p class="callout-label">El reto</p>
+        <p>
+          Una sola persona. 94 modelos de base de datos. Pipeline de ingesta para 3 tipos de sensor.
+          Detección de eventos de estabilidad. WebSocket en tiempo real. Motor de reportes PDF.
+          IA con RAG sobre datos reales. <strong>6 meses.</strong>
+        </p>
+      </div>
+
+      <div class="callout reveal" style="transition-delay:0.2s; border-left-color: var(--blue); background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.2);">
+        <p class="callout-label" style="color: var(--blue);">AI-Directed Engineering — el diferenciador real</p>
+        <p>
+          No programo línea por línea. <strong>Dirijo múltiples agentes de IA en paralelo</strong> con criterio de arquitecto senior.
+          Yo diseño, decido, y audito. La IA ejecuta bajo mi dirección.
+          La diferencia entre un developer que usa Copilot y uno que dirige equipos de agentes es la misma que entre
+          un obrero y un arquitecto. El resultado lo demuestra.
+        </p>
+      </div>
+
+      <div class="reveal" style="transition-delay:0.25s">
+        <p style="font-size:0.85rem; color:var(--text3); margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:0.08em; font-weight:600;">Lo que se construyó</p>
+      </div>
+      <div class="build-grid reveal" style="transition-delay:0.3s">
+        <div class="build-cell">
+          <span class="build-num">275</span>
+          <span class="build-label">services</span>
+        </div>
+        <div class="build-cell">
+          <span class="build-num">70</span>
+          <span class="build-label">controllers</span>
+        </div>
+        <div class="build-cell">
+          <span class="build-num">122</span>
+          <span class="build-label">route files</span>
+        </div>
+        <div class="build-cell">
+          <span class="build-num">343</span>
+          <span class="build-label">componentes UI</span>
+        </div>
+        <div class="build-cell">
+          <span class="build-num">92</span>
+          <span class="build-label">páginas</span>
+        </div>
+        <div class="build-cell">
+          <span class="build-num">40</span>
+          <span class="build-label">migraciones DB</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIFFERENTIATOR -->
+    <section>
+      <div class="reveal">
+        <p class="section-label">Lo que nadie muestra</p>
+        <h2 class="section-title">La mayoría muestra features.<br>Yo muestro disciplina.</h2>
+      </div>
+
+      <div class="reveal" style="transition-delay:0.1s; margin-top:2.5rem;">
+        <div class="stat-huge">59%</div>
+        <p class="stat-huge-label">del trabajo es calidad, no features.</p>
+      </div>
+
+      <div class="prose reveal" style="transition-delay:0.15s">
+        <p>
+          La mayoría de los developers solo muestran el 16% —
+          las features que se ven. El otro 84% es invisible: fixes, seguridad, arquitectura, tests.
+          Yo lo hago visible porque <strong>es donde se separa el trabajo bueno del trabajo real.</strong>
+        </p>
+      </div>
+
+      <div class="commit-bars reveal" style="transition-delay:0.2s" id="commitBars">
+        <div class="commit-bar-row">
+          <span class="commit-bar-label">Fixes · Calidad</span>
+          <div class="commit-bar-track"><div class="commit-bar-fill bar-red" style="width:45%"></div></div>
+          <span class="commit-bar-pct">45%</span>
+        </div>
+        <div class="commit-bar-row">
+          <span class="commit-bar-label">Features</span>
+          <div class="commit-bar-track"><div class="commit-bar-fill bar-blue" style="width:16%"></div></div>
+          <span class="commit-bar-pct">16%</span>
+        </div>
+        <div class="commit-bar-row">
+          <span class="commit-bar-label">Auditorías</span>
+          <div class="commit-bar-track"><div class="commit-bar-fill bar-amber" style="width:10%"></div></div>
+          <span class="commit-bar-pct">10%</span>
+        </div>
+        <div class="commit-bar-row">
+          <span class="commit-bar-label">Seguridad</span>
+          <div class="commit-bar-track"><div class="commit-bar-fill bar-green" style="width:4%"></div></div>
+          <span class="commit-bar-pct">4%</span>
+        </div>
+        <div class="commit-bar-row">
+          <span class="commit-bar-label">Docs · Refactor</span>
+          <div class="commit-bar-track"><div class="commit-bar-fill bar-dim" style="width:25%"></div></div>
+          <span class="commit-bar-pct">25%</span>
+        </div>
+      </div>
+
+      <div class="prose reveal" style="transition-delay:0.25s">
+        <p>
+          4 ciclos de auditoría formal. Framework propio de 12 agentes especializados.
+          50 findings documentados con evidencia de código real.
+        </p>
+      </div>
+
+      <div class="score-block reveal" style="transition-delay:0.3s">
+        <span class="score-number">4.2<small>/10</small></span>
+        <p>
+          Mi propio score de calidad. No es una nota de examen — es una medición forense honesta.
+          <strong>Cualquiera puede decir que su código es bueno. Yo puedo demostrarlo
+          — y también demostrar exactamente qué falta.</strong>
+          Cuando un developer audita su propio trabajo con esta precisión,
+          significa que entiende el sistema a un nivel que la mayoría no alcanza.
+        </p>
+      </div>
+    </section>
+
+    <!-- STACK -->
+    <section>
+      <div class="reveal">
+        <p class="section-label">Stack técnico</p>
+        <h2 class="section-title">Herramientas</h2>
+        <p class="section-sub">No colecciono tecnologías. Las elijo con criterio.</p>
+      </div>
+
+      <div class="reveal" style="transition-delay:0.1s">
+        <div class="stack-group">
+          <p class="stack-group-label">Expert</p>
+          <div class="stack-pills">
+            <span class="pill">TypeScript</span>
+            <span class="pill">Node.js</span>
+            <span class="pill">Express</span>
+            <span class="pill">React</span>
+            <span class="pill">PostgreSQL</span>
+            <span class="pill">Prisma</span>
+            <span class="pill">Docker</span>
+            <span class="pill">Git</span>
+          </div>
+        </div>
+        <div class="stack-group">
+          <p class="stack-group-label">Advanced</p>
+          <div class="stack-pills">
+            <span class="pill">Redis</span>
+            <span class="pill">BullMQ</span>
+            <span class="pill">WebSocket</span>
+            <span class="pill">PostGIS</span>
+            <span class="pill">PDFKit</span>
+            <span class="pill">Tailwind CSS</span>
+            <span class="pill">Zustand</span>
+            <span class="pill">Chart.js</span>
+          </div>
+        </div>
+        <div class="stack-group">
+          <p class="stack-group-label">Integrated</p>
+          <div class="stack-pills">
+            <span class="pill">OpenAI GPT-4o</span>
+            <span class="pill">Valhalla</span>
+            <span class="pill">TomTom</span>
+            <span class="pill">Passport / JWT</span>
+            <span class="pill">Zod</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIMELINE -->
+    <section>
+      <div class="reveal">
+        <p class="section-label">La historia</p>
+        <h2 class="section-title">Seis meses, commit a commit</h2>
+        <p class="section-sub">Un mapa de cómo se construye un sistema real.</p>
+      </div>
+
+      <div class="timeline reveal" style="transition-delay:0.15s; margin-top:2.5rem;">
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Oct 2025</p>
+          <p class="timeline-title">Genesis</p>
+          <div class="timeline-desc">
+            Arquitectura base, primeras decisiones de stack
+            <span class="timeline-commits">23 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Nov 2025</p>
+          <p class="timeline-title">Core build</p>
+          <div class="timeline-desc">
+            Pipeline de ingesta, modelos de datos, primeras APIs
+            <span class="timeline-commits">163 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Dic 2025</p>
+          <p class="timeline-title">Consolidation</p>
+          <div class="timeline-desc">
+            Estabilización, multi-tenant hardening, tests
+            <span class="timeline-commits">57 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Ene 2026</p>
+          <p class="timeline-title">Maintenance</p>
+          <div class="timeline-desc">
+            Mantenimiento, deuda técnica, revisión de arquitectura
+            <span class="timeline-commits">22 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Feb 2026</p>
+          <p class="timeline-title">Feature wave 2</p>
+          <div class="timeline-desc">
+            WebSocket live, IA conversacional, módulo de formación
+            <span class="timeline-commits">101 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item highlight">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Mar 2026</p>
+          <p class="timeline-title">Quality offensive</p>
+          <div class="timeline-desc">
+            Auditoría forense completa, 50 findings, security hardening
+            <span class="timeline-commits">214 commits</span>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <p class="timeline-month">Abr 2026</p>
+          <p class="timeline-title">Evolution</p>
+          <div class="timeline-desc">
+            Nuevas capacidades, optimización, cierre de findings
+            <span class="timeline-commits">96 commits · en curso</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- CTA -->
+  <div class="container">
+    <section class="cta-section">
+      <div class="reveal">
+        <p class="section-label">El siguiente paso</p>
+        <h2 class="section-title">¿Trabajamos juntos?</h2>
+        <p class="section-sub">Si llegaste hasta aquí, probablemente valoras las mismas cosas que yo: calidad real, criterio técnico, y resultados verificables.</p>
+        <a href="mailto:ia@cosigein.es" class="btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          ia@cosigein.es
+        </a>
+        <div class="cta-row">
+          <a href="https://github.com/hermoso92" target="_blank" rel="noopener" class="cta-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836a9.59 9.59 0 012.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.202 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+            GitHub
+          </a>
+          <span class="cta-divider">·</span>
+          <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" rel="noopener" class="cta-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            LinkedIn
+          </a>
+        </div>
+        <div class="cta-secondary-links">
+          <a href="producto.html">Ver el producto →</a>
+          <a href="evidencia.html">Ver la evidencia →</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    Antonio Hermoso González · 2026
+  </footer>
+
+  <script>
+    // ── NAV scroll blur ──────────────────────────────────────────────────────
+    const nav = document.getElementById('nav');
+    window.addEventListener('scroll', () => {
+      nav.classList.toggle('scrolled', window.scrollY > 20);
+    }, { passive: true });
+
+    // ── IntersectionObserver for reveal ─────────────────────────────────────
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+
+          // Trigger counter animation on number-value elements
+          const counters = entry.target.querySelectorAll('[data-target]');
+          counters.forEach(el => animateCounter(el));
+
+          // Trigger bar animations when commit bars section is visible
+          if (entry.target.id === 'commitBars' || entry.target.closest('#commitBars')) {
+            triggerBars();
+          }
+        }
+      });
+    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Trigger bars if parent reveal is observed
+    const barsSection = document.getElementById('commitBars');
+    if (barsSection) {
+      const barsObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            triggerBars();
+            barsObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.2 });
+      barsObserver.observe(barsSection);
+    }
+
+    function triggerBars() {
+      document.querySelectorAll('.commit-bar-fill').forEach(bar => {
+        bar.classList.add('revealed');
+      });
+    }
+
+    // ── Counter animation ────────────────────────────────────────────────────
+    function animateCounter(el) {
+      const target = parseInt(el.dataset.target, 10);
+      if (!target) return;
+
+      const duration = target === 1 ? 400 : target < 100 ? 900 : 1400;
+      const startTime = performance.now();
+
+      function update(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3); // ease-out-cubic
+        const value = Math.round(eased * target);
+        el.textContent = value.toLocaleString('es-ES');
+        if (progress < 1) requestAnimationFrame(update);
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    // Also observe number items directly for counter trigger
+    document.querySelectorAll('[data-target]').forEach(el => {
+      const revealParent = el.closest('.reveal');
+      if (!revealParent) {
+        const numObserver = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              animateCounter(entry.target);
+              numObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.5 });
+        numObserver.observe(el);
+      }
+    });
+
+    // When a reveal with data-target children becomes visible, animate
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.querySelectorAll('[data-target]').forEach(animateCounter);
+        }
+      });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('.reveal').forEach(el => {
+      if (el.querySelector('[data-target]')) revealObserver.observe(el);
+    });
+  </script>
+</body>
+</html>

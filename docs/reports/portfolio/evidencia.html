@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evidencia Técnica — DobackSoft V3</title>
+  <meta name="description" content="DobackSoft V3 — Evidencia técnica verificable. 676 commits, 94 modelos, 12 módulos funcionales. Cada número con comando de verificación.">
+  <meta property="og:title" content="DobackSoft V3 — Evidencia Técnica">
+  <meta property="og:description" content="Datos verificados contra código real. 676 commits, 1,952 archivos TypeScript, 94 modelos Prisma. Nada inventado.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DobackSoft V3 — Evidencia Técnica">
+  <meta name="twitter:description" content="Cada número verificable con un comando. 676 commits, 94 modelos, 12 módulos funcionales.">
+  <meta name="theme-color" content="#09090b">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #18181b;
+      --surface2: #1f1f23;
+      --border: #27272a;
+      --text: #fafafa;
+      --text2: #a1a1aa;
+      --text3: #71717a;
+      --accent: #22c55e;
+      --accent-dim: rgba(34, 197, 94, 0.1);
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(9, 9, 11, 0.9);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 52px;
+    }
+    .nav-brand {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+    .nav-back {
+      font-size: 13px;
+      color: var(--text2);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-back:hover { color: var(--text); }
+
+    /* ─── LAYOUT ─── */
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    main {
+      padding-top: 80px;
+      padding-bottom: 4rem;
+    }
+
+    section {
+      margin-bottom: 4rem;
+    }
+
+    /* ─── HEADER ─── */
+    .header-section {
+      padding: 3.5rem 0 2rem;
+    }
+    .header-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text3);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+    }
+    .header-title {
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--accent) 0%, #86efac 50%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 1rem;
+    }
+    .header-subtitle {
+      font-size: 1.05rem;
+      color: var(--text2);
+      font-weight: 300;
+      max-width: 500px;
+    }
+
+    /* ─── SECTION LABELS ─── */
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text3);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+
+    /* ─── METRIC CARDS ─── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .metric-card {
+      background: var(--surface);
+      padding: 1.5rem;
+      cursor: default;
+      transition: background 0.2s;
+      position: relative;
+    }
+    .metric-card:hover {
+      background: var(--surface2);
+    }
+    .metric-card:hover .metric-cmd {
+      opacity: 1;
+      max-height: 60px;
+    }
+    .metric-number {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.35rem;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--text2);
+      font-weight: 500;
+      margin-bottom: 0.75rem;
+    }
+    .metric-cmd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      color: var(--text3);
+      line-height: 1.5;
+      opacity: 0;
+      max-height: 0;
+      overflow: hidden;
+      transition: opacity 0.25s, max-height 0.25s;
+      word-break: break-all;
+    }
+    .metric-cmd-static {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      color: var(--text3);
+      line-height: 1.5;
+      opacity: 0.6;
+      word-break: break-all;
+    }
+
+    /* ─── CHARTS ─── */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .chart-card-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      margin-bottom: 1.25rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    /* ─── TABLE ─── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .data-table thead th {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text3);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.75rem 1.25rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+    .data-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+    .data-table tbody tr:last-child { border-bottom: none; }
+    .data-table tbody tr:hover { background: var(--surface2); }
+    .data-table tbody td {
+      padding: 0.8rem 1.25rem;
+      font-size: 13px;
+      color: var(--text2);
+      vertical-align: middle;
+    }
+    .data-table tbody td:first-child { color: var(--text); font-weight: 500; }
+    .data-table .detail-cell {
+      font-size: 11.5px;
+      color: var(--text3);
+    }
+
+    /* STATUS BADGES */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .badge-green { background: rgba(34, 197, 94, 0.12); color: #4ade80; }
+    .badge-amber { background: rgba(245, 158, 11, 0.12); color: #fbbf24; }
+    .badge-blue  { background: rgba(59, 130, 246, 0.12); color: #60a5fa; }
+
+    .table-summary {
+      display: flex;
+      gap: 1.5rem;
+      padding: 1rem 1.25rem;
+      background: var(--surface2);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .table-summary-item { color: var(--text3); }
+    .table-summary-item strong { color: var(--text); }
+
+    /* ─── QUALITY ─── */
+    .quality-wrap {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    .audit-scores {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .audit-scores-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      margin-bottom: 1.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .chart-wrap-quality {
+      position: relative;
+      height: 200px;
+    }
+    .findings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .findings-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      margin-bottom: 1.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .finding-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .finding-row:last-child { border-bottom: none; }
+    .finding-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+    .finding-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 500;
+    }
+    .finding-bar-wrap { flex: 1; margin: 0 1rem; }
+    .finding-bar {
+      height: 3px;
+      border-radius: 2px;
+      opacity: 0.6;
+    }
+    .fc-red { color: var(--red); }
+    .fc-amber { color: var(--amber); }
+    .fc-yellow { color: #eab308; }
+    .fc-gray { color: var(--text3); }
+    .fc-green { color: var(--accent); }
+    .fb-red { background: var(--red); }
+    .fb-amber { background: var(--amber); }
+    .fb-yellow { background: #eab308; }
+    .fb-gray { background: var(--text3); }
+    .fb-green { background: var(--accent); }
+
+    /* ─── INTEGRATIONS ─── */
+    .integrations-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .dot-green { background: var(--accent); box-shadow: 0 0 6px rgba(34, 197, 94, 0.6); }
+    .dot-amber { background: var(--amber); }
+
+    /* ─── CODEBASE BREAKDOWN ─── */
+    .breakdown-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .breakdown-card {
+      background: var(--surface);
+      padding: 1.5rem;
+    }
+    .breakdown-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 1rem;
+    }
+    .breakdown-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .breakdown-stat-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.3rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .breakdown-stat-label {
+      font-size: 12px;
+      color: var(--text3);
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 0;
+      text-align: center;
+    }
+    .footer-verified {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text3);
+      margin-bottom: 1rem;
+      letter-spacing: 0.05em;
+    }
+    .footer-links {
+      display: flex;
+      gap: 2rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .footer-links a {
+      font-size: 13px;
+      color: var(--text2);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-links a.accent { color: var(--accent); }
+
+    /* ─── SCROLL REVEAL ─── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 900px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .quality-wrap { grid-template-columns: 1fr; }
+      .breakdown-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
+      .table-wrap { overflow-x: auto; }
+      .integrations-table-wrap { overflow-x: auto; }
+    }
+    @media (max-width: 420px) {
+      .metrics-grid { grid-template-columns: 1fr; }
+      nav { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-brand">Evidencia Técnica</span>
+  <a href="index.html" class="nav-back">← Volver</a>
+</nav>
+
+<main>
+  <div class="container">
+
+    <!-- 1. HEADER -->
+    <section class="header-section reveal">
+      <p class="header-label">Datos verificados · Abril 2026</p>
+      <h1 class="header-title">Cada número tiene una fuente</h1>
+      <p class="header-subtitle">Nada inventado. Todo reproducible con un comando.</p>
+    </section>
+
+    <!-- 2. KEY METRICS -->
+    <section class="reveal">
+      <p class="section-label">Métricas del repositorio</p>
+      <p class="section-title">Verificable en el repositorio</p>
+      <div class="metrics-grid">
+
+        <div class="metric-card">
+          <div class="metric-number">676</div>
+          <div class="metric-label">Commits</div>
+          <div class="metric-cmd-static">git log --oneline | wc -l</div>
+          <div class="metric-cmd">git log --oneline | wc -l</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">1,952</div>
+          <div class="metric-label">Archivos TypeScript</div>
+          <div class="metric-cmd-static">fd -e ts -e tsx</div>
+          <div class="metric-cmd">fd -e ts -e tsx</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">94</div>
+          <div class="metric-label">Modelos Prisma</div>
+          <div class="metric-cmd-static">grep -c "^model " prisma/schema.prisma</div>
+          <div class="metric-cmd">grep -c "^model " prisma/schema.prisma</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">275</div>
+          <div class="metric-label">Services</div>
+          <div class="metric-cmd-static">fd -e ts . backend/src/services</div>
+          <div class="metric-cmd">fd -e ts . backend/src/services</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">12</div>
+          <div class="metric-label">Módulos funcionales</div>
+          <div class="metric-cmd-static">Verificado por auditoría</div>
+          <div class="metric-cmd">Verificado por auditoría v9.0-CLOSABLE</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">40</div>
+          <div class="metric-label">Migraciones</div>
+          <div class="metric-cmd-static">ls prisma/migrations</div>
+          <div class="metric-cmd">ls prisma/migrations | wc -l</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">381</div>
+          <div class="metric-label">Archivos de test</div>
+          <div class="metric-cmd-static">fd -g "*test*" + "*spec*"</div>
+          <div class="metric-cmd">fd -g "*test*" -o -g "*spec*" | wc -l</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-number">548</div>
+          <div class="metric-label">Scripts</div>
+          <div class="metric-cmd-static">fd . scripts/ --type f</div>
+          <div class="metric-cmd">fd . scripts/ --type f | wc -l</div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 3. GIT ANALYTICS -->
+    <section class="reveal">
+      <p class="section-label">Actividad de desarrollo</p>
+      <p class="section-title">Git Analytics</p>
+      <div class="charts-row">
+
+        <div class="chart-card">
+          <p class="chart-card-title">Commits por Mes</p>
+          <div class="chart-wrap">
+            <canvas id="chartMonthly"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <p class="chart-card-title">Commits por Tipo</p>
+          <div class="chart-wrap">
+            <canvas id="chartTypes"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 4. MODULE STATUS -->
+    <section class="reveal">
+      <p class="section-label">Estado del producto</p>
+      <p class="section-title">Módulos del Sistema</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th>Estado</th>
+              <th>Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>GPS Processing</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">2 formatos, filtro España, interpolación</td>
+            </tr>
+            <tr>
+              <td>Estabilidad</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">IMU 6-axis + 5 ultrasónicos, M3 severity</td>
+            </tr>
+            <tr>
+              <td>Rotativo</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">Dual formato, 5 claves operativas</td>
+            </tr>
+            <tr>
+              <td>CAN Bus</td>
+              <td><span class="badge badge-amber">⚠ Parcial</span></td>
+              <td class="detail-cell">Python decoder OK, TS stub, excluido V2</td>
+            </tr>
+            <tr>
+              <td>Ingestion V2</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">Session detection, temporal correlation</td>
+            </tr>
+            <tr>
+              <td>Alertas</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">3 tipos, 4 severidades, WS broadcast</td>
+            </tr>
+            <tr>
+              <td>Geofences</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">PostGIS, ST_Contains/Buffer</td>
+            </tr>
+            <tr>
+              <td>KPIs</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">5 estados, timezone-aware, Redis cache</td>
+            </tr>
+            <tr>
+              <td>PDF Reports</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">PDFKit custom, 7 tipos</td>
+            </tr>
+            <tr>
+              <td>FleetMind AI</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">GPT-4o RAG 12-step, feature-flagged</td>
+            </tr>
+            <tr>
+              <td>Training</td>
+              <td><span class="badge badge-blue">◐ Código</span></td>
+              <td class="detail-cell">651L service, JWT aislado, sin producción</td>
+            </tr>
+            <tr>
+              <td>Command Center</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">WebSocket ws, 4 channels</td>
+            </tr>
+            <tr>
+              <td>Speed Analysis</td>
+              <td><span class="badge badge-amber">⚠ Parcial</span></td>
+              <td class="detail-cell">TomTom activo, Valhalla deshabilitado</td>
+            </tr>
+            <tr>
+              <td>Dashboard</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">Queries reales, sin mocks</td>
+            </tr>
+            <tr>
+              <td>Admin/Users</td>
+              <td><span class="badge badge-green">✓ Funcional</span></td>
+              <td class="detail-cell">CRUD, roles, org-scoped</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="table-summary">
+          <span class="table-summary-item"><strong>12</strong> Funcional</span>
+          <span class="table-summary-item"><strong>2</strong> Parcial</span>
+          <span class="table-summary-item"><strong>1</strong> Código</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. QUALITY EVOLUTION -->
+    <section class="reveal">
+      <p class="section-label">Calidad del código</p>
+      <p class="section-title">Evolución de Auditorías</p>
+      <div class="quality-wrap">
+
+        <div class="audit-scores">
+          <p class="audit-scores-title">Puntuación por versión de auditoría</p>
+          <div class="chart-wrap-quality">
+            <canvas id="chartQuality"></canvas>
+          </div>
+        </div>
+
+        <div class="findings-card">
+          <p class="findings-title">Findings actuales · v9.0</p>
+
+          <div class="finding-row">
+            <span class="finding-label">CRITICAL</span>
+            <div class="finding-bar-wrap">
+              <div class="finding-bar fb-red" style="width: 100%"></div>
+            </div>
+            <span class="finding-count fc-red">6</span>
+          </div>
+          <div class="finding-row">
+            <span class="finding-label">HIGH</span>
+            <div class="finding-bar-wrap">
+              <div class="finding-bar fb-amber" style="width: 65%"></div>
+            </div>
+            <span class="finding-count fc-amber">14</span>
+          </div>
+          <div class="finding-row">
+            <span class="finding-label">MEDIUM</span>
+            <div class="finding-bar-wrap">
+              <div class="finding-bar fb-yellow" style="width: 100%"></div>
+            </div>
+            <span class="finding-count fc-yellow">22</span>
+          </div>
+          <div class="finding-row">
+            <span class="finding-label">LOW</span>
+            <div class="finding-bar-wrap">
+              <div class="finding-bar fb-gray" style="width: 36%"></div>
+            </div>
+            <span class="finding-count fc-gray">8</span>
+          </div>
+          <div class="finding-row">
+            <span class="finding-label">Cerrados</span>
+            <div class="finding-bar-wrap">
+              <div class="finding-bar fb-green" style="width: 36%"></div>
+            </div>
+            <span class="finding-count fc-green">8</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 6. INTEGRATIONS -->
+    <section class="reveal">
+      <p class="section-label">Servicios externos</p>
+      <p class="section-title">Integraciones</p>
+      <div class="integrations-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Integración</th>
+              <th>Estado</th>
+              <th>Evidencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>OpenAI GPT-4o</td>
+              <td><span class="dot dot-green"></span>&nbsp; Active</td>
+              <td class="detail-cell">FleetMind RAG, real API key</td>
+            </tr>
+            <tr>
+              <td>TomTom</td>
+              <td><span class="dot dot-green"></span>&nbsp; Active</td>
+              <td class="detail-cell">Speed limits + map tiles</td>
+            </tr>
+            <tr>
+              <td>PostGIS</td>
+              <td><span class="dot dot-green"></span>&nbsp; Active</td>
+              <td class="detail-cell">Geofence operations</td>
+            </tr>
+            <tr>
+              <td>Redis 7</td>
+              <td><span class="dot dot-green"></span>&nbsp; Active</td>
+              <td class="detail-cell">BullMQ queues + cache</td>
+            </tr>
+            <tr>
+              <td>Valhalla</td>
+              <td><span class="dot dot-amber"></span>&nbsp; Configured</td>
+              <td class="detail-cell">Code ready, disabled by default</td>
+            </tr>
+            <tr>
+              <td>OSRM</td>
+              <td><span class="dot dot-amber"></span>&nbsp; Configured</td>
+              <td class="detail-cell">Docker compose exists</td>
+            </tr>
+            <tr>
+              <td>Google OAuth</td>
+              <td><span class="dot dot-amber"></span>&nbsp; Configured</td>
+              <td class="detail-cell">Passport integration</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. CODEBASE BREAKDOWN -->
+    <section class="reveal">
+      <p class="section-label">Estructura del código</p>
+      <p class="section-title">Desglose del Codebase</p>
+      <div class="breakdown-row">
+
+        <div class="breakdown-card">
+          <p class="breakdown-title">Backend</p>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">70</span>
+            <span class="breakdown-stat-label">controllers</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">275</span>
+            <span class="breakdown-stat-label">services</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">122</span>
+            <span class="breakdown-stat-label">routes</span>
+          </div>
+        </div>
+
+        <div class="breakdown-card">
+          <p class="breakdown-title">Frontend</p>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">92</span>
+            <span class="breakdown-stat-label">pages</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">343</span>
+            <span class="breakdown-stat-label">components</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">—</span>
+            <span class="breakdown-stat-label">Zustand stores</span>
+          </div>
+        </div>
+
+        <div class="breakdown-card">
+          <p class="breakdown-title">Database</p>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">94</span>
+            <span class="breakdown-stat-label">models</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">39</span>
+            <span class="breakdown-stat-label">enums</span>
+          </div>
+          <div class="breakdown-stat">
+            <span class="breakdown-stat-num">2,567</span>
+            <span class="breakdown-stat-label">líneas de schema · 40 migraciones</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </div><!-- /container -->
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <p class="footer-verified">Verificado contra código real · Abril 2026</p>
+    <div class="footer-links">
+      <a href="index.html">← Volver al portal</a>
+      <a href="producto.html">Ver el producto →</a>
+      <a href="ingeniero.html" class="accent">Conocer al ingeniero →</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  /* ─── CHART DEFAULTS ─── */
+  Chart.defaults.color = '#a1a1aa';
+  Chart.defaults.borderColor = '#27272a';
+  Chart.defaults.font.family = "'Inter', sans-serif";
+
+  /* ─── MONTHLY COMMITS ─── */
+  (function () {
+    const ctx = document.getElementById('chartMonthly').getContext('2d');
+
+    const months = ['Oct', 'Nov', 'Dic', 'Ene', 'Feb', 'Mar', 'Abr'];
+    const values = [23, 163, 57, 22, 101, 214, 96];
+
+    const bgColors = values.map((v, i) => {
+      if (i === 5) return 'rgba(168, 85, 247, 0.85)'; // Mar — peak
+      const t = i / (months.length - 1);
+      const r = Math.round(59 + (168 - 59) * t);
+      const g = Math.round(130 + (85 - 130) * t);
+      const b = Math.round(246 + (247 - 246) * t);
+      return `rgba(${r}, ${g}, ${b}, 0.65)`;
+    });
+
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: months,
+        datasets: [{
+          data: values,
+          backgroundColor: bgColors,
+          borderColor: bgColors.map(c => c.replace('0.65)', '0.9)').replace('0.85)', '1)')),
+          borderWidth: 1,
+          borderRadius: 4,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#18181b',
+            borderColor: '#27272a',
+            borderWidth: 1,
+            titleColor: '#fafafa',
+            bodyColor: '#a1a1aa',
+            callbacks: {
+              label: ctx => ` ${ctx.parsed.y} commits`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'transparent' },
+            ticks: { color: '#71717a', font: { size: 11 } }
+          },
+          y: {
+            grid: { color: '#27272a' },
+            ticks: { color: '#71717a', font: { size: 11 }, stepSize: 50 },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  })();
+
+  /* ─── COMMITS BY TYPE ─── */
+  (function () {
+    const ctx = document.getElementById('chartTypes').getContext('2d');
+
+    const labels = ['fix', 'feat', 'audit', 'docs', 'refactor', 'security', 'chore', 'otros'];
+    const values = [307, 107, 66, 63, 29, 28, 24, 52];
+    const colors = [
+      '#ef4444', // fix — red
+      '#3b82f6', // feat — blue
+      '#f59e0b', // audit — amber
+      '#71717a', // docs — gray
+      '#52525b', // refactor — gray2
+      '#22c55e', // security — green
+      '#3f3f46', // chore — gray3
+      '#57534e', // otros — gray4
+    ];
+
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: colors.map(c => c + 'cc'),
+          borderColor: colors,
+          borderWidth: 1,
+          borderRadius: 3,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#18181b',
+            borderColor: '#27272a',
+            borderWidth: 1,
+            titleColor: '#fafafa',
+            bodyColor: '#a1a1aa',
+            callbacks: {
+              label: ctx => ` ${ctx.parsed.x} commits`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#27272a' },
+            ticks: { color: '#71717a', font: { size: 11 } },
+            beginAtZero: true
+          },
+          y: {
+            grid: { color: 'transparent' },
+            ticks: {
+              color: '#a1a1aa',
+              font: { family: "'JetBrains Mono', monospace", size: 11 }
+            }
+          }
+        }
+      }
+    });
+  })();
+
+  /* ─── QUALITY LINE CHART ─── */
+  (function () {
+    const ctx = document.getElementById('chartQuality').getContext('2d');
+
+    const labels = ['Baseline\nEne 2026', 'v7.1\nFeb 2026', 'v8.0\nMar 2026', 'v9.0\nAbr 2026'];
+    const values = [2.7, 3.2, 2.83, 4.2];
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+    gradient.addColorStop(0, 'rgba(34, 197, 94, 0.25)');
+    gradient.addColorStop(1, 'rgba(34, 197, 94, 0)');
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          borderColor: '#22c55e',
+          borderWidth: 2,
+          backgroundColor: gradient,
+          fill: true,
+          tension: 0.35,
+          pointBackgroundColor: values.map((v, i) => i === 3 ? '#22c55e' : '#18181b'),
+          pointBorderColor: '#22c55e',
+          pointBorderWidth: 2,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#18181b',
+            borderColor: '#27272a',
+            borderWidth: 1,
+            titleColor: '#fafafa',
+            bodyColor: '#a1a1aa',
+            callbacks: {
+              afterLabel: (ctx) => {
+                if (ctx.dataIndex === 2) return '↻ Metodología actualizada';
+                return '';
+              },
+              label: ctx => ` Score: ${ctx.parsed.y} / 10`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'transparent' },
+            ticks: {
+              color: '#71717a',
+              font: { size: 10 },
+            }
+          },
+          y: {
+            grid: { color: '#27272a' },
+            ticks: { color: '#71717a', font: { size: 11 } },
+            min: 0,
+            max: 10,
+            suggestedMin: 2,
+            suggestedMax: 5
+          }
+        }
+      }
+    });
+  })();
+
+  /* ─── SCROLL REVEAL ─── */
+  (function () {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  })();
+</script>
+
+</body>
+</html>

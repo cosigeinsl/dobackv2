@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Centro de Control · DobackSoft V3</title>
+  <meta name="description" content="Centro de Control — DobackSoft V3. Dashboard interno del proyecto.">
+  <meta property="og:title" content="Centro de Control — DobackSoft V3">
+  <meta property="og:description" content="Dashboard interno con métricas verificadas, estado de módulos y herramientas.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#09090b">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --bg2: #070a0f;
+      --card: #12161e;
+      --card2: #181d27;
+      --card-hover: #1c2230;
+      --border: #252d3a;
+      --border-light: #2f3a4a;
+      --text: #e4e8f0;
+      --dim: #7a8599;
+      --dim2: #5a6577;
+      --accent: #f6993f;
+      --accent-dim: rgba(246, 153, 63, 0.12);
+      --accent-border: rgba(246, 153, 63, 0.3);
+      --blue: #4d9fff;
+      --purple: #9561e2;
+      --green: #38c172;
+      --green-dim: rgba(56, 193, 114, 0.12);
+      --red: #e3342f;
+      --red-dim: rgba(227, 52, 47, 0.12);
+      --cyan: #4dc0b5;
+      --pink: #f66d9b;
+      --gold: #f2d024;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ══════════════════ NAV ══════════════════ */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 56px;
+      background: rgba(10, 14, 20, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px; z-index: 100;
+    }
+    .nav-left { display: flex; align-items: center; gap: 12px; }
+    .nav-brand {
+      font-weight: 700; font-size: 0.88rem; color: var(--accent);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .nav-brand .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 8px rgba(246,153,63,0.6);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .nav-sep { width: 1px; height: 24px; background: var(--border); }
+    .nav-status {
+      font-size: 0.72rem; color: var(--dim); font-weight: 500;
+      background: var(--card); padding: 3px 10px; border-radius: 100px;
+      border: 1px solid var(--border);
+    }
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+    .nav-link {
+      color: var(--dim); text-decoration: none; font-size: 0.82rem;
+      font-weight: 500; transition: color 0.2s;
+    }
+    .nav-link:hover { color: var(--text); }
+    .btn-logout {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--dim); font-size: 0.75rem; font-family: inherit;
+      padding: 5px 12px; border-radius: 6px; cursor: pointer;
+      transition: all 0.2s; font-weight: 500;
+    }
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* ══════════════════ LAYOUT ══════════════════ */
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+      padding-top: 56px;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      position: sticky; top: 56px;
+      height: calc(100vh - 56px);
+      overflow-y: auto;
+    }
+    .sidebar-section { margin-bottom: 28px; }
+    .sidebar-label {
+      font-size: 0.62rem; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--dim2); margin-bottom: 8px;
+      padding: 0 8px;
+    }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 7px; text-decoration: none;
+      color: var(--dim); font-size: 0.82rem; font-weight: 500;
+      transition: all 0.15s; cursor: pointer; border: none;
+      background: none; width: 100%; text-align: left; font-family: inherit;
+    }
+    .sidebar-link:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .sidebar-link.active { background: var(--accent-dim); color: var(--accent); }
+    .sidebar-link .sl-icon { font-size: 0.95rem; width: 20px; text-align: center; }
+    .sidebar-link .sl-badge {
+      margin-left: auto; font-size: 0.62rem; padding: 1px 7px;
+      border-radius: 100px; font-weight: 600;
+    }
+    .sl-badge.done { background: var(--green-dim); color: var(--green); }
+    .sl-badge.pending { background: var(--red-dim); color: var(--red); }
+    .sl-badge.count { background: rgba(77,159,255,0.12); color: var(--blue); }
+
+    /* ── MAIN CONTENT ── */
+    .content {
+      padding: 32px 40px 80px;
+      max-width: 1100px;
+    }
+
+    /* ── PANELS ── */
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── SHARED COMPONENTS ── */
+    .panel-header { margin-bottom: 32px; }
+    .panel-header h2 {
+      font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .panel-header p { color: var(--dim); font-size: 0.9rem; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px; margin-bottom: 16px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--border-light); }
+    .card-title {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--dim); margin-bottom: 16px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    /* ── STAT CARDS ── */
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px;
+    }
+    .stat-label { font-size: 0.68rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .stat-val { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-sub { font-size: 0.72rem; color: var(--dim); margin-top: 2px; }
+
+    /* ── MODULE STATUS TABLE ── */
+    .status-table { width: 100%; border-collapse: collapse; }
+    .status-table th {
+      text-align: left; font-size: 0.68rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+    }
+    .status-table td {
+      padding: 10px 12px; border-bottom: 1px solid rgba(37,45,58,0.5);
+      font-size: 0.84rem; vertical-align: middle;
+    }
+    .status-table tr:hover td { background: rgba(255,255,255,0.015); }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.72rem; font-weight: 600; padding: 2px 10px;
+      border-radius: 100px;
+    }
+    .status-badge.ok { background: var(--green-dim); color: var(--green); }
+    .status-badge.partial { background: rgba(246,153,63,0.12); color: var(--accent); }
+    .status-badge.code { background: rgba(77,159,255,0.12); color: var(--blue); }
+
+    /* ── CHECKLIST ── */
+    .check-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px; border-bottom: 1px solid rgba(37,45,58,0.5);
+      cursor: pointer; transition: background 0.15s; user-select: none;
+    }
+    .check-item:last-child { border-bottom: none; }
+    .check-item:hover { background: rgba(255,255,255,0.02); }
+    .check-box {
+      width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; transition: all 0.2s; cursor: pointer;
+      border: 1.5px solid var(--border); background: transparent; color: transparent;
+    }
+    .check-box.checked {
+      background: var(--green-dim); border-color: var(--green); color: var(--green);
+    }
+    .check-label { font-size: 0.86rem; transition: color 0.2s; }
+    .check-label.done { color: var(--dim); text-decoration: line-through; }
+
+    /* ── NOTES ── */
+    .notes-area {
+      width: 100%; min-height: 300px;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;
+      line-height: 1.8; padding: 20px; resize: vertical; outline: none;
+      transition: border-color 0.2s;
+    }
+    .notes-area::placeholder { color: var(--dim2); }
+    .notes-area:focus { border-color: var(--accent-border); }
+    .notes-status {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 8px; font-size: 0.72rem; color: var(--dim2);
+    }
+    .notes-saved { color: var(--green); opacity: 0; transition: opacity 0.3s; }
+    .notes-saved.show { opacity: 1; }
+
+    /* ── QUICK LINK CARDS ── */
+    .qlink {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 16px; text-decoration: none;
+      color: inherit; transition: all 0.15s;
+    }
+    .qlink:hover { border-color: var(--accent-border); background: var(--card-hover); transform: translateX(2px); }
+    .qlink-icon { font-size: 1.2rem; width: 32px; text-align: center; flex-shrink: 0; }
+    .qlink-text h4 { font-size: 0.84rem; font-weight: 600; margin-bottom: 2px; }
+    .qlink-text p { font-size: 0.72rem; color: var(--dim); }
+    .qlink-arrow { margin-left: auto; color: var(--border); transition: all 0.2s; font-size: 0.85rem; }
+    .qlink:hover .qlink-arrow { color: var(--accent); transform: translateX(3px); }
+
+    /* ── TIMELINE ── */
+    .timeline-item {
+      display: flex; gap: 16px; padding: 12px 0;
+      border-bottom: 1px solid rgba(37,45,58,0.3);
+    }
+    .timeline-item:last-child { border-bottom: none; }
+    .tl-date { font-size: 0.72rem; color: var(--dim); width: 80px; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; padding-top: 2px; }
+    .tl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+    .tl-content { flex: 1; }
+    .tl-title { font-size: 0.84rem; font-weight: 600; margin-bottom: 2px; }
+    .tl-desc { font-size: 0.76rem; color: var(--dim); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; bottom: 0; left: 0; right: 0; top: auto;
+        height: auto; border-right: none; border-top: 1px solid var(--border);
+        display: flex; overflow-x: auto; padding: 8px 12px; gap: 4px;
+        z-index: 90; background: rgba(7,10,15,0.98); backdrop-filter: blur(12px);
+      }
+      .sidebar-section { margin-bottom: 0; display: flex; gap: 4px; }
+      .sidebar-label { display: none; }
+      .sidebar-link { white-space: nowrap; padding: 6px 12px; font-size: 0.75rem; }
+      .sidebar-link .sl-badge { display: none; }
+      .content { padding: 24px 16px 100px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .panel-header h2 { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════ NAV ══════════ -->
+<nav>
+  <div class="nav-left">
+    <div class="nav-brand"><span class="dot"></span> Centro de Control</div>
+    <div class="nav-sep"></div>
+    <span class="nav-status">DobackSoft V3 · Backstage</span>
+  </div>
+  <div class="nav-actions">
+    <a href="index.html" class="nav-link">← Portal</a>
+    <button class="btn-logout" id="btn-logout">Salir</button>
+  </div>
+</nav>
+
+<!-- ══════════ LAYOUT ══════════ -->
+<div class="layout">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">General</div>
+      <button class="sidebar-link active" onclick="showPanel('overview')">
+        <span class="sl-icon">📊</span> Overview
+      </button>
+      <button class="sidebar-link" onclick="showPanel('modules')">
+        <span class="sl-icon">🧩</span> Módulos
+        <span class="sl-badge count">15</span>
+      </button>
+      <button class="sidebar-link" onclick="showPanel('checklist')">
+        <span class="sl-icon">✅</span> Checklist
+        <span class="sl-badge pending" id="check-badge">6</span>
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Herramientas</div>
+      <button class="sidebar-link" onclick="showPanel('links')">
+        <span class="sl-icon">🔗</span> Quick Links
+      </button>
+      <button class="sidebar-link" onclick="showPanel('notes')">
+        <span class="sl-icon">📝</span> Notas
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Previews</div>
+      <a href="producto.html" class="sidebar-link">
+        <span class="sl-icon">🚀</span> Producto
+      </a>
+      <a href="ingeniero.html" class="sidebar-link">
+        <span class="sl-icon">👤</span> Ingeniero
+      </a>
+      <a href="evidencia.html" class="sidebar-link">
+        <span class="sl-icon">🧪</span> Evidencia
+      </a>
+    </div>
+  </aside>
+
+  <!-- ── CONTENT ── -->
+  <div class="content">
+
+    <!-- ═══ PANEL: OVERVIEW ═══ -->
+    <div class="panel active" id="panel-overview">
+      <div class="panel-header">
+        <h2>Project Overview</h2>
+        <p>Estado actual del proyecto basado en datos verificados del Recon forense.</p>
+      </div>
+
+      <div class="grid-4" style="margin-bottom: 24px;">
+        <div class="stat-card">
+          <div class="stat-label">Commits</div>
+          <div class="stat-val" style="color:var(--blue)">676</div>
+          <div class="stat-sub">99.7% un autor</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Archivos TS</div>
+          <div class="stat-val" style="color:var(--purple)">1,952</div>
+          <div class="stat-sub">.ts + .tsx</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Modelos DB</div>
+          <div class="stat-val" style="color:var(--accent)">94</div>
+          <div class="stat-sub">39 enums · 2,567L</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Audit Score</div>
+          <div class="stat-val" style="color:var(--red)">4.2</div>
+          <div class="stat-sub">v9.0 · NEEDS-WORK</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Distribución de trabajo</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px;">
+                <span>fix (calidad)</span><span style="color:var(--red)">307 · 45%</span>
+              </div>
+              <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;">
+                <div style="width:45%;height:100%;background:var(--red);border-radius:3px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px;">
+                <span>feat (features)</span><span style="color:var(--blue)">107 · 16%</span>
+              </div>
+              <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;">
+                <div style="width:16%;height:100%;background:var(--blue);border-radius:3px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px;">
+                <span>audit + security</span><span style="color:var(--accent)">94 · 14%</span>
+              </div>
+              <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;">
+                <div style="width:14%;height:100%;background:var(--accent);border-radius:3px;"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px;">
+                <span>docs + refactor + chore</span><span style="color:var(--dim)">116 · 17%</span>
+              </div>
+              <div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden;">
+                <div style="width:17%;height:100%;background:var(--dim2);border-radius:3px;"></div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--bg2);border-radius:6px;font-size:0.76rem;color:var(--dim);">
+            <strong style="color:var(--accent)">59%</strong> del trabajo es calidad (fix + audit + security). Solo el <strong>16%</strong> son features nuevas.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Arquitectura</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--blue)">275</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Services</div>
+            </div>
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--purple)">70</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Controllers</div>
+            </div>
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--green)">122</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Routes</div>
+            </div>
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--accent)">343</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Components</div>
+            </div>
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--pink)">92</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Pages</div>
+            </div>
+            <div style="background:var(--bg2);padding:10px 14px;border-radius:6px;">
+              <div style="font-size:1.1rem;font-weight:700;color:var(--cyan)">40</div>
+              <div style="font-size:0.7rem;color:var(--dim)">Migrations</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Timeline del proyecto</div>
+        <div class="timeline-item">
+          <span class="tl-date">Oct 2025</span>
+          <span class="tl-dot" style="background:var(--dim)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Genesis</div>
+            <div class="tl-desc">23 commits · Fundación del proyecto, setup inicial</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Nov 2025</span>
+          <span class="tl-dot" style="background:var(--blue)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Sprint principal</div>
+            <div class="tl-desc">163 commits · Construcción core del sistema</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Dic 2025</span>
+          <span class="tl-dot" style="background:var(--green)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Consolidación</div>
+            <div class="tl-desc">57 commits · Estabilización y refinamiento</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Ene 2026</span>
+          <span class="tl-dot" style="background:var(--dim)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Mantenimiento</div>
+            <div class="tl-desc">22 commits · Ajustes y mejoras menores</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Feb 2026</span>
+          <span class="tl-dot" style="background:var(--purple)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Feature wave 2</div>
+            <div class="tl-desc">101 commits · Segunda oleada de funcionalidades</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Mar 2026</span>
+          <span class="tl-dot" style="background:var(--accent)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Ofensiva de calidad</div>
+            <div class="tl-desc">214 commits · Auditoría forense + security hardening + remediación</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <span class="tl-date">Abr 2026</span>
+          <span class="tl-dot" style="background:var(--green)"></span>
+          <div class="tl-content">
+            <div class="tl-title">Evolución continua</div>
+            <div class="tl-desc">96 commits (parcial) · Portfolio, type safety, strict mode</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Findings de auditoría v9.0</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <div style="background:var(--red-dim);padding:10px 16px;border-radius:8px;text-align:center;min-width:80px;">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--red)">6</div>
+            <div style="font-size:0.68rem;color:var(--red);text-transform:uppercase;">Critical</div>
+          </div>
+          <div style="background:rgba(246,153,63,0.12);padding:10px 16px;border-radius:8px;text-align:center;min-width:80px;">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--accent)">14</div>
+            <div style="font-size:0.68rem;color:var(--accent);text-transform:uppercase;">High</div>
+          </div>
+          <div style="background:rgba(242,208,36,0.1);padding:10px 16px;border-radius:8px;text-align:center;min-width:80px;">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--gold)">22</div>
+            <div style="font-size:0.68rem;color:var(--gold);text-transform:uppercase;">Medium</div>
+          </div>
+          <div style="background:rgba(122,133,153,0.1);padding:10px 16px;border-radius:8px;text-align:center;min-width:80px;">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--dim)">8</div>
+            <div style="font-size:0.68rem;color:var(--dim);text-transform:uppercase;">Low</div>
+          </div>
+          <div style="background:var(--green-dim);padding:10px 16px;border-radius:8px;text-align:center;min-width:80px;">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--green)">8</div>
+            <div style="font-size:0.68rem;color:var(--green);text-transform:uppercase;">Cerrados</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PANEL: MODULES ═══ -->
+    <div class="panel" id="panel-modules">
+      <div class="panel-header">
+        <h2>Estado de Módulos</h2>
+        <p>Verificación forense de cada módulo del sistema. Datos de PROJECT-RECON.md.</p>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <table class="status-table">
+          <thead>
+            <tr><th>#</th><th>Módulo</th><th>Estado</th><th>Notas</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>GPS Processing</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">2 formatos, filtro España, interpolación</td></tr>
+            <tr><td>2</td><td>Estabilidad</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">IMU 6-axis + 5 ultrasónicos, M3 severity</td></tr>
+            <tr><td>3</td><td>Rotativo</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">Dual formato, 5 claves operativas</td></tr>
+            <tr><td>4</td><td>CAN Bus</td><td><span class="status-badge partial">Parcial</span></td><td style="font-size:0.78rem;color:var(--dim)">Python decoder OK, TS stub, excluido V2</td></tr>
+            <tr><td>5</td><td>Ingestion V2</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">Session detection, temporal correlation</td></tr>
+            <tr><td>6</td><td>Alertas</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">3 tipos, 4 severidades, WS broadcast</td></tr>
+            <tr><td>7</td><td>Geofences</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">PostGIS real, ST_Contains/Buffer</td></tr>
+            <tr><td>8</td><td>KPIs</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">5 estados, timezone-aware, Redis cache</td></tr>
+            <tr><td>9</td><td>PDF Reports</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">PDFKit custom, 7 tipos de reporte</td></tr>
+            <tr><td>10</td><td>FleetMind AI</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">GPT-4o RAG 12-step, feature-flagged</td></tr>
+            <tr><td>11</td><td>Training</td><td><span class="status-badge code">Código</span></td><td style="font-size:0.78rem;color:var(--dim)">651L service, JWT aislado, sin producción</td></tr>
+            <tr><td>12</td><td>Command Center</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">WebSocket ws, 4 channels, 50 max/org</td></tr>
+            <tr><td>13</td><td>Speed Analysis</td><td><span class="status-badge partial">Parcial</span></td><td style="font-size:0.78rem;color:var(--dim)">TomTom activo, Valhalla deshabilitado</td></tr>
+            <tr><td>14</td><td>Dashboard</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">Queries reales, sin mocks</td></tr>
+            <tr><td>15</td><td>Admin/Users</td><td><span class="status-badge ok">Funcional</span></td><td style="font-size:0.78rem;color:var(--dim)">CRUD, roles, org-scoped</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:16px;">
+        <div style="background:var(--green-dim);color:var(--green);padding:8px 16px;border-radius:8px;font-size:0.82rem;font-weight:600;">12 Funcional</div>
+        <div style="background:rgba(246,153,63,0.12);color:var(--accent);padding:8px 16px;border-radius:8px;font-size:0.82rem;font-weight:600;">2 Parcial</div>
+        <div style="background:rgba(77,159,255,0.12);color:var(--blue);padding:8px 16px;border-radius:8px;font-size:0.82rem;font-weight:600;">1 Código</div>
+      </div>
+    </div>
+
+    <!-- ═══ PANEL: CHECKLIST ═══ -->
+    <div class="panel" id="panel-checklist">
+      <div class="panel-header">
+        <h2>Checklist de Publicación</h2>
+        <p>Tareas pendientes antes de publicar. Se guardan automáticamente.</p>
+      </div>
+      <div class="card" style="padding:0;" id="checklist-container">
+        <!-- Populated by JS -->
+      </div>
+      <div style="margin-top:12px;display:flex;gap:12px;align-items:center;">
+        <div style="font-size:0.78rem;color:var(--dim);" id="check-progress">0/0 completadas</div>
+        <div style="flex:1;height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;">
+          <div id="check-bar" style="height:100%;background:var(--green);border-radius:2px;transition:width 0.3s;width:0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PANEL: QUICK LINKS ═══ -->
+    <div class="panel" id="panel-links">
+      <div class="panel-header">
+        <h2>Quick Links</h2>
+        <p>Accesos directos a recursos internos del proyecto.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <a href="../../PROJECT-RECON.md" class="qlink">
+          <span class="qlink-icon">📋</span>
+          <div class="qlink-text"><h4>PROJECT-RECON.md</h4><p>Fuente de verdad verificada del proyecto</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="../../CALIDAD/AUDIT-v9-CLOSABLE/01-FINDINGS.md" class="qlink">
+          <span class="qlink-icon">🔍</span>
+          <div class="qlink-text"><h4>Auditoría v9.0 — Findings</h4><p>50 findings con evidencia forense</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="../../CALIDAD/AUDIT-v9-CLOSABLE/05-JUDGMENT-DAY.md" class="qlink">
+          <span class="qlink-icon">⚖️</span>
+          <div class="qlink-text"><h4>Judgment Day</h4><p>Revisión adversarial de la auditoría v9.0</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="../dobacksoft-complete.html" class="qlink">
+          <span class="qlink-icon">📊</span>
+          <div class="qlink-text"><h4>Dashboard Legacy</h4><p>El dashboard HTML anterior (referencia)</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="../../../AGENTS.md" class="qlink">
+          <span class="qlink-icon">🤖</span>
+          <div class="qlink-text"><h4>AGENTS.md</h4><p>Instrucciones para agentes de IA</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="../../../prisma/schema.prisma" class="qlink">
+          <span class="qlink-icon">🗄️</span>
+          <div class="qlink-text"><h4>schema.prisma</h4><p>94 modelos, 39 enums, 2,567 líneas</p></div>
+          <span class="qlink-arrow">→</span>
+        </a>
+        <a href="https://github.com/hermoso92" target="_blank" class="qlink">
+          <span class="qlink-icon">🐙</span>
+          <div class="qlink-text"><h4>GitHub — hermoso92</h4><p>Repositorio público</p></div>
+          <span class="qlink-arrow">↗</span>
+        </a>
+        <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" class="qlink">
+          <span class="qlink-icon">💼</span>
+          <div class="qlink-text"><h4>LinkedIn</h4><p>Antonio Hermoso González</p></div>
+          <span class="qlink-arrow">↗</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Panel de comandos eliminado — los comandos están en evidencia.html -->
+
+    <!-- ═══ PANEL: NOTES ═══ -->
+    <div class="panel" id="panel-notes">
+      <div class="panel-header">
+        <h2>Notas Internas</h2>
+        <p>Espacio libre. Se guardan automáticamente en el navegador.</p>
+      </div>
+      <textarea class="notes-area" id="notes" placeholder="Escribe notas aquí...&#10;&#10;Se guardan automáticamente en el navegador.&#10;Formato libre — usa esto como bloc de notas del proyecto."></textarea>
+      <div class="notes-status">
+        <span id="notes-count">0 caracteres</span>
+        <span class="notes-saved" id="notes-saved">Guardado ✓</span>
+      </div>
+    </div>
+
+  </div><!-- end content -->
+</div><!-- end layout -->
+
+<!-- ══════════ FOOTER ══════════ -->
+<footer>
+  Centro de Control · DobackSoft V3 · <span id="footer-date"></span>
+</footer>
+
+<script>
+// ── AUTH GATE ──
+if (localStorage.getItem('staging_auth') !== 'true') {
+  window.location.replace('index.html');
+}
+
+// ── LOGOUT ──
+document.getElementById('btn-logout').addEventListener('click', function() {
+  localStorage.removeItem('staging_auth');
+  window.location.replace('index.html');
+});
+
+// ── PANEL NAVIGATION ──
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  var panel = document.getElementById('panel-' + name);
+  if (panel) panel.classList.add('active');
+  var btn = document.querySelector('[onclick="showPanel(\'' + name + '\')"]');
+  if (btn) btn.classList.add('active');
+}
+
+// ── CHECKLIST ──
+var checklistItems = [
+  { id: 'portal', label: 'Portal de entrada creado', default: true },
+  { id: 'producto', label: 'Landing de producto', default: true },
+  { id: 'ingeniero', label: 'Portfolio del ingeniero', default: true },
+  { id: 'evidencia', label: 'Evidencia técnica', default: true },
+  { id: 'recon', label: 'PROJECT-RECON.md (fuente de verdad)', default: true },
+  { id: 'ghpages', label: 'GitHub Pages configurado (redirect + .nojekyll)', default: true },
+  { id: 'claims', label: 'Revisión de claims verificada (PROJECT-RECON.md)', default: true },
+  { id: 'responsive', label: 'Test responsive (breakpoints verificados)', default: true },
+  { id: 'seo', label: 'Meta tags, Open Graph y Twitter Cards', default: true },
+  { id: 'perf', label: 'Performance check — todos <40KB, carga <1s', default: true },
+  { id: 'screenshots', label: 'Screenshots reales (9 capturas Playwright)', default: true },
+  { id: 'video', label: 'Video demo (dobacksoft-demo.webm, 3.2MB)', default: true },
+  { id: 'testimonios', label: 'Testimonios representativos (3 roles)', default: true }
+];
+
+function loadChecklist() {
+  var saved = JSON.parse(localStorage.getItem('staging_checklist') || '{}');
+  var container = document.getElementById('checklist-container');
+  container.innerHTML = '';
+  checklistItems.forEach(function(item) {
+    var checked = saved[item.id] !== undefined ? saved[item.id] : item.default;
+    var div = document.createElement('div');
+    div.className = 'check-item';
+    div.onclick = function() { toggleCheck(item.id); };
+    div.innerHTML =
+      '<div class="check-box ' + (checked ? 'checked' : '') + '">' + (checked ? '✓' : '') + '</div>' +
+      '<span class="check-label ' + (checked ? 'done' : '') + '">' + item.label + '</span>';
+    container.appendChild(div);
+  });
+  updateCheckProgress(saved);
+}
+
+function toggleCheck(id) {
+  var saved = JSON.parse(localStorage.getItem('staging_checklist') || '{}');
+  var current = saved[id] !== undefined ? saved[id] : checklistItems.find(function(i) { return i.id === id; }).default;
+  saved[id] = !current;
+  localStorage.setItem('staging_checklist', JSON.stringify(saved));
+  loadChecklist();
+}
+
+function updateCheckProgress(saved) {
+  var done = 0;
+  checklistItems.forEach(function(item) {
+    var checked = saved[item.id] !== undefined ? saved[item.id] : item.default;
+    if (checked) done++;
+  });
+  var total = checklistItems.length;
+  var pending = total - done;
+  document.getElementById('check-progress').textContent = done + '/' + total + ' completadas';
+  document.getElementById('check-bar').style.width = (done / total * 100) + '%';
+  var badge = document.getElementById('check-badge');
+  if (pending > 0) {
+    badge.textContent = pending;
+    badge.className = 'sl-badge pending';
+  } else {
+    badge.textContent = '✓';
+    badge.className = 'sl-badge done';
+  }
+}
+
+loadChecklist();
+
+// ── NOTES ──
+var notesEl = document.getElementById('notes');
+var notesSaved = document.getElementById('notes-saved');
+var notesCount = document.getElementById('notes-count');
+var noteTimer = null;
+
+notesEl.value = localStorage.getItem('staging_notes') || '';
+notesCount.textContent = notesEl.value.length + ' caracteres';
+
+notesEl.addEventListener('input', function() {
+  notesCount.textContent = notesEl.value.length + ' caracteres';
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(function() {
+    localStorage.setItem('staging_notes', notesEl.value);
+    notesSaved.classList.add('show');
+    setTimeout(function() { notesSaved.classList.remove('show'); }, 2000);
+  }, 500);
+});
+
+// ── FOOTER DATE ──
+document.getElementById('footer-date').textContent = new Date().getFullYear();
+</script>
+
+</body>
+</html>
