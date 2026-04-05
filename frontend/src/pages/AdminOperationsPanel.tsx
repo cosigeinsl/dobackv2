@@ -1,9 +1,15 @@
 import {
+    Alert,
     Box,
+    Button,
     Card,
     CardContent,
     Chip,
     CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
     FormControl,
     InputLabel,
     MenuItem,
@@ -17,6 +23,7 @@ import {
     TableHead,
     TableRow,
     Tabs,
+    TextField,
     Typography
 } from '@mui/material';
 import { useEffect, useState } from 'react';
@@ -79,6 +86,51 @@ interface AuditLog {
     createdAt: string;
 }
 
+interface DeletePreviewSession {
+    id: string;
+    vehicleName: string;
+    startTime: string;
+    endTime: string | null;
+    duration: number | null;
+    gpsCount: number;
+    canCount: number;
+    stabilityCount: number;
+    rotativoCount: number;
+    eventCount: number;
+    violationCount: number;
+}
+
+interface DeletePreview {
+    sessions: DeletePreviewSession[];
+    totals: {
+        sessions: number;
+        gps: number;
+        can: number;
+        stability: number;
+        rotativo: number;
+        events: number;
+        violations: number;
+    };
+    preserved: {
+        vehicles: number;
+        users: number;
+        geofences: number;
+        zones: number;
+    };
+}
+
+interface DeleteResult {
+    deleted: {
+        sessions: number;
+        gps: number;
+        can: number;
+        stability: number;
+        rotativo: number;
+        events: number;
+        violations: number;
+    };
+}
+
 const formatDate = (date: string | null) => {
     if (!date) return '-';
     return new Date(date).toLocaleString('es-ES', {
@@ -119,6 +171,12 @@ export default function AdminOperationsPanel() {
     const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
     const [auditTotal, setAuditTotal] = useState(0);
     const [currentTab, setCurrentTab] = useState(0);
+    const [deletePreview, setDeletePreview] = useState<DeletePreview | null>(null);
+    const [loadingPreview, setLoadingPreview] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteResult, setDeleteResult] = useState<DeleteResult | null>(null);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [confirmText, setConfirmText] = useState('');
 
     useEffect(() => {
         loadOrganizations();
@@ -164,6 +222,37 @@ export default function AdminOperationsPanel() {
             setAuditTotal(data.total);
         } catch (e) {
             console.error('Error loading audit logs', e);
+        }
+    };
+
+    const loadDeletePreview = async (orgId: string) => {
+        setLoadingPreview(true);
+        setDeleteResult(null);
+        try {
+            const data = await AdminAPI.getDeletePreview(orgId);
+            setDeletePreview(data as DeletePreview);
+        } catch (e) {
+            console.error('Error loading delete preview', e);
+        } finally {
+            setLoadingPreview(false);
+        }
+    };
+
+    const handleDeleteSessions = async () => {
+        if (!selectedOrg || confirmText !== 'BORRAR') return;
+        setDeleting(true);
+        setDeleteDialogOpen(false);
+        setConfirmText('');
+        try {
+            const data = await AdminAPI.deleteAllSessions(selectedOrg);
+            setDeleteResult(data as DeleteResult);
+            setDeletePreview(null);
+            loadOperations(selectedOrg);
+            loadAuditLogs(selectedOrg);
+        } catch (e) {
+            console.error('Error deleting sessions', e);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -219,6 +308,7 @@ export default function AdminOperationsPanel() {
                         <Tab label={`Jobs (${operationsData.jobs.recent.length})`} />
                         <Tab label={`Sesiones (${operationsData.sessions.recent.length})`} />
                         <Tab label={`Auditoría (${auditTotal})`} />
+                        <Tab label="Gestión de Datos" />
                     </Tabs>
 
                     {/* Resumen Tab */}
@@ -361,6 +451,181 @@ export default function AdminOperationsPanel() {
                                 </TableBody>
                             </Table>
                         </TableContainer>
+                    )}
+
+                    {/* Gestión de Datos Tab */}
+                    {currentTab === 4 && (
+                        <Box>
+                            {/* Action buttons */}
+                            <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
+                                <Button
+                                    variant="contained"
+                                    onClick={() => loadDeletePreview(selectedOrg)}
+                                    disabled={loadingPreview || deleting}
+                                    startIcon={loadingPreview ? <CircularProgress size={16} /> : undefined}
+                                >
+                                    {loadingPreview ? 'Cargando...' : 'Cargar Preview'}
+                                </Button>
+                                <Button
+                                    variant="contained"
+                                    color="error"
+                                    onClick={() => setDeleteDialogOpen(true)}
+                                    disabled={!deletePreview || deleting || loadingPreview}
+                                    startIcon={deleting ? <CircularProgress size={16} color="inherit" /> : undefined}
+                                >
+                                    {deleting ? 'Borrando...' : 'Borrar TODAS las Sesiones'}
+                                </Button>
+                            </Box>
+
+                            {/* Delete result */}
+                            {deleteResult && (
+                                <Alert severity="success" sx={{ mb: 3 }}>
+                                    <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                                        Eliminación completada
+                                    </Typography>
+                                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
+                                        <Typography variant="body2">Sesiones: <strong>{formatNumber(deleteResult.deleted.sessions)}</strong></Typography>
+                                        <Typography variant="body2">GPS: <strong>{formatNumber(deleteResult.deleted.gps)}</strong></Typography>
+                                        <Typography variant="body2">CAN: <strong>{formatNumber(deleteResult.deleted.can)}</strong></Typography>
+                                        <Typography variant="body2">Estabilidad: <strong>{formatNumber(deleteResult.deleted.stability)}</strong></Typography>
+                                        <Typography variant="body2">Rotativo: <strong>{formatNumber(deleteResult.deleted.rotativo)}</strong></Typography>
+                                        <Typography variant="body2">Eventos: <strong>{formatNumber(deleteResult.deleted.events)}</strong></Typography>
+                                        <Typography variant="body2">Violaciones: <strong>{formatNumber(deleteResult.deleted.violations)}</strong></Typography>
+                                    </Box>
+                                </Alert>
+                            )}
+
+                            {/* Preview summary cards */}
+                            {deletePreview && (
+                                <>
+                                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 3 }}>
+                                        <Card sx={{ border: '1px solid', borderColor: 'error.light', bgcolor: 'error.50' }}>
+                                            <CardContent>
+                                                <Typography variant="subtitle1" fontWeight="bold" color="error.main" gutterBottom>
+                                                    Se eliminará
+                                                </Typography>
+                                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                                                    <Typography variant="body2">Sesiones: <strong>{formatNumber(deletePreview.totals.sessions)}</strong></Typography>
+                                                    <Typography variant="body2">GPS: <strong>{formatNumber(deletePreview.totals.gps)}</strong></Typography>
+                                                    <Typography variant="body2">CAN: <strong>{formatNumber(deletePreview.totals.can)}</strong></Typography>
+                                                    <Typography variant="body2">Estabilidad: <strong>{formatNumber(deletePreview.totals.stability)}</strong></Typography>
+                                                    <Typography variant="body2">Rotativo: <strong>{formatNumber(deletePreview.totals.rotativo)}</strong></Typography>
+                                                    <Typography variant="body2">Eventos: <strong>{formatNumber(deletePreview.totals.events)}</strong></Typography>
+                                                    <Typography variant="body2">Violaciones: <strong>{formatNumber(deletePreview.totals.violations)}</strong></Typography>
+                                                </Box>
+                                            </CardContent>
+                                        </Card>
+                                        <Card sx={{ border: '1px solid', borderColor: 'success.light', bgcolor: 'success.50' }}>
+                                            <CardContent>
+                                                <Typography variant="subtitle1" fontWeight="bold" color="success.main" gutterBottom>
+                                                    Se conserva
+                                                </Typography>
+                                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                                                    <Typography variant="body2">Vehículos: <strong>{formatNumber(deletePreview.preserved.vehicles)}</strong></Typography>
+                                                    <Typography variant="body2">Usuarios: <strong>{formatNumber(deletePreview.preserved.users)}</strong></Typography>
+                                                    <Typography variant="body2">Geocercas: <strong>{formatNumber(deletePreview.preserved.geofences)}</strong></Typography>
+                                                    <Typography variant="body2">Zonas: <strong>{formatNumber(deletePreview.preserved.zones)}</strong></Typography>
+                                                </Box>
+                                            </CardContent>
+                                        </Card>
+                                    </Box>
+
+                                    {/* Session detail table */}
+                                    <TableContainer component={Card}>
+                                        <Table size="small">
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>Vehículo</TableCell>
+                                                    <TableCell>Inicio</TableCell>
+                                                    <TableCell>Fin</TableCell>
+                                                    <TableCell>Duración</TableCell>
+                                                    <TableCell align="right">GPS</TableCell>
+                                                    <TableCell align="right">CAN</TableCell>
+                                                    <TableCell align="right">Estabilidad</TableCell>
+                                                    <TableCell align="right">Rotativo</TableCell>
+                                                    <TableCell align="right">Eventos</TableCell>
+                                                    <TableCell align="right">Violaciones</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {deletePreview.sessions.map((session) => (
+                                                    <TableRow key={session.id} hover>
+                                                        <TableCell>{session.vehicleName}</TableCell>
+                                                        <TableCell>{formatDate(session.startTime)}</TableCell>
+                                                        <TableCell>{formatDate(session.endTime)}</TableCell>
+                                                        <TableCell>{formatDuration(session.duration)}</TableCell>
+                                                        <TableCell align="right">{formatNumber(session.gpsCount)}</TableCell>
+                                                        <TableCell align="right">{formatNumber(session.canCount)}</TableCell>
+                                                        <TableCell align="right">{session.stabilityCount}</TableCell>
+                                                        <TableCell align="right">{session.rotativoCount}</TableCell>
+                                                        <TableCell align="right">{session.eventCount}</TableCell>
+                                                        <TableCell align="right">{session.violationCount}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
+                                </>
+                            )}
+
+                            {!deletePreview && !loadingPreview && !deleteResult && (
+                                <Typography color="text.secondary">
+                                    Hacé clic en "Cargar Preview" para ver qué se eliminará antes de confirmar.
+                                </Typography>
+                            )}
+
+                            {/* Confirmation dialog */}
+                            <Dialog open={deleteDialogOpen} onClose={() => { setDeleteDialogOpen(false); setConfirmText(''); }} maxWidth="sm" fullWidth>
+                                <DialogTitle sx={{ color: 'error.main' }}>
+                                    Confirmar eliminación de sesiones
+                                </DialogTitle>
+                                <DialogContent>
+                                    {deletePreview && (
+                                        <Box sx={{ mb: 2 }}>
+                                            <Typography variant="body2" gutterBottom>
+                                                Esta acción eliminará permanentemente:
+                                            </Typography>
+                                            <Box sx={{ pl: 2, mb: 2 }}>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.sessions)}</strong> sesiones</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.gps)}</strong> mediciones GPS</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.can)}</strong> datos CAN</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.stability)}</strong> eventos de estabilidad</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.rotativo)}</strong> mediciones rotativo</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.events)}</strong> eventos</Typography>
+                                                <Typography variant="body2">• <strong>{formatNumber(deletePreview.totals.violations)}</strong> violaciones</Typography>
+                                            </Box>
+                                            <Typography variant="body2" color="success.main" gutterBottom>
+                                                Se conservarán: vehículos, usuarios, geocercas y zonas.
+                                            </Typography>
+                                        </Box>
+                                    )}
+                                    <Typography variant="body2" gutterBottom sx={{ fontWeight: 'bold' }}>
+                                        Escribí BORRAR para confirmar:
+                                    </Typography>
+                                    <TextField
+                                        fullWidth
+                                        value={confirmText}
+                                        onChange={(e) => setConfirmText(e.target.value)}
+                                        placeholder="BORRAR"
+                                        size="small"
+                                        error={confirmText.length > 0 && confirmText !== 'BORRAR'}
+                                    />
+                                </DialogContent>
+                                <DialogActions>
+                                    <Button onClick={() => { setDeleteDialogOpen(false); setConfirmText(''); }}>
+                                        Cancelar
+                                    </Button>
+                                    <Button
+                                        variant="contained"
+                                        color="error"
+                                        onClick={handleDeleteSessions}
+                                        disabled={confirmText !== 'BORRAR'}
+                                    >
+                                        Confirmar borrado
+                                    </Button>
+                                </DialogActions>
+                            </Dialog>
+                        </Box>
                     )}
 
                     {/* Auditoría Tab */}

@@ -31,6 +31,8 @@ export interface SessionDeleteResult {
     dataQualityMetrics: number;
     ingestionJobs: number;
     ejecucionEvento: number;
+    trainingUploadLogs: number;
+    processingLogs: number;
     [key: string]: number;
 }
 
@@ -62,7 +64,9 @@ export async function deleteSessionsByOrganizations(
         operationalKeys: 0,
         dataQualityMetrics: 0,
         ingestionJobs: 0,
-        ejecucionEvento: 0
+        ejecucionEvento: 0,
+        trainingUploadLogs: 0,
+        processingLogs: 0
     };
 
     const executeWithClient = async (client: PrismaClient): Promise<SessionDeleteResult> => {
@@ -152,6 +156,22 @@ export async function deleteSessionsByOrganizations(
             }
             const evt = await client.ejecucionEvento.deleteMany({ where: sessionWhere });
             deletedCounts.ejecucionEvento = evt.count;
+        } catch {
+            // Tabla puede no existir
+        }
+
+        // TrainingUploadLog (onDelete: Restrict — MUST delete before sessions)
+        try {
+            const tul = await client.trainingUploadLog.deleteMany({ where: sessionWhere });
+            deletedCounts.trainingUploadLogs = tul.count;
+        } catch {
+            // Tabla puede no existir
+        }
+
+        // ProcessingLog
+        try {
+            const pl = await client.processingLog.deleteMany({ where: sessionWhere });
+            deletedCounts.processingLogs = pl.count;
         } catch {
             // Tabla puede no existir
         }

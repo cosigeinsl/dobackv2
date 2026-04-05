@@ -504,16 +504,22 @@ const IngestionDashboardRefactored: React.FC = () => {
             if (isAdmin && selectedOrgsToDelete.length > 0) {
                 body.organizationIds = selectedOrgsToDelete;
             }
-            const response = await apiService.post<{ success: boolean; data?: { deleted?: { sessions?: number } } }>(
+            const response = await apiService.post<{ success: boolean; data?: { deleted?: Record<string, number> } }>(
                 '/api/clean-all-sessions',
                 body,
-                { timeout: 150000 }
+                { timeout: 600000 }
             );
             if (response.success) {
-                const deleted = response.data?.deleted || {};
+                const d = response.data?.deleted || {};
+                const parts = [
+                    d.sessions && `${d.sessions} sesiones`,
+                    d.gps && `${d.gps} GPS`,
+                    d.estabilidad && `${d.estabilidad} estabilidad`,
+                    d.stabilityEvents && `${d.stabilityEvents} eventos`,
+                ].filter(Boolean);
                 setSnackbar({
                     open: true,
-                    message: `Sesiones eliminadas: ${deleted.sessions || 0}`,
+                    message: `Borrado completo: ${parts.join(', ') || 'sin datos'}. Vehículos conservados.`,
                     severity: 'success'
                 });
                 await loadData();

@@ -359,12 +359,19 @@ export const IngestionDialogs: React.FC<IngestionDialogsProps> = ({
                             </Box>
                         </Box>
                     )}
-                    <Alert severity="error">
+                    <Alert severity="error" sx={{ mb: 2 }}>
                         <Typography variant="subtitle2" fontWeight="600" gutterBottom>
                             Esta acción es IRREVERSIBLE
                         </Typography>
-                        <Typography variant="body2">
-                            Se eliminarán TODAS las sesiones y datos relacionados.
+                        <Typography variant="body2" component="div">
+                            <strong>Se elimina:</strong> Todas las sesiones, mediciones (GPS, CAN, estabilidad, rotativo),
+                            eventos, violaciones de velocidad, KPIs, segmentos operativos, reportes generados y logs de procesamiento.
+                        </Typography>
+                    </Alert>
+                    <Alert severity="info">
+                        <Typography variant="body2" component="div">
+                            <strong>Se conserva:</strong> Vehículos, organizaciones, usuarios, geocercas, zonas y configuración.
+                            Podrás subir archivos desde cero.
                         </Typography>
                     </Alert>
                 </DialogContent>

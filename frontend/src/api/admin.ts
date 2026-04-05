@@ -326,4 +326,32 @@ export class AdminAPI {
             throw error;
         }
     }
+
+    static async getDeletePreview(orgId: string): Promise<unknown> {
+        try {
+            const response = await apiService.get(
+                `/api/admin/operations/${orgId}/delete-preview`
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo preview');
+            return response.data;
+        } catch (error) {
+            logger.error('Error obteniendo delete preview', { error, orgId });
+            throw error;
+        }
+    }
+
+    static async deleteAllSessions(orgId: string): Promise<unknown> {
+        try {
+            const response = await apiService.post(
+                `/api/admin/operations/${orgId}/delete-sessions`,
+                {},
+                { timeout: 600000 }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error eliminando sesiones');
+            return response.data;
+        } catch (error) {
+            logger.error('Error eliminando sesiones', { error, orgId });
+            throw error;
+        }
+    }
 }

@@ -547,6 +547,142 @@ router.get('/operations/:organizationId', authenticate, requireRole([UserRole.AD
 });
 
 /**
+ * GET /api/admin/operations/:organizationId/delete-preview
+ * Preview de borrado: muestra exactamente qué datos se eliminarán
+ */
+router.get('/operations/:organizationId/delete-preview', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const { organizationId } = req.params;
+        const orgWhere = { organizationId };
+        const sessionWhere = { Session: { organizationId } };
+
+        // Get ALL sessions with per-session counts
+        const sessions = await prisma.session.findMany({
+            where: orgWhere,
+            orderBy: { startTime: 'desc' },
+            include: {
+                Vehicle: { select: { id: true, name: true } },
+                _count: {
+                    select: {
+                        GpsMeasurement: true,
+                        CanMeasurement: true,
+                        StabilityMeasurement: true,
+                        RotativoMeasurement: true,
+                        stability_events: true,
+                        SpeedViolation: true,
+                        OperationalKey: true,
+                        OperationalStateSegment: true,
+                        ProcessingLog: true,
+                        Evidence: true,
+                    }
+                }
+            }
+        });
+
+        // Aggregate totals
+        const [
+            totalGps, totalCan, totalStability, totalRotativo,
+            totalEvents, totalViolations, totalSegments, totalKeys,
+            totalGeofenceEvents, totalIngestionJobs, totalProcessingLogs
+        ] = await Promise.all([
+            prisma.gpsMeasurement.count({ where: sessionWhere }),
+            prisma.canMeasurement.count({ where: sessionWhere }),
+            prisma.stabilityMeasurement.count({ where: sessionWhere }),
+            prisma.rotativoMeasurement.count({ where: sessionWhere }),
+            prisma.stability_events.count({ where: sessionWhere }),
+            prisma.speedViolation.count({ where: sessionWhere }),
+            prisma.operationalStateSegment.count({ where: sessionWhere }),
+            prisma.operationalKey.count({ where: sessionWhere }),
+            prisma.geofenceEvent.count({ where: orgWhere }),
+            prisma.ingestionJob.count({ where: orgWhere }),
+            prisma.processingLog.count({ where: sessionWhere }),
+        ]);
+
+        // What STAYS (for reassurance)
+        const [vehicleCount, userCount, geofenceCount, zoneCount] = await Promise.all([
+            prisma.vehicle.count({ where: orgWhere }),
+            prisma.user.count({ where: orgWhere }),
+            prisma.geofence.count({ where: orgWhere }),
+            prisma.zone.count({ where: orgWhere }),
+        ]);
+
+        res.json({
+            success: true,
+            data: {
+                sessions: sessions.map(s => ({
+                    id: s.id,
+                    vehicleId: s.vehicleId,
+                    vehicleName: s.Vehicle?.name || s.vehicleId,
+                    startTime: s.startTime,
+                    endTime: s.endTime,
+                    duration: s.endTime && s.startTime
+                        ? Math.round((s.endTime.getTime() - s.startTime.getTime()) / 1000)
+                        : null,
+                    counts: s._count
+                })),
+                totals: {
+                    sessions: sessions.length,
+                    gps: totalGps,
+                    can: totalCan,
+                    stability: totalStability,
+                    rotativo: totalRotativo,
+                    events: totalEvents,
+                    violations: totalViolations,
+                    segments: totalSegments,
+                    operationalKeys: totalKeys,
+                    geofenceEvents: totalGeofenceEvents,
+                    ingestionJobs: totalIngestionJobs,
+                    processingLogs: totalProcessingLogs,
+                },
+                preserved: {
+                    vehicles: vehicleCount,
+                    users: userCount,
+                    geofences: geofenceCount,
+                    zones: zoneCount,
+                }
+            }
+        });
+    } catch (error) {
+        logger.error('Error obteniendo preview de borrado', error);
+        res.status(500).json({ success: false, error: 'Error al obtener preview' });
+    }
+});
+
+/**
+ * POST /api/admin/operations/:organizationId/delete-sessions
+ * Borrado de todas las sesiones de una organización (solo ADMIN)
+ */
+router.post('/operations/:organizationId/delete-sessions', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const { organizationId } = req.params;
+
+        const { deleteSessionsByOrganizations } = await import('../services/SessionDeleteService');
+        const { kpiCacheService } = await import('../services/KPICacheService');
+
+        const deletedCounts = await deleteSessionsByOrganizations({
+            organizationIds: [organizationId],
+            actorUserId: req.user?.id,
+            reason: 'Borrado desde Panel de Operaciones Admin',
+            source: 'admin-delete-all-data'
+        });
+
+        await kpiCacheService.invalidateAllByOrg(organizationId);
+
+        res.json({
+            success: true,
+            data: {
+                message: 'Sesiones eliminadas exitosamente',
+                organizationId,
+                deleted: deletedCounts
+            }
+        });
+    } catch (error) {
+        logger.error('Error borrando sesiones desde admin', error);
+        res.status(500).json({ success: false, error: 'Error al borrar sesiones' });
+    }
+});
+
+/**
  * GET /api/admin/audit-log/:organizationId
  * Log de auditoría de operaciones (subidas, regeneraciones, deletes)
  */
