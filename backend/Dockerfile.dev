@@ -35,7 +35,7 @@ RUN sed -i.bak 's|../backend/node_modules|../node_modules|g' prisma/schema.prism
 RUN --mount=type=cache,target=/root/.cache \
     npx prisma generate --schema=prisma/schema.prisma
 
-RUN npx tsc || true
+RUN npx tsc
 RUN mkdir -p dist && echo "placeholder" > dist/placeholder.txt || true
 
 

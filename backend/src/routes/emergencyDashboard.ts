@@ -5,6 +5,7 @@
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { apiCacheMiddleware, performanceMetricsMiddleware, queryOptimizationMiddleware } from '../middleware/optimizationMiddleware';
 import { optimizedVehicleService } from '../services/optimizedVehicleService';
 import { realTimeGPSService } from '../services/realTimeGPSService';
@@ -14,6 +15,7 @@ const router = Router();
 
 // Aplicar middleware de autenticación y optimización
 router.use(authenticate);
+router.use(requireOrg);
 router.use(queryOptimizationMiddleware);
 router.use(performanceMetricsMiddleware);
 

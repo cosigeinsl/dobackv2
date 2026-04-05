@@ -943,6 +943,7 @@ export class ReportsController {
      * Datos alineados con GET /api/kpis/summary (KPIsSummaryService + sesiones del rango).
      */
     private async getDashboardDataForReport(filters: DashboardFilters, organizationId: string) {
+        try {
         const { dateFrom, dateToExclusive } = this.resolveDashboardReportDateRange(filters);
         const vehicleIds: string[] | undefined = Array.isArray(filters?.vehicleIds) && filters.vehicleIds.length > 0
             ? filters.vehicleIds

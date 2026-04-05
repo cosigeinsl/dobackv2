@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import { EventController } from '../controllers/EventController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const controller = new EventController();
 
-// Rutas públicas
+router.use(authenticate);
+router.use(requireOrg);
+
 router.post(
     '/',
-    authenticate,
     controller.createEvent.bind(controller)
 );
-router.get('/', authenticate, controller.getEvents.bind(controller));
-router.get('/stats', authenticate, controller.getEvents.bind(controller));
+router.get('/', controller.getEvents.bind(controller));
+router.get('/stats', controller.getEvents.bind(controller));
 
 export default router;

@@ -262,22 +262,25 @@ export class FormacionReportService {
         const events: FormacionReportData['events'] = [];
         const stabilityData: FormacionReportData['stabilityData'] = [];
 
-        // Obtener información de sesiones
-        for (const sessionId of config.sessionIds) {
-            const session = await prisma.session.findFirst({
-                where: {
-                    id: sessionId,
-                    organizationId: config.organizationId
-                },
-                include: {
-                    Vehicle: {
-                        select: {
-                            id: true,
-                            name: true
-                        }
+        // Obtener todas las sesiones en una sola query (evita N+1)
+        const allSessions = await prisma.session.findMany({
+            where: {
+                id: { in: config.sessionIds },
+                organizationId: config.organizationId
+            },
+            include: {
+                Vehicle: {
+                    select: {
+                        id: true,
+                        name: true
                     }
                 }
-            });
+            }
+        });
+        const sessionMap = new Map(allSessions.map(s => [s.id, s]));
+
+        for (const sessionId of config.sessionIds) {
+            const session = sessionMap.get(sessionId);
 
             if (!session) {
                 logger.warn(`Sesión ${sessionId} no encontrada`);

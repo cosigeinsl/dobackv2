@@ -106,23 +106,26 @@ export class AlertService {
             const alerts: unknown[] = [];
             const expectedFileTypes = this.EXPECTED_FILE_TYPES;
 
-            // Iterar por organización para aislamiento multi-tenant
-            const organizations = await prisma.organization.findMany({
-                select: { id: true }
+            // Obtener todos los vehículos activos en una sola query (evita N+1 por org)
+            const allActiveVehicles = await prisma.vehicle.findMany({
+                where: {
+                    active: true,
+                    status: 'ACTIVE'
+                },
+                include: {
+                    Organization: true
+                }
             });
 
-            for (const org of organizations) {
-                const vehicles = await prisma.vehicle.findMany({
-                    where: {
-                        organizationId: org.id,
-                        active: true,
-                        status: 'ACTIVE'
-                    },
-                    include: {
-                        Organization: true
-                    }
-                });
+            // Agrupar por organización para aislamiento multi-tenant
+            const vehiclesByOrg = new Map<string, typeof allActiveVehicles>();
+            for (const v of allActiveVehicles) {
+                const orgVehicles = vehiclesByOrg.get(v.organizationId) || [];
+                orgVehicles.push(v);
+                vehiclesByOrg.set(v.organizationId, orgVehicles);
+            }
 
+            for (const [, vehicles] of vehiclesByOrg) {
                 if (vehicles.length === 0) continue;
                 const vehicleIds = vehicles.map(v => v.id);
 
