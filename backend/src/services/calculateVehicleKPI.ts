@@ -229,30 +229,42 @@ export class KPIService {
     }
 
     /**
-     * Determina la zona para un punto GPS
+     * Determina la zona para un punto GPS usando ray-casting (point-in-polygon)
      */
     private getZoneForPoint(lat: number, lon: number, zones: GeofenceZoneKPI[]): GeofenceZoneKPI | null {
         for (const zone of zones) {
             if (!zone.geometry || !zone.geometry.coordinates) continue;
 
             try {
-                // Verificación simple: si el punto está dentro del bounding box de la zona
                 const coords = zone.geometry.coordinates[0];
-                if (coords && coords.length >= 4) {
-                    const minLon = Math.min(...coords.map((c: number[]) => c[0]));
-                    const maxLon = Math.max(...coords.map((c: number[]) => c[0]));
-                    const minLat = Math.min(...coords.map((c: number[]) => c[1]));
-                    const maxLat = Math.max(...coords.map((c: number[]) => c[1]));
+                if (!coords || coords.length < 3) continue;
 
-                    if (lon >= minLon && lon <= maxLon && lat >= minLat && lat <= maxLat) {
-                        return zone;
-                    }
+                if (this.isPointInPolygon(lat, lon, coords)) {
+                    return zone;
                 }
             } catch (error) {
                 logger.warn(`[KPI] Error verificando zona ${zone.id}:`, error);
             }
         }
         return null;
+    }
+
+    /**
+     * Ray-casting algorithm — point-in-polygon.
+     * coords are GeoJSON [lon, lat] pairs.
+     */
+    private isPointInPolygon(lat: number, lon: number, polygon: number[][]): boolean {
+        let inside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+            const xi = polygon[i][0]; // lon
+            const yi = polygon[i][1]; // lat
+            const xj = polygon[j][0];
+            const yj = polygon[j][1];
+            const intersect = ((yi > lat) !== (yj > lat))
+                && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
     }
 
     /**

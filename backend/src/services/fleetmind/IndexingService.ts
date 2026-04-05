@@ -38,10 +38,14 @@ export async function indexSourceTable(organizationId: string, sourceTable: Sour
             const chunks = toIndex.map(r => chunkRecord(sourceTable, r as Record<string, unknown>, organizationId));
             const embeddings = await embedBatch(chunks.map(c => c.content));
 
-            for (let i = 0; i < chunks.length; i++) {
-                await upsertChunk(chunks[i], embeddings[i]);
+            if (embeddings === null) {
+                logger.warn('[IndexingService] Embedding unavailable — skipping batch', { organizationId, sourceTable, count: chunks.length });
+            } else {
+                for (let i = 0; i < chunks.length; i++) {
+                    await upsertChunk(chunks[i], embeddings[i]);
+                }
+                indexed += toIndex.length;
             }
-            indexed += toIndex.length;
         }
 
         if (records.length < PAGE_SIZE) break;
@@ -72,8 +76,13 @@ export async function indexSingleRecord(organizationId: string, sourceTable: Sou
     }
 
     const chunk = chunkRecord(sourceTable, record as Record<string, unknown>, organizationId);
-    const [embedding] = await embedBatch([chunk.content]);
-    await upsertChunk(chunk, embedding);
+    const embeddings = await embedBatch([chunk.content]);
+
+    if (embeddings === null) {
+        logger.warn('[IndexingService] Embedding unavailable — skipping single record', { organizationId, sourceTable, sourceId });
+        return;
+    }
+    await upsertChunk(chunk, embeddings[0]);
 
     logger.debug('[IndexingService] Indexed single record', { organizationId, sourceTable, sourceId });
 }

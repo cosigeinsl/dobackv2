@@ -23,6 +23,10 @@ export async function search(
     const maxPerSource = options.maxPerSource ?? DEFAULT_MAX_PER_SOURCE;
 
     const queryEmbedding = await embedQuery(query);
+    if (queryEmbedding === null) {
+        logger.warn('[RetrievalService] Embedding unavailable — returning empty results', { organizationId });
+        return [];
+    }
     const vectorLiteral = `[${queryEmbedding.join(',')}]`;
 
     // Fetch more than topK to allow for diversity filtering

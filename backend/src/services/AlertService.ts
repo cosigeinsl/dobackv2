@@ -123,35 +123,55 @@ export class AlertService {
                     }
                 });
 
-            for (const vehicle of vehicles) {
-                const uploadedFiles = await prisma.archivoSubido.findMany({
+                if (vehicles.length === 0) continue;
+                const vehicleIds = vehicles.map(v => v.id);
+
+                // Batch: all archivoSubido for this org's vehicles in one query
+                const allUploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
-                        vehiculoId: vehicle.id,
+                        vehiculoId: { in: vehicleIds },
                         nombre: { contains: dayToken },
                         tipo: { in: expectedFileTypes }
                     },
                     select: {
+                        vehiculoId: true,
                         tipo: true
                     }
                 });
 
-                let ingestionJobs: Array<{ fileType: string; status: string }> = [];
+                // Batch: all ingestionJobs for this org's vehicles in one query
+                let allIngestionJobs: Array<{ vehicleId: string; fileType: string; status: string }> = [];
                 try {
-                    ingestionJobs = await prisma.ingestionJob.findMany({
+                    allIngestionJobs = await prisma.ingestionJob.findMany({
                         where: {
                             organizationId: org.id,
-                            vehicleId: vehicle.id,
+                            vehicleId: { in: vehicleIds },
                             fileName: { contains: dayToken },
                             status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
                         },
                         select: {
+                            vehicleId: true,
                             fileType: true,
                             status: true
                         }
                     });
                 } catch (err: unknown) {
-                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes', { vehicleId: vehicle.id, error: err instanceof Error ? err.message : String(err) });
+                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes (batch org)', { orgId: org.id, error: err instanceof Error ? err.message : String(err) });
                 }
+
+                // Batch: all existing missingFileAlerts for this org's vehicles in one query
+                const allExistingAlerts = await prisma.missingFileAlert.findMany({
+                    where: {
+                        organizationId: org.id,
+                        vehicleId: { in: vehicleIds },
+                        date: checkDate
+                    }
+                });
+                const existingAlertByVehicle = new Map(allExistingAlerts.map(a => [a.vehicleId, a]));
+
+            for (const vehicle of vehicles) {
+                const uploadedFiles = allUploadedFiles.filter(f => f.vehiculoId === vehicle.id);
+                const ingestionJobs = allIngestionJobs.filter(j => j.vehicleId === vehicle.id);
 
                 const uploadedTypes = [...new Set([
                     ...uploadedFiles.map(f => f.tipo),
@@ -164,15 +184,7 @@ export class AlertService {
                     job => expectedFileTypes.includes(job.fileType) && (job.status === 'PENDING' || job.status === 'PROCESSING')
                 );
 
-                const existingAlert = await prisma.missingFileAlert.findUnique({
-                    where: {
-                        organizationId_vehicleId_date: {
-                            organizationId: vehicle.organizationId,
-                            vehicleId: vehicle.id,
-                            date: checkDate
-                        }
-                    }
-                });
+                const existingAlert = existingAlertByVehicle.get(vehicle.id) ?? null;
 
                 // Solo crear alerta si faltan archivos Y es un día laboral (no crear alertas para días futuros)
                 const today = new Date();

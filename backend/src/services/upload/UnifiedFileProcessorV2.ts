@@ -295,7 +295,7 @@ export class UnifiedFileProcessorV2 {
                 // #endregion
 
                 const before = grupos.length;
-                grupos = grupos.filter(g => config.allowedVehicles.includes(g.vehiculo));
+                grupos = grupos.filter(g => config.allowedVehicles?.includes(g.vehiculo));
                 logger.info(`   → Filtrado por vehículos: ${before} → ${grupos.length} grupos`);
 
                 // #region agent log - Vehicle filter result
@@ -931,7 +931,7 @@ export class UnifiedFileProcessorV2 {
                         durationSeconds: calculateDuration(sessionConContinuidad.estabilidad.startTime, sessionConContinuidad.estabilidad.endTime),
                         durationFormatted: formatDuration(calculateDuration(sessionConContinuidad.estabilidad.startTime, sessionConContinuidad.estabilidad.endTime)),
                         measurements: sessionConContinuidad.estabilidad.measurementCount || 0
-                    } : null,
+                    } : undefined,
 
                     gps: sessionConContinuidad.gps ? {
                         fileName: `GPS_${grupo.vehiculo}_${grupo.fecha}.txt`,
@@ -942,8 +942,8 @@ export class UnifiedFileProcessorV2 {
                         durationFormatted: formatDuration(calculateDuration(sessionConContinuidad.gps.startTime, sessionConContinuidad.gps.endTime)),
                         measurements: sessionConContinuidad.gps.measurementCount || 0,
                         // ✅ NUEVO: Incluir estadísticas de parsing GPS (si están disponibles)
-                        parsingStats: (result as { gpsParsingStats?: unknown }).gpsParsingStats ?? null
-                    } : null,
+                        parsingStats: (result as { gpsParsingStats?: unknown }).gpsParsingStats ?? undefined
+                    } : undefined,
 
                     rotativo: sessionConContinuidad.rotativo ? {
                         fileName: `ROTATIVO_${grupo.vehiculo}_${grupo.fecha}.txt`,
@@ -1774,16 +1774,19 @@ export class UnifiedFileProcessorV2 {
         // Transición de estado final: PAUSED → ACTIVE (éxito) o PAUSED → ERROR (fallo)
         if (hasErrors) {
             try {
-                await prisma.session.update({
-                    where: { id: dbSession.id },
-                    data: {
-                        status: 'ERROR',
-                        updatedAt: new Date()
-                    }
-                });
-                logger.warn(`   ⚠️ Sesión ${session.sessionNumber} marcada como ERROR debido a errores: ${errors.join('; ')}`);
+                // T4-04: Limpiar mediciones parciales antes de marcar ERROR para evitar huérfanos
+                await prisma.$transaction([
+                    prisma.gpsMeasurement.deleteMany({ where: { sessionId: dbSession.id } }),
+                    prisma.stabilityMeasurement.deleteMany({ where: { sessionId: dbSession.id } }),
+                    prisma.rotativoMeasurement.deleteMany({ where: { sessionId: dbSession.id } }),
+                    prisma.session.update({
+                        where: { id: dbSession.id },
+                        data: { status: 'ERROR', updatedAt: new Date() }
+                    })
+                ]);
+                logger.warn(`   ⚠️ Sesión ${session.sessionNumber} marcada como ERROR y mediciones parciales eliminadas. Errores: ${errors.join('; ')}`);
             } catch (error) {
-                logger.error(`   ❌ Error marcando sesión como ERROR:`, error);
+                logger.error(`   ❌ Error en cleanup y marcado de sesión como ERROR:`, error);
             }
         } else {
             try {

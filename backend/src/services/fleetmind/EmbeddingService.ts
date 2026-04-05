@@ -9,12 +9,13 @@ const BASE_DELAY_MS = 1000;
 
 let openaiClient: { embeddings: { create: (params: { model: string; input: string[] }) => Promise<{ data: { embedding: number[] }[] }> } } | null = null;
 
-async function getClient() {
+async function getClient(): Promise<NonNullable<typeof openaiClient> | null> {
     if (openaiClient) return openaiClient;
 
     const apiKey = config.fleetMind.openaiApiKey;
     if (!apiKey) {
-        throw new Error('OPENAI_API_KEY is not configured');
+        logger.warn('[EmbeddingService] OPENAI_API_KEY is not configured — embedding disabled');
+        return null;
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Dynamic import typing
@@ -28,35 +29,42 @@ async function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Embed a single query string. Returns a 1536-dim vector.
+ * Embed a single query string. Returns a 1536-dim vector, or null if embedding is unavailable.
  */
-export async function embedQuery(text: string): Promise<number[]> {
-    const [result] = await embedBatch([text]);
-    return result;
+export async function embedQuery(text: string): Promise<number[] | null> {
+    const results = await embedBatch([text]);
+    if (results === null) return null;
+    return results[0];
 }
 
 /**
  * Embed multiple texts in batches of up to 2048.
  * Retries with exponential backoff on 429/5xx.
+ * Returns null if the OpenAI client is not configured.
  */
-export async function embedBatch(texts: string[]): Promise<number[][]> {
+export async function embedBatch(texts: string[]): Promise<number[][] | null> {
     if (texts.length === 0) return [];
+
+    const client = await getClient();
+    if (client === null) return null;
 
     const results: number[][] = [];
 
     for (let i = 0; i < texts.length; i += MAX_BATCH_SIZE) {
         const batch = texts.slice(i, i + MAX_BATCH_SIZE);
-        const embeddings = await embedWithRetry(batch);
+        const embeddings = await embedWithRetry(batch, client);
         results.push(...embeddings);
     }
 
     return results;
 }
 
-async function embedWithRetry(texts: string[]): Promise<number[][]> {
+async function embedWithRetry(
+    texts: string[],
+    client: NonNullable<typeof openaiClient>
+): Promise<number[][]> {
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
         try {
-            const client = await getClient();
             const response = await client.embeddings.create({
                 model: EMBEDDING_MODEL,
                 input: texts

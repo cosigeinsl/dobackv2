@@ -98,7 +98,10 @@ export class DatabaseService {
             const data: Record<string, unknown[]> = {};
             for (const table of tables) {
                 const safeName = this.sanitizeIdentifier(table.table_name);
-                const records = await prisma.$queryRawUnsafe<unknown[]>(`SELECT * FROM "${safeName}"`);
+                const records = await prisma.$queryRawUnsafe<unknown[]>(`SELECT * FROM "${safeName}" LIMIT 10000`);
+                if (records.length === 10000) {
+                    logger.warn(`Table ${safeName} truncated at 10000 rows during backup`);
+                }
                 data[safeName] = records;
             }
 

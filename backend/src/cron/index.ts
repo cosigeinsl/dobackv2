@@ -24,6 +24,9 @@ import { redisService } from '../services/redisService';
 // TTL of 10 minutes auto-releases the lock if the process crashes mid-job.
 const LOCK_TTL_SECONDS = 600;
 
+// Registry of all scheduled tasks — used by stopAllCronJobs() for graceful shutdown.
+const scheduledTasks: cron.ScheduledTask[] = [];
+
 async function withMutex(jobName: string, fn: () => Promise<void>): Promise<void> {
     const lockKey = `cron:lock:${jobName}`;
 
@@ -57,7 +60,7 @@ export function initializeCronJobs(): void {
     const alertHours = [7, 9, 11, 13, 15, 17];
 
     for (const hour of alertHours) {
-        cron.schedule(
+        const alertTask = cron.schedule(
             `0 ${hour} * * *`,  // Minuto 0, Hora específica, Todos los días
             async () => {
                 await withMutex(`alert-check-${hour}`, async () => {
@@ -83,6 +86,7 @@ export function initializeCronJobs(): void {
                 timezone: 'Europe/Madrid'
             }
         );
+        scheduledTasks.push(alertTask);
     }
 
     logger.info('✅ Cron jobs de verificación de archivos configurados (cada 2 horas: 07:00, 09:00, 11:00, 13:00, 15:00, 17:00)');
@@ -90,7 +94,7 @@ export function initializeCronJobs(): void {
     // ==================== INGESTA AUTOMÁTICA - ESCANEO Y PROCESAMIENTO PERIÓDICO ====================
     // Ejecutar escaneo cada 6 horas para detectar archivos nuevos
     // Después del escaneo, procesa automáticamente los grupos completos (con los 3 archivos obligatorios)
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 */6 * * *',  // Cada 6 horas (00:00, 06:00, 12:00, 18:00)
         async () => {
             await withMutex('ingestion-scan', async () => {
@@ -125,7 +129,7 @@ export function initializeCronJobs(): void {
         {
             timezone: 'Europe/Madrid'
         }
-    );
+    ));
 
     logger.info('✅ Cron job de escaneo y procesamiento periódico de ingesta configurado (cada 6 horas)');
 
@@ -151,7 +155,7 @@ export function initializeCronJobs(): void {
 
     // ==================== LIMPIEZA DE DATOS ANTIGUOS ====================
     // Ejecutar cada domingo a las 03:00 AM
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 3 * * 0',  // Minuto 0, Hora 3, Domingo
         async () => {
             logger.info('🧹 Ejecutando limpieza de datos antiguos');
@@ -177,7 +181,7 @@ export function initializeCronJobs(): void {
         {
             timezone: 'Europe/Madrid'
         }
-    );
+    ));
 
     logger.info('✅ Cron job de limpieza configurado (Domingos 03:00 AM)');
 
@@ -186,7 +190,7 @@ export function initializeCronJobs(): void {
     const performanceAlertService = new PerformanceAlertService();
 
     // Agregar métricas por hora (cada hora en el minuto 0)
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 * * * *',  // Minuto 0, cada hora
         async () => {
             await withMutex('metric-hourly', async () => {
@@ -200,10 +204,10 @@ export function initializeCronJobs(): void {
             });
         },
         { timezone: 'Europe/Madrid' }
-    );
+    ));
 
     // Agregar métricas por día (cada día a las 01:00)
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 1 * * *',  // Minuto 0, Hora 1, Todos los días
         async () => {
             await withMutex('metric-daily', async () => {
@@ -217,10 +221,10 @@ export function initializeCronJobs(): void {
             });
         },
         { timezone: 'Europe/Madrid' }
-    );
+    ));
 
     // Limpiar métricas antiguas (cada domingo a las 02:00)
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 2 * * 0',  // Minuto 0, Hora 2, Domingo
         async () => {
             await withMutex('metric-cleanup', async () => {
@@ -234,13 +238,13 @@ export function initializeCronJobs(): void {
             });
         },
         { timezone: 'Europe/Madrid' }
-    );
+    ));
 
     logger.info('✅ Cron jobs de agregación de métricas configurados');
 
     // ==================== EVALUACIÓN DE ALERTAS DE PERFORMANCE ====================
     // Evaluar alertas cada 5 minutos
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '*/5 * * * *',  // Cada 5 minutos
         async () => {
             await withMutex('performance-alerts', async () => {
@@ -252,7 +256,7 @@ export function initializeCronJobs(): void {
                 }
             });
         }
-    );
+    ));
 
     logger.info('✅ Cron job de evaluación de alertas configurado (cada 5 minutos)');
 
@@ -297,7 +301,7 @@ export function initializeCronJobs(): void {
     // logger.info('✅ Cron jobs de ingesta automática configurados (07:30, 10:30, 13:30, 16:30)');
 
     // ==================== FLEETMIND: RAG RE-INDEX DIARIO ====================
-    cron.schedule(
+    scheduledTasks.push(cron.schedule(
         '0 4 * * *',
         async () => {
             if (!isFleetMindEnabled()) return;
@@ -323,7 +327,7 @@ export function initializeCronJobs(): void {
             }
         },
         { timezone: 'Europe/Madrid' }
-    );
+    ));
 
     logger.info('✅ Todos los cron jobs inicializados correctamente');
 }
@@ -334,9 +338,8 @@ export function initializeCronJobs(): void {
 export function stopAllCronJobs(): void {
     logger.info('⏹️ Deteniendo todos los cron jobs');
 
-    // Detener reportes programados
-    // ScheduledReportService.stopAllReports();
+    scheduledTasks.forEach(task => task.stop());
 
-    logger.info('✅ Todos los cron jobs detenidos');
+    logger.info(`✅ ${scheduledTasks.length} cron jobs detenidos`);
 }
 
