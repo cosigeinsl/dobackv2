@@ -83,6 +83,7 @@ const MainContainer = styled(Box)(({ theme }) => ({
 const HeaderSection = styled(Box)(({ theme }) => ({
     display: 'flex',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: theme.spacing(2),
     padding: theme.spacing(1, 2),
     backgroundColor: theme.palette.background.paper,

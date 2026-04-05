@@ -87,6 +87,7 @@ const MainContainer = styled(Box)(({ theme }) => ({
 const HeaderSection = styled(Box)(({ theme }) => ({
     display: 'flex',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: theme.spacing(2),
     padding: theme.spacing(1, 2),
     backgroundColor: theme.palette.background.paper,
@@ -663,8 +664,9 @@ const UnifiedTelemetria: React.FC = () => {
                                 )}
                             </Grid>
                             <Grid item xs={12} md={4}>
-                                <Stack direction="row" spacing={1}>
+                                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
                                     <Button
+                                        size="small"
                                         variant={comparisonMode ? "contained" : "outlined"}
                                         startIcon={<Compare />}
                                         onClick={handleComparisonToggle}
@@ -673,6 +675,7 @@ const UnifiedTelemetria: React.FC = () => {
                                         Comparar
                                     </Button>
                                     <Button
+                                        size="small"
                                         variant="outlined"
                                         startIcon={<Upload />}
                                         onClick={() => setShowExportDialog(true)}
