@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../middleware/asyncHandler';
 import { EventType, Prisma } from '@prisma/client';
 import { RadarAdapter } from '../adapters/radar.adapter';
 import {
@@ -205,7 +206,7 @@ export class TelemetryV2Controller {
      * GET /api/telemetry/sessions
      * Obtiene sesiones de telemetría con filtros
      */
-    getSessions = async (req: Request, res: Response) => {
+    getSessions = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const { vehicleId, page = 1, limit = 20 } = req.query;
@@ -226,1028 +227,849 @@ export class TelemetryV2Controller {
             });
         }
 
-        try {
-            const result = await this.getSessionsPayload({
-                orgId,
-                from,
-                to,
-                vehicleId: vehicleId as string,
-                vehicleIds: vehicleIds.length > 0 ? vehicleIds : undefined,
-                page: Number(page),
-                limit: Number(limit)
-            });
-            logger.debug('[TelemetryV2Controller.getSessions] result', { sessionsCount: result.sessionsDTO?.length ?? 0 });
-            return res.json({
-                success: true,
-                data: result.sessionsDTO,
-                pagination: result.pagination
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.debug('[TelemetryV2Controller.getSessions] error', { error: msg });
-            logger.error('Error en TelemetryV2Controller.getSessions', {
-                error: msg,
-                stack,
-                query: req.query,
-                orgId: req.orgId
-            });
-            return res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor',
-                message: msg
-            });
-        }
-    };
+        const result = await this.getSessionsPayload({
+            orgId,
+            from,
+            to,
+            vehicleId: vehicleId as string,
+            vehicleIds: vehicleIds.length > 0 ? vehicleIds : undefined,
+            page: Number(page),
+            limit: Number(limit)
+        });
+        logger.debug('[TelemetryV2Controller.getSessions] result', { sessionsCount: result.sessionsDTO?.length ?? 0 });
+        return res.json({
+            success: true,
+            data: result.sessionsDTO,
+            pagination: result.pagination
+        });
+    });
 
     /**
      * GET /api/telemetry-v2/sessions/all
      * Obtiene TODAS las sesiones sin filtros (para auditoría y transparencia total)
      */
-    getAllSessions = async (req: Request, res: Response) => {
-        try {
-            const { from, to, vehicleId } = req.query;
+    getAllSessions = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { from, to, vehicleId } = req.query;
 
-            // ✅ FALLBACK completo para orgId
-            const orgId = req.orgId;
+        // ✅ FALLBACK completo para orgId
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            // Buscar vehículo por identifier si se proporciona
-            let vehicleUuid: string | null = null;
-            if (vehicleId && typeof vehicleId === 'string') {
-                const vehicle = await prisma.vehicle.findFirst({
-                    where: {
-                        identifier: {
-                            equals: vehicleId,
-                            mode: 'insensitive'
-                        },
-                        organizationId: orgId
-                    },
-                    select: {
-                        id: true
-                    }
-                });
-                if (vehicle) {
-                    vehicleUuid = vehicle.id;
-                }
-            }
-
-            const { dateFrom, dateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
-            const where: Prisma.SessionWhereInput = {
-                organizationId: orgId,
-                ...(vehicleUuid ? { vehicleId: vehicleUuid } : {}),
-                ...((dateFrom || dateToExclusive) ? {
-                    startTime: {
-                        ...(dateFrom ? { gte: dateFrom } : {}),
-                        ...(dateToExclusive ? { lt: dateToExclusive } : {})
-                    }
-                } : {})
-            };
-
-            logger.info('Consultando TODAS las sesiones sin filtros', { where });
-
-            // Obtener TODAS las sesiones sin paginación
-            const sessionsRaw = await prisma.session.findMany({
-                where,
-                include: {
-                    Vehicle: {
-                        select: {
-                            name: true,
-                            licensePlate: true,
-                            identifier: true
-                        }
-                    },
-                    GpsMeasurement: {
-                        select: {
-                            latitude: true,
-                            longitude: true,
-                            speed: true,
-                            timestamp: true
-                        },
-                        orderBy: {
-                            timestamp: 'asc'
-                        },
-                        take: 10000 // Limitar puntos GPS para rendimiento
-                    },
-                    _count: {
-                        select: {
-                            GpsMeasurement: true,
-                            RotativoMeasurement: true,
-                            StabilityMeasurement: true
-                        }
-                    }
-                },
-                orderBy: {
-                    startTime: 'desc'
-                }
-            });
-
-            const sessions = sessionsRaw;
-
-            logger.info('Sesiones encontradas (sin filtros)', {
-                count: sessions.length
-            });
-
-            // Transformar sesiones con flags para identificar sesiones raras
-            const sessionsDTO: (TelemetrySessionDTO & {
-                flags?: {
-                    shortDuration: boolean;
-                    lowDistance: boolean;
-                    noMovement: boolean;
-                    gpsPoor: boolean;
-                    noEndTime: boolean;
-                };
-            })[] = sessions.map(session => {
-                // Calcular bbox de los puntos GPS
-                const bbox = this.calculateBbox(session.GpsMeasurement || []);
-
-                const sessionCounts = (session._count ?? {}) as Record<string, number>;
-                const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
-                const route = this.buildRouteSummary(session, persistedViolations);
-                const summary = this.calculateSessionSummary(session, route, persistedViolations);
-
-                // Calcular duración
-                const durationSeconds = session.endTime
-                    ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
-                    : 0;
-
-                // Calcular velocidad máxima
-                const speeds = (session.GpsMeasurement || [])
-                    .map((m) => m.speed)
-                    .filter((s): s is number => s !== null && s !== undefined);
-                const maxSpeed = speeds.length > 0 ? Math.max(...speeds) * 3.6 : 0; // m/s a km/h
-
-                // Flags para identificar sesiones raras
-                const flags = {
-                    shortDuration: durationSeconds < 60, // Menos de 1 minuto
-                    lowDistance: (summary.km || 0) < 0.5, // Menos de 500m
-                    noMovement: maxSpeed <= 1, // Velocidad máxima <= 1 km/h
-                    gpsPoor: (sessionCounts.GpsMeasurement || 0) < 20, // Menos de 20 puntos GPS
-                    noEndTime: !session.endTime
-                };
-
-                return {
-                    id: session.id,
-                    orgId: session.organizationId,
-                    vehicleId: session.vehicleId,
-                    startedAt: session.startTime.toISOString(),
-                    // endedAt is optional in TelemetrySessionDTO (string | undefined), not string | null
-                    endedAt: session.endTime?.toISOString() ?? undefined,
-                    pointsCount: sessionCounts.GpsMeasurement ?? sessionCounts.gpsMeasurements ?? 0,
-                    bbox,
-                    route,
-                    summary,
-                    flags
-                };
-            });
-
-            return res.json({
-                success: true,
-                data: sessionsDTO,
-                total: sessionsDTO.length
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getAllSessions', {
-                error: msg,
-                stack,
-                query: req.query,
-                orgId: req.orgId
-            });
-            return res.status(500).json({
+        if (!orgId) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor',
-                message: msg
+                error: 'Organization ID requerido'
             });
         }
-    };
 
-    /**
-     * GET /api/telemetry/sessions/:id
-     * Obtiene una sesión específica
-     */
-    getSession = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            // ✅ FALLBACK para orgId
-            const orgId = req.orgId;
-
-            if (!orgId) {
-                logger.error('Organization ID no encontrado en getSession');
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            const session = await prisma.session.findFirst({
+        // Buscar vehículo por identifier si se proporciona
+        let vehicleUuid: string | null = null;
+        if (vehicleId && typeof vehicleId === 'string') {
+            const vehicle = await prisma.vehicle.findFirst({
                 where: {
-                    id,
+                    identifier: {
+                        equals: vehicleId,
+                        mode: 'insensitive'
+                    },
                     organizationId: orgId
                 },
-                include: {
-                    Vehicle: {
-                        select: {
-                            name: true,
-                            licensePlate: true
-                        }
-                    },
-                    GpsMeasurement: true,
-                    _count: true
+                select: {
+                    id: true
                 }
             });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
+            if (vehicle) {
+                vehicleUuid = vehicle.id;
             }
+        }
 
+        const { dateFrom, dateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
+        const where: Prisma.SessionWhereInput = {
+            organizationId: orgId,
+            ...(vehicleUuid ? { vehicleId: vehicleUuid } : {}),
+            ...((dateFrom || dateToExclusive) ? {
+                startTime: {
+                    ...(dateFrom ? { gte: dateFrom } : {}),
+                    ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                }
+            } : {})
+        };
+
+        logger.info('Consultando TODAS las sesiones sin filtros', { where });
+
+        // Obtener TODAS las sesiones sin paginación
+        const sessionsRaw = await prisma.session.findMany({
+            where,
+            include: {
+                Vehicle: {
+                    select: {
+                        name: true,
+                        licensePlate: true,
+                        identifier: true
+                    }
+                },
+                GpsMeasurement: {
+                    select: {
+                        latitude: true,
+                        longitude: true,
+                        speed: true,
+                        timestamp: true
+                    },
+                    orderBy: {
+                        timestamp: 'asc'
+                    },
+                    take: 10000 // Limitar puntos GPS para rendimiento
+                },
+                _count: {
+                    select: {
+                        GpsMeasurement: true,
+                        RotativoMeasurement: true,
+                        StabilityMeasurement: true
+                    }
+                }
+            },
+            orderBy: {
+                startTime: 'desc'
+            }
+        });
+
+        const sessions = sessionsRaw;
+
+        logger.info('Sesiones encontradas (sin filtros)', {
+            count: sessions.length
+        });
+
+        // Transformar sesiones con flags para identificar sesiones raras
+        const sessionsDTO: (TelemetrySessionDTO & {
+            flags?: {
+                shortDuration: boolean;
+                lowDistance: boolean;
+                noMovement: boolean;
+                gpsPoor: boolean;
+                noEndTime: boolean;
+            };
+        })[] = sessions.map(session => {
+            // Calcular bbox de los puntos GPS
             const bbox = this.calculateBbox(session.GpsMeasurement || []);
+
             const sessionCounts = (session._count ?? {}) as Record<string, number>;
             const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
             const route = this.buildRouteSummary(session, persistedViolations);
             const summary = this.calculateSessionSummary(session, route, persistedViolations);
 
-            const sessionDTO: TelemetrySessionDTO = {
+            // Calcular duración
+            const durationSeconds = session.endTime
+                ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
+                : 0;
+
+            // Calcular velocidad máxima
+            const speeds = (session.GpsMeasurement || [])
+                .map((m) => m.speed)
+                .filter((s): s is number => s !== null && s !== undefined);
+            const maxSpeed = speeds.length > 0 ? Math.max(...speeds) * 3.6 : 0; // m/s a km/h
+
+            // Flags para identificar sesiones raras
+            const flags = {
+                shortDuration: durationSeconds < 60, // Menos de 1 minuto
+                lowDistance: (summary.km || 0) < 0.5, // Menos de 500m
+                noMovement: maxSpeed <= 1, // Velocidad máxima <= 1 km/h
+                gpsPoor: (sessionCounts.GpsMeasurement || 0) < 20, // Menos de 20 puntos GPS
+                noEndTime: !session.endTime
+            };
+
+            return {
                 id: session.id,
                 orgId: session.organizationId,
                 vehicleId: session.vehicleId,
                 startedAt: session.startTime.toISOString(),
-                endedAt: session.endTime?.toISOString(),
+                // endedAt is optional in TelemetrySessionDTO (string | undefined), not string | null
+                endedAt: session.endTime?.toISOString() ?? undefined,
                 pointsCount: sessionCounts.GpsMeasurement ?? sessionCounts.gpsMeasurements ?? 0,
                 bbox,
                 route,
-                summary
+                summary,
+                flags
             };
+        });
 
-            return res.json({
-                success: true,
-                data: sessionDTO
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getSession', {
-                error: msg,
-                stack,
-                sessionId: req.params.id
-            });
-            return res.status(500).json({
+        return res.json({
+            success: true,
+            data: sessionsDTO,
+            total: sessionsDTO.length
+        });
+    });
+
+    /**
+     * GET /api/telemetry/sessions/:id
+     * Obtiene una sesión específica
+     */
+    getSession = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        // ✅ FALLBACK para orgId
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            logger.error('Organization ID no encontrado en getSession');
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor',
-                message: msg
+                error: 'Organization ID requerido'
             });
         }
-    };
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
+            },
+            include: {
+                Vehicle: {
+                    select: {
+                        name: true,
+                        licensePlate: true
+                    }
+                },
+                GpsMeasurement: true,
+                _count: true
+            }
+        });
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                error: 'Sesión no encontrada'
+            });
+        }
+
+        const bbox = this.calculateBbox(session.GpsMeasurement || []);
+        const sessionCounts = (session._count ?? {}) as Record<string, number>;
+        const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
+        const route = this.buildRouteSummary(session, persistedViolations);
+        const summary = this.calculateSessionSummary(session, route, persistedViolations);
+
+        const sessionDTO: TelemetrySessionDTO = {
+            id: session.id,
+            orgId: session.organizationId,
+            vehicleId: session.vehicleId,
+            startedAt: session.startTime.toISOString(),
+            endedAt: session.endTime?.toISOString(),
+            pointsCount: sessionCounts.GpsMeasurement ?? sessionCounts.gpsMeasurements ?? 0,
+            bbox,
+            route,
+            summary
+        };
+
+        return res.json({
+            success: true,
+            data: sessionDTO
+        });
+    });
 
     /**
      * GET /api/telemetry/sessions/:id/points
      * Obtiene puntos de una sesión con opción de downsample
      */
-    getSessionPoints = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { downsample = '10s' } = req.query;
-            // ✅ FALLBACK para orgId
-            const orgId = req.orgId;
+    getSessionPoints = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const { downsample = '10s' } = req.query;
+        // ✅ FALLBACK para orgId
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                logger.error('Organization ID no encontrado en getSessionPoints');
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            const session = await prisma.session.findFirst({
-                where: {
-                    id,
-                    organizationId: orgId
-                }
-            });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
-            }
-
-            let points = await prisma.gpsMeasurement.findMany({
-                where: {
-                    sessionId: id
-                },
-                orderBy: {
-                    timestamp: 'asc'
-                }
-            });
-
-            // Aplicar downsample si es necesario
-            if (downsample !== 'none') {
-                points = this.applyDownsample(points, downsample as string) as typeof points;
-            }
-
-            const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
-                ts: point.timestamp.toISOString(),
-                lat: point.latitude,
-                lng: point.longitude,
-                speed: point.speed,
-                heading: point.heading ?? undefined,
-                can: undefined // Los datos CAN se obtienen por separado si es necesario
-            }));
-
-            return res.json({
-                success: true,
-                data: pointsDTO
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getSessionPoints', {
-                error: msg,
-                stack,
-                sessionId: req.params.id
-            });
-            return res.status(500).json({
+        if (!orgId) {
+            logger.error('Organization ID no encontrado en getSessionPoints');
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor',
-                message: msg
+                error: 'Organization ID requerido'
             });
         }
-    };
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
+            }
+        });
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                error: 'Sesión no encontrada'
+            });
+        }
+
+        let points = await prisma.gpsMeasurement.findMany({
+            where: {
+                sessionId: id
+            },
+            orderBy: {
+                timestamp: 'asc'
+            }
+        });
+
+        // Aplicar downsample si es necesario
+        if (downsample !== 'none') {
+            points = this.applyDownsample(points, downsample as string) as typeof points;
+        }
+
+        const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
+            ts: point.timestamp.toISOString(),
+            lat: point.latitude,
+            lng: point.longitude,
+            speed: point.speed,
+            heading: point.heading ?? undefined,
+            can: undefined // Los datos CAN se obtienen por separado si es necesario
+        }));
+
+        return res.json({
+            success: true,
+            data: pointsDTO
+        });
+    });
 
     /**
      * GET /api/telemetry-v2/sessions/:id/route/overview
      * Obtiene ruta simplificada para visualización rápida (500-2000 puntos)
      * Útil para cargar el mapa instantáneamente sin bloquear UI
      */
-    getRouteOverview = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId;
+    getRouteOverview = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            const session = await prisma.session.findFirst({
-                where: {
-                    id,
-                    organizationId: orgId
-                },
-                select: {
-                    id: true,
-                    startTime: true,
-                    endTime: true
-                }
-            });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
-            }
-
-            // Obtener todos los puntos
-            const allPoints = await prisma.gpsMeasurement.findMany({
-                where: {
-                    sessionId: id
-                },
-                orderBy: {
-                    timestamp: 'asc'
-                },
-                select: {
-                    timestamp: true,
-                    latitude: true,
-                    longitude: true,
-                    speed: true,
-                    heading: true
-                }
-            });
-
-            if (allPoints.length === 0) {
-                return res.json({
-                    success: true,
-                    data: [],
-                    mode: 'overview',
-                    totalPoints: 0
-                });
-            }
-
-            // Simplificar ruta: mantener ~1000-2000 puntos máximo
-            const targetPoints = Math.min(2000, Math.max(500, Math.floor(allPoints.length / 10)));
-            const step = Math.max(1, Math.floor(allPoints.length / targetPoints));
-            
-            const simplifiedPoints: (typeof allPoints)[number][] = [];
-            for (let i = 0; i < allPoints.length; i += step) {
-                simplifiedPoints.push(allPoints[i]);
-            }
-            // Siempre incluir el último punto
-            if (simplifiedPoints[simplifiedPoints.length - 1] !== allPoints[allPoints.length - 1]) {
-                simplifiedPoints.push(allPoints[allPoints.length - 1]);
-            }
-
-            const pointsDTO: TelemetryPointDTO[] = simplifiedPoints.map(point => ({
-                ts: point.timestamp.toISOString(),
-                lat: point.latitude,
-                lng: point.longitude,
-                speed: point.speed ?? undefined,
-                heading: point.heading ?? undefined,
-                can: undefined
-            }));
-
-            return res.json({
-                success: true,
-                data: pointsDTO,
-                mode: 'overview',
-                totalPoints: allPoints.length,
-                simplifiedPoints: simplifiedPoints.length,
-                compressionRatio: (allPoints.length / simplifiedPoints.length).toFixed(2)
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getRouteOverview', {
-                error: msg,
-                stack,
-                sessionId: req.params.id
-            });
-            return res.status(500).json({
+        if (!orgId) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor',
-                message: msg
+                error: 'Organization ID requerido'
             });
         }
-    };
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
+            },
+            select: {
+                id: true,
+                startTime: true,
+                endTime: true
+            }
+        });
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                error: 'Sesión no encontrada'
+            });
+        }
+
+        // Obtener todos los puntos
+        const allPoints = await prisma.gpsMeasurement.findMany({
+            where: {
+                sessionId: id
+            },
+            orderBy: {
+                timestamp: 'asc'
+            },
+            select: {
+                timestamp: true,
+                latitude: true,
+                longitude: true,
+                speed: true,
+                heading: true
+            }
+        });
+
+        if (allPoints.length === 0) {
+            return res.json({
+                success: true,
+                data: [],
+                mode: 'overview',
+                totalPoints: 0
+            });
+        }
+
+        // Simplificar ruta: mantener ~1000-2000 puntos máximo
+        const targetPoints = Math.min(2000, Math.max(500, Math.floor(allPoints.length / 10)));
+        const step = Math.max(1, Math.floor(allPoints.length / targetPoints));
+        
+        const simplifiedPoints: (typeof allPoints)[number][] = [];
+        for (let i = 0; i < allPoints.length; i += step) {
+            simplifiedPoints.push(allPoints[i]);
+        }
+        // Siempre incluir el último punto
+        if (simplifiedPoints[simplifiedPoints.length - 1] !== allPoints[allPoints.length - 1]) {
+            simplifiedPoints.push(allPoints[allPoints.length - 1]);
+        }
+
+        const pointsDTO: TelemetryPointDTO[] = simplifiedPoints.map(point => ({
+            ts: point.timestamp.toISOString(),
+            lat: point.latitude,
+            lng: point.longitude,
+            speed: point.speed ?? undefined,
+            heading: point.heading ?? undefined,
+            can: undefined
+        }));
+
+        return res.json({
+            success: true,
+            data: pointsDTO,
+            mode: 'overview',
+            totalPoints: allPoints.length,
+            simplifiedPoints: simplifiedPoints.length,
+            compressionRatio: (allPoints.length / simplifiedPoints.length).toFixed(2)
+        });
+    });
 
     /**
      * GET /api/telemetry-v2/sessions/:id/route/range?from=timestamp1&to=timestamp2
      * Obtiene ruta detallada para una ventana temporal específica
      * Útil para reproducir timeline con detalle completo
      */
-    getRouteRange = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { from, to } = req.query;
-            const orgId = req.orgId;
+    getRouteRange = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const { from, to } = req.query;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            if (!from || !to) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Parámetros from y to requeridos (ISO timestamps)'
-                });
-            }
-
-            const session = await prisma.session.findFirst({
-                where: {
-                    id,
-                    organizationId: orgId
-                }
-            });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
-            }
-
-            const fromDate = new Date(from as string);
-            const toDate = new Date(to as string);
-
-            // Obtener puntos en el rango temporal
-            const points = await prisma.gpsMeasurement.findMany({
-                where: {
-                    sessionId: id,
-                    timestamp: {
-                        gte: fromDate,
-                        lte: toDate
-                    }
-                },
-                orderBy: {
-                    timestamp: 'asc'
-                },
-                select: {
-                    timestamp: true,
-                    latitude: true,
-                    longitude: true,
-                    speed: true,
-                    heading: true
-                }
-            });
-
-            const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
-                ts: point.timestamp.toISOString(),
-                lat: point.latitude,
-                lng: point.longitude,
-                speed: point.speed ?? undefined,
-                heading: point.heading ?? undefined,
-                can: undefined
-            }));
-
-            return res.json({
-                success: true,
-                data: pointsDTO,
-                mode: 'range',
-                from: fromDate.toISOString(),
-                to: toDate.toISOString(),
-                count: points.length
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getRouteRange', {
-                error: msg,
-                stack,
-                sessionId: req.params.id,
-                from: req.query.from,
-                to: req.query.to
-            });
-            return res.status(500).json({
+        if (!orgId) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor',
-                message: msg
+                error: 'Organization ID requerido'
             });
         }
-    };
+
+        if (!from || !to) {
+            return res.status(400).json({
+                success: false,
+                error: 'Parámetros from y to requeridos (ISO timestamps)'
+            });
+        }
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
+            }
+        });
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                error: 'Sesión no encontrada'
+            });
+        }
+
+        const fromDate = new Date(from as string);
+        const toDate = new Date(to as string);
+
+        // Obtener puntos en el rango temporal
+        const points = await prisma.gpsMeasurement.findMany({
+            where: {
+                sessionId: id,
+                timestamp: {
+                    gte: fromDate,
+                    lte: toDate
+                }
+            },
+            orderBy: {
+                timestamp: 'asc'
+            },
+            select: {
+                timestamp: true,
+                latitude: true,
+                longitude: true,
+                speed: true,
+                heading: true
+            }
+        });
+
+        const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
+            ts: point.timestamp.toISOString(),
+            lat: point.latitude,
+            lng: point.longitude,
+            speed: point.speed ?? undefined,
+            heading: point.heading ?? undefined,
+            can: undefined
+        }));
+
+        return res.json({
+            success: true,
+            data: pointsDTO,
+            mode: 'range',
+            from: fromDate.toISOString(),
+            to: toDate.toISOString(),
+            count: points.length
+        });
+    });
 
     /**
      * GET /api/telemetry/sessions/:id/speed-violations
      * Lista los excesos de velocidad detectados para una sesión
      */
-    getSessionSpeedViolations = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { from, to, severity, source } = req.query;
-            const orgId = req.orgId;
+    getSessionSpeedViolations = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const { from, to, severity, source } = req.query;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
-            const where: Prisma.SpeedViolationWhereInput = {
-                sessionId: id,
-                organizationId: orgId,
-                ...(severity ? { violationType: severity as string } : {}),
-                ...(source ? { source: source as string } : {}),
-                ...((from || to) ? {
-                    timestamp: {
-                        ...(from ? { gte: new Date(from as string) } : {}),
-                        ...(to ? { lte: new Date(to as string) } : {})
-                    }
-                } : {})
-            };
-
-            const violations = await prisma.speedViolation.findMany({
-                where,
-                orderBy: { timestamp: 'asc' }
-            });
-
-            const dto: SpeedViolationDTO[] = violations.map((violation) => ({
-                id: violation.id,
-                orgId: violation.organizationId,
-                sessionId: violation.sessionId,
-                vehicleId: violation.vehicleId,
-                timestamp: violation.timestamp.toISOString(),
-                lat: violation.lat,
-                lon: violation.lon,
-                snappedLat: undefined,
-                snappedLon: undefined,
-                speed: violation.speed,
-                speedLimit: violation.speedLimit,
-                excess: violation.excess,
-                violationType: violation.violationType,
-                roadType: violation.roadType,
-                source: violation.source ?? '',
-                confidence: violation.confidence ?? '',
-                placeId: undefined,
-                metadata: undefined
-            }));
-
-            return res.json({
-                success: true,
-                count: dto.length,
-                data: dto
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            logger.error('Error obteniendo excesos de velocidad', {
-                error: msg,
-                sessionId: req.params.id
-            });
-            return res.status(500).json({
+        if (!orgId) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error al obtener los excesos de velocidad'
+                error: 'Organization ID requerido'
             });
         }
-    };
+
+        const where: Prisma.SpeedViolationWhereInput = {
+            sessionId: id,
+            organizationId: orgId,
+            ...(severity ? { violationType: severity as string } : {}),
+            ...(source ? { source: source as string } : {}),
+            ...((from || to) ? {
+                timestamp: {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                }
+            } : {})
+        };
+
+        const violations = await prisma.speedViolation.findMany({
+            where,
+            orderBy: { timestamp: 'asc' }
+        });
+
+        const dto: SpeedViolationDTO[] = violations.map((violation) => ({
+            id: violation.id,
+            orgId: violation.organizationId,
+            sessionId: violation.sessionId,
+            vehicleId: violation.vehicleId,
+            timestamp: violation.timestamp.toISOString(),
+            lat: violation.lat,
+            lon: violation.lon,
+            snappedLat: undefined,
+            snappedLon: undefined,
+            speed: violation.speed,
+            speedLimit: violation.speedLimit,
+            excess: violation.excess,
+            violationType: violation.violationType,
+            roadType: violation.roadType,
+            source: violation.source ?? '',
+            confidence: violation.confidence ?? '',
+            placeId: undefined,
+            metadata: undefined
+        }));
+
+        return res.json({
+            success: true,
+            count: dto.length,
+            data: dto
+        });
+    });
 
     /**
      * GET /api/telemetry/events/list
      * Obtiene eventos con filtros
      */
-    getEvents = async (req: Request, res: Response) => {
-        try {
-            const { sessionId, type, severity, from, to, vehicleId } = req.query;
-            const orgId = req.orgId;
+    getEvents = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { sessionId, type, severity, from, to, vehicleId } = req.query;
+        const orgId = req.orgId;
 
-            const { dateFrom: evDateFrom, dateToExclusive: evDateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
-            const where: Prisma.EventWhereInput = {
-                organizationId: orgId,
-                ...(sessionId ? { sessionId: sessionId as string } : {}),
-                ...(type ? { type: type as EventType } : {}),
-                ...(severity ? { severity: severity as string } : {}),
-                ...(vehicleId ? { EventVehicle: { some: { vehicleId: vehicleId as string } } } : {}),
-                ...((evDateFrom || evDateToExclusive) ? {
-                    timestamp: {
-                        ...(evDateFrom ? { gte: evDateFrom } : {}),
-                        ...(evDateToExclusive ? { lt: evDateToExclusive } : {})
-                    }
-                } : {})
-            };
-
-            const events = await prisma.event.findMany({
-                where,
-                include: {
-                    EventVehicle: {
-                        select: {
-                            vehicleId: true
-                        }
-                    }
-                },
-                orderBy: {
-                    timestamp: 'desc'
+        const { dateFrom: evDateFrom, dateToExclusive: evDateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
+        const where: Prisma.EventWhereInput = {
+            organizationId: orgId,
+            ...(sessionId ? { sessionId: sessionId as string } : {}),
+            ...(type ? { type: type as EventType } : {}),
+            ...(severity ? { severity: severity as string } : {}),
+            ...(vehicleId ? { EventVehicle: { some: { vehicleId: vehicleId as string } } } : {}),
+            ...((evDateFrom || evDateToExclusive) ? {
+                timestamp: {
+                    ...(evDateFrom ? { gte: evDateFrom } : {}),
+                    ...(evDateToExclusive ? { lt: evDateToExclusive } : {})
                 }
-            });
+            } : {})
+        };
 
-            const eventsDTO: EventDTO[] = events.map(event => {
-                // Extraer datos del JSON si existen
-                const eventData: Record<string, unknown> = typeof event.data === 'string' ? JSON.parse(event.data) as Record<string, unknown> : (event.data as Record<string, unknown> | null) ?? {};
+        const events = await prisma.event.findMany({
+            where,
+            include: {
+                EventVehicle: {
+                    select: {
+                        vehicleId: true
+                    }
+                }
+            },
+            orderBy: {
+                timestamp: 'desc'
+            }
+        });
 
-                return {
-                    id: event.id,
-                    orgId: event.organizationId,
-                    ts: event.timestamp.toISOString(),
-                    type: event.type as string,
-                    severity: (eventData?.severity || 'MEDIUM') as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
-                    sessionId: (eventData?.sessionId as string | undefined) || event.id,
-                    vehicleId: (eventData?.vehicleId as string | undefined) || event.EventVehicle?.[0]?.vehicleId || '',
-                    lat: (eventData?.latitude as number | undefined) || (eventData?.lat as number | undefined) || 0,
-                    lng: (eventData?.longitude as number | undefined) || (eventData?.lon as number | undefined) || 0,
-                    meta: eventData
-                };
-            });
+        const eventsDTO: EventDTO[] = events.map(event => {
+            // Extraer datos del JSON si existen
+            const eventData: Record<string, unknown> = typeof event.data === 'string' ? JSON.parse(event.data) as Record<string, unknown> : (event.data as Record<string, unknown> | null) ?? {};
 
-            return res.json({
-                success: true,
-                data: eventsDTO
-            });
-        } catch (error) {
-            logger.error('Error obteniendo eventos', { error });
-            return res.status(500).json({
-                success: false,
-                error: 'Error al obtener los eventos'
-            });
-        }
-    };
+            return {
+                id: event.id,
+                orgId: event.organizationId,
+                ts: event.timestamp.toISOString(),
+                type: event.type as string,
+                severity: (eventData?.severity || 'MEDIUM') as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+                sessionId: (eventData?.sessionId as string | undefined) || event.id,
+                vehicleId: (eventData?.vehicleId as string | undefined) || event.EventVehicle?.[0]?.vehicleId || '',
+                lat: (eventData?.latitude as number | undefined) || (eventData?.lat as number | undefined) || 0,
+                lng: (eventData?.longitude as number | undefined) || (eventData?.lon as number | undefined) || 0,
+                meta: eventData
+            };
+        });
+
+        return res.json({
+            success: true,
+            data: eventsDTO
+        });
+    });
 
     /**
      * GET /api/telemetry/radar/geofences
      * Obtiene geocercas de Radar
      */
-    getGeofences = async (req: Request, res: Response) => {
-        try {
-            const orgId = req.orgId;
+    getGeofences = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-            }
-
-            // Aquí se haría la llamada a Radar API
-            // Por ahora devolvemos datos mock
-            const mockGeofences = [
-                {
-                    id: 'geofence-1',
-                    name: 'Almacén Principal',
-                    provider: 'RADAR' as const,
-                    type: 'POLYGON' as const,
-                    geometry: {
-                        type: 'Polygon' as const,
-                        coordinates: [[
-                            [-3.7038, 40.4168],
-                            [-3.7038, 40.4178],
-                            [-3.7028, 40.4178],
-                            [-3.7028, 40.4168],
-                            [-3.7038, 40.4168]
-                        ]] as [number, number][][]
-                    },
-                    tags: ['almacén', 'principal'],
-                    version: 1
-                }
-            ];
-
-            const geofencesDTO: GeofenceDTO[] = mockGeofences.map(geofence => ({
-                ...geofence,
-                orgId
-            }));
-
-            return res.json({
-                success: true,
-                data: geofencesDTO
-            });
-        } catch (error) {
-            logger.error('Error obteniendo geocercas', { error });
-            return res.status(500).json({
-                success: false,
-                error: 'Error al obtener las geocercas'
-            });
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
-    };
+
+        // Aquí se haría la llamada a Radar API
+        // Por ahora devolvemos datos mock
+        const mockGeofences = [
+            {
+                id: 'geofence-1',
+                name: 'Almacén Principal',
+                provider: 'RADAR' as const,
+                type: 'POLYGON' as const,
+                geometry: {
+                    type: 'Polygon' as const,
+                    coordinates: [[
+                        [-3.7038, 40.4168],
+                        [-3.7038, 40.4178],
+                        [-3.7028, 40.4178],
+                        [-3.7028, 40.4168],
+                        [-3.7038, 40.4168]
+                    ]] as [number, number][][]
+                },
+                tags: ['almacén', 'principal'],
+                version: 1
+            }
+        ];
+
+        const geofencesDTO: GeofenceDTO[] = mockGeofences.map(geofence => ({
+            ...geofence,
+            orgId
+        }));
+
+        return res.json({
+            success: true,
+            data: geofencesDTO
+        });
+    });
 
     /**
      * POST /api/telemetry/radar/geofences
      * Crea una nueva geocerca
      */
-    createGeofence = async (req: Request, res: Response) => {
-        try {
-            const geofenceData = req.body;
-            const orgId = req.orgId;
+    createGeofence = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const geofenceData = req.body;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-            }
-
-            // Aquí se haría la llamada a Radar API para crear la geocerca
-            // Por ahora simulamos la creación
-            const newGeofence: GeofenceDTO = {
-                id: `geofence-${Date.now()}`,
-                orgId,
-                ...geofenceData,
-                version: 1
-            };
-
-            return res.json({
-                success: true,
-                data: newGeofence
-            });
-        } catch (error) {
-            logger.error('Error creando geocerca', { error });
-            return res.status(500).json({
-                success: false,
-                error: 'Error al crear la geocerca'
-            });
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
-    };
+
+        // Aquí se haría la llamada a Radar API para crear la geocerca
+        // Por ahora simulamos la creación
+        const newGeofence: GeofenceDTO = {
+            id: `geofence-${Date.now()}`,
+            orgId,
+            ...geofenceData,
+            version: 1
+        };
+
+        return res.json({
+            success: true,
+            data: newGeofence
+        });
+    });
 
     /**
      * PUT /api/telemetry/radar/geofences/:id
      * Actualiza una geocerca existente
      */
-    updateGeofence = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const updateData = req.body;
-            const orgId = req.orgId;
+    updateGeofence = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const updateData = req.body;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-            }
-
-            // Aquí se haría la llamada a Radar API para actualizar la geocerca
-            // Por ahora simulamos la actualización
-            const updatedGeofence: GeofenceDTO = {
-                id,
-                orgId,
-                ...updateData,
-                version: (updateData.version || 1) + 1
-            };
-
-            return res.json({
-                success: true,
-                data: updatedGeofence
-            });
-        } catch (error) {
-            logger.error('Error actualizando geocerca', { error });
-            return res.status(500).json({
-                success: false,
-                error: 'Error al actualizar la geocerca'
-            });
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
-    };
+
+        // Aquí se haría la llamada a Radar API para actualizar la geocerca
+        // Por ahora simulamos la actualización
+        const updatedGeofence: GeofenceDTO = {
+            id,
+            orgId,
+            ...updateData,
+            version: (updateData.version || 1) + 1
+        };
+
+        return res.json({
+            success: true,
+            data: updatedGeofence
+        });
+    });
 
     /**
      * DELETE /api/telemetry/radar/geofences/:id
      * Elimina una geocerca
      */
-    deleteGeofence = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId;
+    deleteGeofence = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId;
 
-            if (!orgId) {
-                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-            }
-
-            // Aquí se haría la llamada a Radar API para eliminar la geocerca
-            // Por ahora simulamos la eliminación
-            logger.info('Geocerca eliminada', { id, orgId });
-
-            return res.json({
-                success: true
-            });
-        } catch (error) {
-            logger.error('Error eliminando geocerca', { error });
-            return res.status(500).json({
-                success: false,
-                error: 'Error al eliminar la geocerca'
-            });
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
-    };
+
+        // Aquí se haría la llamada a Radar API para eliminar la geocerca
+        // Por ahora simulamos la eliminación
+        logger.info('Geocerca eliminada', { id, orgId });
+
+        return res.json({
+            success: true
+        });
+    });
 
     /**
      * POST /api/telemetry/radar/webhook
      * Procesa webhook de Radar
      */
-    processRadarWebhook = async (req: Request, res: Response) => {
-        try {
-            const payload = req.body;
+    processRadarWebhook = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const payload = req.body;
 
-            if (!RadarAdapter.isValidWebhookPayload(payload)) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Payload de webhook inválido'
-                });
-            }
-
-            const eventDTO = RadarAdapter.webhookToEventDTO(payload);
-
-            // Guardar evento en la base de datos (simplificado)
-            // TODO: Mapear correctamente a EventType de Prisma
-            logger.info('Evento de Radar recibido', { eventDTO });
-
-            return res.json({
-                success: true,
-                data: eventDTO
-            });
-        } catch (error) {
-            logger.error('Error procesando webhook de Radar', { error });
-            return res.status(500).json({
+        if (!RadarAdapter.isValidWebhookPayload(payload)) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error al procesar el webhook de Radar'
+                error: 'Payload de webhook inválido'
             });
         }
-    };
+
+        const eventDTO = RadarAdapter.webhookToEventDTO(payload);
+
+        // Guardar evento en la base de datos (simplificado)
+        // TODO: Mapear correctamente a EventType de Prisma
+        logger.info('Evento de Radar recibido', { eventDTO });
+
+        return res.json({
+            success: true,
+            data: eventDTO
+        });
+    });
 
     /**
      * POST /api/telemetry/sessions/:id/export/csv
      * Exporta datos a CSV
      */
-    exportToCSV = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { includePoints = true, includeEvents = true } = req.body;
-            const orgId = req.orgId;
+    exportToCSV = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const { includePoints = true, includeEvents = true } = req.body;
+        const orgId = req.orgId;
 
-            // Verificar que la sesión existe y pertenece a la organización
-            const session = await prisma.session.findFirst({
-                where: {
-                    id,
-                    organizationId: orgId
-                }
-            });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
+        // Verificar que la sesión existe y pertenece a la organización
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
             }
+        });
 
-            // Generar CSV (implementación simplificada)
-            let csvContent = 'timestamp,lat,lng,speed,heading\n';
-
-            if (includePoints) {
-                const points = await prisma.gpsMeasurement.findMany({
-                    where: { sessionId: id },
-                    orderBy: { timestamp: 'asc' }
-                });
-
-                points.forEach(point => {
-                    csvContent += `${point.timestamp.toISOString()},${point.latitude},${point.longitude},${point.speed || ''},${point.heading || ''}\n`;
-                });
-            }
-
-            res.setHeader('Content-Type', 'text/csv');
-            res.setHeader('Content-Disposition', `attachment; filename="session-${id}.csv"`);
-            res.send(csvContent);
-        } catch (error) {
-            logger.error('Error exportando a CSV', { error });
-            return res.status(500).json({
+        if (!session) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error al exportar a CSV'
+                error: 'Sesión no encontrada'
             });
         }
-    };
+
+        // Generar CSV (implementación simplificada)
+        let csvContent = 'timestamp,lat,lng,speed,heading\n';
+
+        if (includePoints) {
+            const points = await prisma.gpsMeasurement.findMany({
+                where: { sessionId: id },
+                orderBy: { timestamp: 'asc' }
+            });
+
+            points.forEach(point => {
+                csvContent += `${point.timestamp.toISOString()},${point.latitude},${point.longitude},${point.speed || ''},${point.heading || ''}\n`;
+            });
+        }
+
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename="session-${id}.csv"`);
+        res.send(csvContent);
+    });
 
     /**
      * POST /api/telemetry/sessions/:id/export/pdf
      * Exporta datos a PDF
      */
-    exportToPDF = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { includeHeatmap = true, includeEvents = true, includeKPIs = true } = req.body;
-            const orgId = req.orgId;
+    exportToPDF = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const { includeHeatmap = true, includeEvents = true, includeKPIs = true } = req.body;
+        const orgId = req.orgId;
 
-            // Verificar que la sesión existe y pertenece a la organización
-            const session = await prisma.session.findFirst({
-                where: {
-                    id,
-                    organizationId: orgId
-                }
-            });
-
-            if (!session) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Sesión no encontrada'
-                });
+        // Verificar que la sesión existe y pertenece a la organización
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId
             }
+        });
 
-            // Generar PDF (implementación simplificada)
-            const pdfContent = `PDF Report for Session ${id}\nGenerated at ${new Date().toISOString()}`;
-
-            res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', `attachment; filename="session-${id}.pdf"`);
-            res.send(pdfContent);
-        } catch (error) {
-            logger.error('Error exportando a PDF', { error });
-            return res.status(500).json({
+        if (!session) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error al exportar a PDF'
+                error: 'Sesión no encontrada'
             });
         }
-    };
+
+        // Generar PDF (implementación simplificada)
+        const pdfContent = `PDF Report for Session ${id}\nGenerated at ${new Date().toISOString()}`;
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="session-${id}.pdf"`);
+        res.send(pdfContent);
+    });
 
     /**
      * GET /api/telemetry/tomtom/tiles/:style/:z/:x/:y
      * Proxy para tiles de TomTom
      */
-    getTomTomTiles = async (req: Request, res: Response) => {
-        try {
-            const { style, z, x, y } = req.params;
-            const apiKey = process.env.TOMTOM_API_KEY;
+    getTomTomTiles = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { style, z, x, y } = req.params;
+        const apiKey = process.env.TOMTOM_API_KEY;
 
-            if (!apiKey) {
-                return res.status(500).json({
-                    success: false,
-                    error: 'TomTom API key no configurada'
-                });
-            }
-
-            const tileUrl = `https://api.tomtom.com/map/1/tile/${style}/${z}/${x}/${y}.png?key=${apiKey}`;
-
-            const response = await fetch(tileUrl);
-            if (!response.ok) {
-                throw new Error(`Error obteniendo tile: ${response.status}`);
-            }
-
-            const tileData = await response.arrayBuffer();
-
-            res.setHeader('Content-Type', 'image/png');
-            res.setHeader('Cache-Control', 'public, max-age=3600');
-            res.send(Buffer.from(tileData));
-        } catch (error) {
-            logger.error('Error obteniendo tiles de TomTom', { error });
+        if (!apiKey) {
             return res.status(500).json({
                 success: false,
-                error: 'Error al obtener tiles de TomTom'
+                error: 'TomTom API key no configurada'
             });
         }
-    };
+
+        const tileUrl = `https://api.tomtom.com/map/1/tile/${style}/${z}/${x}/${y}.png?key=${apiKey}`;
+
+        const response = await fetch(tileUrl);
+        if (!response.ok) {
+            throw new Error(`Error obteniendo tile: ${response.status}`);
+        }
+
+        const tileData = await response.arrayBuffer();
+
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.send(Buffer.from(tileData));
+    });
 
     // Métodos auxiliares
     private calculateBbox(points: GpsPoint[]): { minLat: number; maxLat: number; minLng: number; maxLng: number } {
@@ -1442,7 +1264,7 @@ export class TelemetryV2Controller {
      * Bootstrap del visor: sesiones + resúmenes diarios en una sola respuesta
      * GET /api/telemetry-v2/visor/bootstrap?from=&to=&vehicleId=&page=&limit=
      */
-    getVisorBootstrap = async (req: Request, res: Response) => {
+    getVisorBootstrap = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const vehicleId = req.query.vehicleId as string | undefined;
@@ -1459,60 +1281,43 @@ export class TelemetryV2Controller {
             });
         }
 
-        try {
-            const t0 = Date.now();
-            const [sessionsWrapped, dailyWrapped] = await Promise.all([
-                (async () => {
-                    const start = Date.now();
-                    const r = await this.getSessionsPayload({ orgId, from, to, vehicleId, page, limit });
-                    return { result: r, ms: Date.now() - start };
-                })(),
-                (async () => {
-                    const start = Date.now();
-                    const r = await this.getDailySummaryPayload({ orgId, from, to, vehicleId });
-                    return { result: r, ms: Date.now() - start };
-                })()
-            ]);
-            const sessionsResult = sessionsWrapped.result;
-            const dailySummary = dailyWrapped.result;
-            const totalMs = Date.now() - t0;
-            const sessionsMs = sessionsWrapped.ms;
-            const dailySummaryMs = dailyWrapped.ms;
+        const t0 = Date.now();
+        const [sessionsWrapped, dailyWrapped] = await Promise.all([
+            (async () => {
+                const start = Date.now();
+                const r = await this.getSessionsPayload({ orgId, from, to, vehicleId, page, limit });
+                return { result: r, ms: Date.now() - start };
+            })(),
+            (async () => {
+                const start = Date.now();
+                const r = await this.getDailySummaryPayload({ orgId, from, to, vehicleId });
+                return { result: r, ms: Date.now() - start };
+            })()
+        ]);
+        const sessionsResult = sessionsWrapped.result;
+        const dailySummary = dailyWrapped.result;
+        const totalMs = Date.now() - t0;
+        const sessionsMs = sessionsWrapped.ms;
+        const dailySummaryMs = dailyWrapped.ms;
 
-            logger.info('getVisorBootstrap timing', {
-                totalMs,
-                sessionsMs,
-                dailySummaryMs,
-                sessionsCount: sessionsResult.sessionsDTO?.length ?? 0,
-                dailySummaryCount: dailySummary?.length ?? 0
-            });
-            logger.debug('[TelemetryV2Controller.getVisorBootstrap] result', { sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs });
+        logger.info('getVisorBootstrap timing', {
+            totalMs,
+            sessionsMs,
+            dailySummaryMs,
+            sessionsCount: sessionsResult.sessionsDTO?.length ?? 0,
+            dailySummaryCount: dailySummary?.length ?? 0
+        });
+        logger.debug('[TelemetryV2Controller.getVisorBootstrap] result', { sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs });
 
-            return res.json({
-                success: true,
-                data: {
-                    sessions: sessionsResult.sessionsDTO,
-                    pagination: sessionsResult.pagination,
-                    dailySummary
-                }
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.debug('[TelemetryV2Controller.getVisorBootstrap] error', { error: msg });
-            logger.error('Error en TelemetryV2Controller.getVisorBootstrap', {
-                error: msg,
-                stack,
-                query: req.query,
-                orgId: req.orgId
-            });
-            return res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor',
-                message: msg
-            });
-        }
-    };
+        return res.json({
+            success: true,
+            data: {
+                sessions: sessionsResult.sessionsDTO,
+                pagination: sessionsResult.pagination,
+                dailySummary
+            }
+        });
+    });
 
     /**
      * Payload de resúmenes diarios para reutilizar en getDailySummary y getVisorBootstrap.
@@ -1551,7 +1356,7 @@ export class TelemetryV2Controller {
      * Obtiene resúmenes diarios agregados por vehículo
      * ✅ FASE 10: Endpoint para eliminar cálculos del frontend
      */
-    getDailySummary = async (req: Request, res: Response) => {
+    getDailySummary = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { from, to, vehicleId } = req.query;
         const orgId = req.orgId;
 
@@ -1562,35 +1367,19 @@ export class TelemetryV2Controller {
             });
         }
 
-        try {
-            const summaries = await this.getDailySummaryPayload({
-                orgId,
-                from: from as string,
-                to: to as string,
-                vehicleId: vehicleId as string
-            });
-            return res.json({
-                success: true,
-                data: {
-                    summaries
-                }
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getDailySummary', {
-                error: msg,
-                stack,
-                query: req.query,
-                orgId: req.orgId
-            });
-            return res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor',
-                message: msg
-            });
-        }
-    };
+        const summaries = await this.getDailySummaryPayload({
+            orgId,
+            from: from as string,
+            to: to as string,
+            vehicleId: vehicleId as string
+        });
+        return res.json({
+            success: true,
+            data: {
+                summaries
+            }
+        });
+    });
 
     /**
      * GET /api/telemetry-v2/sessions/available-dates
@@ -1598,7 +1387,7 @@ export class TelemetryV2Controller {
      * Endpoint ligero: solo consulta startTime de Session, sin cargar GPS ni eventos.
      * Parámetros: from, to (obligatorios), vehicleId (opcional)
      */
-    getAvailableDates = async (req: Request, res: Response) => {
+    getAvailableDates = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const vehicleId = req.query.vehicleId as string | undefined;
@@ -1611,73 +1400,57 @@ export class TelemetryV2Controller {
             return res.status(400).json({ success: false, error: 'Parámetros from y to son obligatorios' });
         }
 
-        try {
-            const conditions: string[] = ['"organizationId" = $1'];
-            const queryParams: (string | number | Date)[] = [orgId];
-            let paramIdx = 2;
+        const conditions: string[] = ['"organizationId" = $1'];
+        const queryParams: (string | number | Date)[] = [orgId];
+        let paramIdx = 2;
 
-            if (vehicleId) {
-                conditions.push(`"vehicleId" = $${paramIdx}`);
-                queryParams.push(vehicleId);
-                paramIdx++;
-            }
-
-            conditions.push(`"startTime" >= $${paramIdx}`);
-            const fromBounds = from.includes('T') ? new Date(from) : getMadridDayBounds(from).start;
-            queryParams.push(fromBounds);
+        if (vehicleId) {
+            conditions.push(`"vehicleId" = $${paramIdx}`);
+            queryParams.push(vehicleId);
             paramIdx++;
-
-            conditions.push(`"startTime" <= $${paramIdx}`);
-            const toBounds = to.includes('T')
-                ? (() => { const d = new Date(to); d.setHours(23, 59, 59, 999); return d; })()
-                : getMadridDayBounds(to).end;
-            queryParams.push(toBounds);
-            paramIdx++;
-
-            const whereClause = conditions.join(' AND ');
-
-            // Consulta ligera: solo startTime de sesiones, sin GPS ni eventos
-            const rows = await prisma.$queryRawUnsafe<{ startTime: Date }[]>(
-                `SELECT "startTime" FROM "Session" WHERE ${whereClause} ORDER BY "startTime" ASC`,
-                ...queryParams
-            );
-
-            // Agrupar por fecha local (Europe/Madrid) para obtener fechas únicas
-            const getLocalDateKey = (date: Date): string => {
-                const formatter = new Intl.DateTimeFormat('en-CA', {
-                    timeZone: 'Europe/Madrid',
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                });
-                return formatter.format(date);
-            };
-
-            const dateSet = new Set<string>();
-            for (const row of rows) {
-                dateSet.add(getLocalDateKey(row.startTime));
-            }
-
-            return res.json({
-                success: true,
-                dates: Array.from(dateSet).sort()
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            const stack = error instanceof Error ? error.stack : undefined;
-            logger.error('Error en TelemetryV2Controller.getAvailableDates', {
-                error: msg,
-                stack,
-                query: req.query,
-                orgId
-            });
-            return res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor',
-                message: msg
-            });
         }
-    };
+
+        conditions.push(`"startTime" >= $${paramIdx}`);
+        const fromBounds = from.includes('T') ? new Date(from) : getMadridDayBounds(from).start;
+        queryParams.push(fromBounds);
+        paramIdx++;
+
+        conditions.push(`"startTime" <= $${paramIdx}`);
+        const toBounds = to.includes('T')
+            ? (() => { const d = new Date(to); d.setHours(23, 59, 59, 999); return d; })()
+            : getMadridDayBounds(to).end;
+        queryParams.push(toBounds);
+        paramIdx++;
+
+        const whereClause = conditions.join(' AND ');
+
+        // Consulta ligera: solo startTime de sesiones, sin GPS ni eventos
+        const rows = await prisma.$queryRawUnsafe<{ startTime: Date }[]>(
+            `SELECT "startTime" FROM "Session" WHERE ${whereClause} ORDER BY "startTime" ASC`,
+            ...queryParams
+        );
+
+        // Agrupar por fecha local (Europe/Madrid) para obtener fechas únicas
+        const getLocalDateKey = (date: Date): string => {
+            const formatter = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            });
+            return formatter.format(date);
+        };
+
+        const dateSet = new Set<string>();
+        for (const row of rows) {
+            dateSet.add(getLocalDateKey(row.startTime));
+        }
+
+        return res.json({
+            success: true,
+            dates: Array.from(dateSet).sort()
+        });
+    });
 
     /**
      * Convierte grados a radianes

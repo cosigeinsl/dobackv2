@@ -1280,7 +1280,13 @@ export class UnifiedFileProcessorV2 {
         if (!vehicleState.lastKnownPosition && persistedState.lastPosition) {
             this.vehicleStates[vehicleId] = {
                 ...vehicleState,
-                lastKnownPosition: persistedState.lastPosition,
+                lastKnownPosition: {
+                    latitude: persistedState.lastPosition.latitude,
+                    longitude: persistedState.lastPosition.longitude,
+                    altitude: persistedState.lastPosition.altitude ?? undefined,
+                    timestamp: persistedState.lastPosition.timestamp ?? new Date(),
+                    source: 'GPS' as const
+                },
                 lastEndTime: persistedState.lastSeenAt ?? vehicleState.lastEndTime ?? null
             };
         }
@@ -1462,16 +1468,21 @@ export class UnifiedFileProcessorV2 {
                 (persistedState.lastPosition.latitude !== 0 || persistedState.lastPosition.longitude !== 0)) {
                 // Hay posición persistida válida (no es 0,0): usar para inferir
                 const referencePosition = persistedState.lastPosition;
+                const referenceMapped = {
+                    latitude: referencePosition.latitude,
+                    longitude: referencePosition.longitude,
+                    altitude: referencePosition.altitude ?? undefined
+                };
                 const inferidos = this.generarPuntosGPSInferidos(
                     session.startTime,
                     session.endTime,
-                    referencePosition
+                    referenceMapped
                 );
                 puntosGPS.push(...(inferidos as unknown as GPSPoint[]));
                 gpsLastPoint = {
                     latitude: referencePosition.latitude,
                     longitude: referencePosition.longitude,
-                    altitude: referencePosition.altitude,
+                    altitude: referencePosition.altitude ?? undefined,
                     timestamp: session.endTime,
                     source: 'INFERRED'
                 };
@@ -2030,10 +2041,10 @@ export class UnifiedFileProcessorV2 {
     ): Promise<T> {
         const getFullErrorText = (err: unknown): string => {
             const parts: string[] = [];
-            let e = err as { message?: string; cause?: unknown } | null;
-            while (e) {
-                if (e?.message) parts.push(String(e.message));
-                e = e?.cause;
+            let e: unknown = err;
+            while (e && typeof e === 'object' && 'message' in e) {
+                parts.push(String((e as { message?: string }).message));
+                e = (e as { cause?: unknown }).cause;
             }
             return parts.join(' ');
         };

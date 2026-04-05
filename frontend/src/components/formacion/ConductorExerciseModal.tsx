@@ -103,11 +103,15 @@ export const ConductorExerciseModal: React.FC<ConductorExerciseModalProps> = ({
 
             const data = response.data as { stabilityEvents?: Array<{ id?: string; anchorIdx?: number; tipo?: string; severidad?: string; si?: number }> } | undefined;
             if (response.success && data?.stabilityEvents) {
-                const events = data.stabilityEvents.map((e: { id?: string; anchorIdx?: number; tipo?: string; severidad?: string; si?: number }) => ({
-                    id: e.id || e.anchorIdx?.toString() || Math.random().toString(),
-                    description: `${e.tipo || 'Evento'} - ${e.severidad || 'crítico'} - SI: ${e.si?.toFixed(2) || 'N/A'}`,
-                    severity: e.severidad || 'medium'
-                }));
+                const events = data.stabilityEvents.map((e: { id?: string; anchorIdx?: number; tipo?: string; severidad?: string; si?: number }) => {
+                    const array = new Uint32Array(1);
+                    crypto.getRandomValues(array);
+                    return {
+                        id: e.id || e.anchorIdx?.toString() || array[0].toString(36),
+                        description: `${e.tipo || 'Evento'} - ${e.severidad || 'crítico'} - SI: ${e.si?.toFixed(2) || 'N/A'}`,
+                        severity: e.severidad || 'medium'
+                    };
+                });
                 setAvailableEvents(events);
                 logger.info('✅ Eventos cargados para ejercicio:', events.length);
             } else {

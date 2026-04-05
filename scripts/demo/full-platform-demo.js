@@ -301,18 +301,25 @@ async function demoCore(page) {
 
   const submitSel = 'button[type="submit"]';
 
-  // Escribir credenciales via evaluate (evita nodos invalidados por CDP screencast)
+  // Escribir credenciales con page.type (compatible con React controlled inputs)
   await delay(1500);
-  await page.evaluate((email, pass) => {
-    const inputs = document.querySelectorAll('input[type="text"], input[type="password"]');
-    if (inputs.length >= 2) {
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-      nativeInputValueSetter.call(inputs[0], email);
-      inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-      nativeInputValueSetter.call(inputs[1], pass);
-      inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+  try {
+    await page.waitForSelector('input', { timeout: 5000 });
+    const allInputs = await page.$$('input');
+    // Email es el primer input text, password el primer password
+    for (const inp of allInputs) {
+      const type = await inp.evaluate(el => el.type);
+      if (type === 'text') {
+        await inp.click();
+        await inp.type(CONFIG.loginEmail, { delay: 25 });
+      } else if (type === 'password') {
+        await inp.click();
+        await inp.type(CONFIG.loginPassword, { delay: 25 });
+      }
     }
-  }, CONFIG.loginEmail, CONFIG.loginPassword);
+  } catch (e) {
+    log(`Error llenando login: ${e.message}`, 'warn');
+  }
   await delay(500);
   await screenshot(page, 'login-credentials', 'Credenciales escritas');
   await clickSafe(page, submitSel);
@@ -735,16 +742,12 @@ async function main() {
         if (CONFIG.section === 'formacion') {
           await navigateTo(page, '/login');
           await delay(1500);
-          await page.evaluate((email, pass) => {
-            const inputs = document.querySelectorAll('input[type="text"], input[type="password"]');
-            if (inputs.length >= 2) {
-              const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-              setter.call(inputs[0], email);
-              inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
-              setter.call(inputs[1], pass);
-              inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          }, CONFIG.loginEmail, CONFIG.loginPassword);
+          const fInputs = await page.$$('input');
+          for (const inp of fInputs) {
+            const type = await inp.evaluate(el => el.type);
+            if (type === 'text') { await inp.click(); await inp.type(CONFIG.loginEmail, { delay: 25 }); }
+            else if (type === 'password') { await inp.click(); await inp.type(CONFIG.loginPassword, { delay: 25 }); }
+          }
           await clickSafe(page, 'button[type="submit"]');
           await delay(4000);
         }

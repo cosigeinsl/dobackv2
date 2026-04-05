@@ -94,8 +94,11 @@ export function useSessionMapEvents(
                     Number(v.lng) >= -180 && Number(v.lng) <= 180
                 );
 
-            const speedEvents = normalizedViolations.map((v) => ({
-                id: v.id || `speed-${Math.random()}`,
+            const speedEvents = normalizedViolations.map((v) => {
+                const array = new Uint32Array(1);
+                crypto.getRandomValues(array);
+                return {
+                    id: v.id || `speed-${array[0].toString(36)}`,
                 lat: Number(v.lat),
                 lng: Number(v.lng),
                 type: `Exceso ${v.violationType}`,
@@ -106,7 +109,8 @@ export function useSessionMapEvents(
                 source: 'speed-violation',
                 eventType: 'speed',
                 ...v,
-            }));
+                };
+            });
 
             setMapEvents(speedEvents);
             logger.info('Speed events loaded', { count: speedEvents.length });

@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
+import { asyncHandler } from '../middleware/asyncHandler';
 import fs from 'fs/promises';
 import path from 'path';
 import puppeteer, { type PaperFormat } from 'puppeteer';
@@ -163,496 +164,424 @@ export class ReportsController {
     ];
 
     // Generar reporte inmediato
-    generateReport = async (req: Request, res: Response) => {
-        try {
-            const { module, template, params, options } = req.body;
-            const orgId = req.orgId!;
-            const userId = (req as AuthRequest).user?.id!;
+    generateReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { module, template, params, options } = req.body;
+        const orgId = req.orgId!;
+        const userId = (req as AuthRequest).user?.id!;
 
-            // Validar entrada
-            if (!module || !template) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Módulo y plantilla son requeridos'
-                });
-            }
-
-            // Crear job de reporte
-            const jobId = uuidv4();
-            const reportJob: ReportJobDTO = {
-                id: jobId,
-                orgId,
-                createdBy: userId,
-                createdAt: new Date().toISOString(),
-                status: 'pending',
-                input: {
-                    module,
-                    template,
-                    params: params || {},
-                    options: options || {}
-                }
-            };
-
-            // Guardar en base de datos
-            await prisma.report.create({
-                data: {
-                    id: jobId,
-                    Organization: { connect: { id: orgId } },
-                    User: { connect: { id: userId } },
-                    status: 'PENDING',
-                    params: reportJob.input as object,
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                    updatedAt: new Date()
-                }
-            });
-
-            // Procesar reporte de forma asíncrona
-            this.processReportAsync(jobId, reportJob);
-
-            res.json({
-                success: true,
-                data: reportJob
-            });
-
-        } catch (error) {
-            logger.error('Error generando reporte', { error, orgId: req.orgId });
-            res.status(500).json({
+        // Validar entrada
+        if (!module || !template) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Módulo y plantilla son requeridos'
             });
         }
-    };
+
+        // Crear job de reporte
+        const jobId = uuidv4();
+        const reportJob: ReportJobDTO = {
+            id: jobId,
+            orgId,
+            createdBy: userId,
+            createdAt: new Date().toISOString(),
+            status: 'pending',
+            input: {
+                module,
+                template,
+                params: params || {},
+                options: options || {}
+            }
+        };
+
+        // Guardar en base de datos
+        await prisma.report.create({
+            data: {
+                id: jobId,
+                Organization: { connect: { id: orgId } },
+                User: { connect: { id: userId } },
+                status: 'PENDING',
+                params: reportJob.input as object,
+                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                updatedAt: new Date()
+            }
+        });
+
+        // Procesar reporte de forma asíncrona
+        this.processReportAsync(jobId, reportJob);
+
+        res.json({
+            success: true,
+            data: reportJob
+        });
+
+    });
 
     // Programar reporte
-    scheduleReport = async (req: Request, res: Response) => {
-        try {
-            const { module, template, params, options, schedule } = req.body;
-            const orgId = req.orgId!;
-            const userId = (req as AuthRequest).user?.id!;
+    scheduleReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { module, template, params, options, schedule } = req.body;
+        const orgId = req.orgId!;
+        const userId = (req as AuthRequest).user?.id!;
 
-            // Validar entrada
-            if (!module || !template || !schedule) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Módulo, plantilla y programación son requeridos'
-                });
+        // Validar entrada
+        if (!module || !template || !schedule) {
+            return res.status(400).json({
+                success: false,
+                error: 'Módulo, plantilla y programación son requeridos'
+            });
+        }
+
+        // Crear job de reporte programado
+        const jobId = uuidv4();
+        const reportJob: ReportJobDTO = {
+            id: jobId,
+            orgId,
+            createdBy: userId,
+            createdAt: new Date().toISOString(),
+            scheduledAt: schedule.nextRun,
+            status: 'pending',
+            input: {
+                module,
+                template,
+                params: params || {},
+                options: options || {}
+            },
+            meta: {
+                schedule: {
+                    pattern: schedule.pattern,
+                    timezone: schedule.timezone,
+                    recipients: schedule.recipients || []
+                }
             }
+        };
 
-            // Crear job de reporte programado
-            const jobId = uuidv4();
-            const reportJob: ReportJobDTO = {
+        // Guardar en base de datos
+        await prisma.report.create({
+            data: {
                 id: jobId,
-                orgId,
-                createdBy: userId,
-                createdAt: new Date().toISOString(),
-                scheduledAt: schedule.nextRun,
-                status: 'pending',
-                input: {
+                Organization: { connect: { id: orgId } },
+                User: { connect: { id: userId } },
+                status: 'PENDING',
+                params: reportJob.input as object,
+                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                updatedAt: new Date()
+            }
+        });
+
+        // ✅ IMPLEMENTADO: Programar en BullMQ
+        try {
+            const { scheduleReportJob } = await import('../services/ReportQueueService');
+            // ✅ MEJORA: Pasar datos completos al schedule para que el worker los tenga disponibles
+            await scheduleReportJob(jobId, {
+                ...schedule,
+                organizationId: orgId, // ✅ Añadir organizationId
+                userId: userId,        // ✅ Añadir userId
+                input: {               // ✅ Añadir input completo
                     module,
                     template,
                     params: params || {},
                     options: options || {}
-                },
-                meta: {
-                    schedule: {
-                        pattern: schedule.pattern,
-                        timezone: schedule.timezone,
-                        recipients: schedule.recipients || []
-                    }
-                }
-            };
-
-            // Guardar en base de datos
-            await prisma.report.create({
-                data: {
-                    id: jobId,
-                    Organization: { connect: { id: orgId } },
-                    User: { connect: { id: userId } },
-                    status: 'PENDING',
-                    params: reportJob.input as object,
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                    updatedAt: new Date()
                 }
             });
-
-            // ✅ IMPLEMENTADO: Programar en BullMQ
-            try {
-                const { scheduleReportJob } = await import('../services/ReportQueueService');
-                // ✅ MEJORA: Pasar datos completos al schedule para que el worker los tenga disponibles
-                await scheduleReportJob(jobId, {
-                    ...schedule,
-                    organizationId: orgId, // ✅ Añadir organizationId
-                    userId: userId,        // ✅ Añadir userId
-                    input: {               // ✅ Añadir input completo
-                        module,
-                        template,
-                        params: params || {},
-                        options: options || {}
-                    }
-                });
-                logger.info('✅ Reporte programado en BullMQ', { jobId, schedule });
-            } catch (error) {
-                logger.error('⚠️ Error programando reporte en BullMQ (continuando sin programación)', {
-                    jobId,
-                    error: error instanceof Error ? error.message : String(error)
-                });
-                // No fallar el endpoint si BullMQ no está disponible
-            }
-
-            res.json({
-                success: true,
-                data: reportJob
-            });
-
+            logger.info('✅ Reporte programado en BullMQ', { jobId, schedule });
         } catch (error) {
-            logger.error('Error programando reporte', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
+            logger.error('⚠️ Error programando reporte en BullMQ (continuando sin programación)', {
+                jobId,
+                error: error instanceof Error ? error.message : String(error)
             });
+            // No fallar el endpoint si BullMQ no está disponible
         }
-    };
+
+        res.json({
+            success: true,
+            data: reportJob
+        });
+
+    });
 
     // Obtener historial de reportes
-    getReportHistory = async (req: Request, res: Response) => {
-        try {
-            const { module, status, from, to, search, limit = 20, offset = 0 } = req.query;
-            const orgId = req.orgId!;
+    getReportHistory = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { module, status, from, to, search, limit = 20, offset = 0 } = req.query;
+        const orgId = req.orgId!;
 
-            // Construir filtros
-            const where: Prisma.ReportWhereInput = {
-                organizationId: orgId,
-                ...(module ? { params: { path: ['module'], equals: module } } : {}),
-                ...(status ? { status: status as ReportStatus } : {}),
-                ...((from || to) ? {
-                    createdAt: {
-                        ...(from ? { gte: new Date(from as string) } : {}),
-                        ...(to ? { lte: new Date(to as string) } : {})
-                    }
-                } : {}),
-                ...(search ? {
-                    OR: [
-                        { id: { contains: search as string } },
-                        { requestedById: { contains: search as string } }
-                    ]
-                } : {})
-            };
-
-            // Obtener reportes
-            const [reports, total] = await Promise.all([
-                prisma.report.findMany({
-                    where,
-                    orderBy: { createdAt: 'desc' },
-                    take: Number(limit),
-                    skip: Number(offset)
-                }),
-                prisma.report.count({ where })
-            ]);
-
-            // Transformar a DTOs
-            const reportDTOs: ReportJobDTO[] = reports.map(report => ({
-                id: report.id,
-                orgId: report.organizationId,
-                createdBy: report.requestedById,
-                createdAt: report.createdAt.toISOString(),
-                scheduledAt: undefined, // No hay campo scheduledAt en Report
-                status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: report.params as unknown as ReportJobDTO['input'],
-                output: report.filePath ? {
-                    url: report.filePath,
-                    pages: 1,
-                    sizeKB: Math.round((report.sizeBytes || 0) / 1024)
-                } : undefined,
-                meta: undefined // No hay campo meta en Report
-            }));
-
-            res.json({
-                success: true,
-                data: {
-                    reports: reportDTOs,
-                    total,
-                    limit: Number(limit),
-                    offset: Number(offset)
+        // Construir filtros
+        const where: Prisma.ReportWhereInput = {
+            organizationId: orgId,
+            ...(module ? { params: { path: ['module'], equals: module } } : {}),
+            ...(status ? { status: status as ReportStatus } : {}),
+            ...((from || to) ? {
+                createdAt: {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
                 }
-            });
+            } : {}),
+            ...(search ? {
+                OR: [
+                    { id: { contains: search as string } },
+                    { requestedById: { contains: search as string } }
+                ]
+            } : {})
+        };
 
-        } catch (error) {
-            logger.error('Error obteniendo historial de reportes', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
-    };
+        // Obtener reportes
+        const [reports, total] = await Promise.all([
+            prisma.report.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                take: Number(limit),
+                skip: Number(offset)
+            }),
+            prisma.report.count({ where })
+        ]);
+
+        // Transformar a DTOs
+        const reportDTOs: ReportJobDTO[] = reports.map(report => ({
+            id: report.id,
+            orgId: report.organizationId,
+            createdBy: report.requestedById,
+            createdAt: report.createdAt.toISOString(),
+            scheduledAt: undefined, // No hay campo scheduledAt en Report
+            status: report.status.toLowerCase() as ReportJobDTO['status'],
+            input: report.params as unknown as ReportJobDTO['input'],
+            output: report.filePath ? {
+                url: report.filePath,
+                pages: 1,
+                sizeKB: Math.round((report.sizeBytes || 0) / 1024)
+            } : undefined,
+            meta: undefined // No hay campo meta en Report
+        }));
+
+        res.json({
+            success: true,
+            data: {
+                reports: reportDTOs,
+                total,
+                limit: Number(limit),
+                offset: Number(offset)
+            }
+        });
+
+    });
 
     // Obtener reporte específico
-    getReport = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
+    getReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId!;
 
-            const report = await prisma.report.findFirst({
-                where: { id, organizationId: orgId }
-            });
+        const report = await prisma.report.findFirst({
+            where: { id, organizationId: orgId }
+        });
 
-            if (!report) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Reporte no encontrado'
-                });
-            }
-
-            const reportDTO: ReportJobDTO = {
-                id: report.id,
-                orgId: report.organizationId,
-                createdBy: report.requestedById,
-                createdAt: report.createdAt.toISOString(),
-                scheduledAt: undefined,
-                status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: report.params as unknown as ReportJobDTO['input'],
-                output: report.filePath ? {
-                    url: report.filePath,
-                    pages: 1,
-                    sizeKB: Math.round((report.sizeBytes || 0) / 1024)
-                } : undefined,
-                meta: undefined
-            };
-
-            res.json({
-                success: true,
-                data: reportDTO
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo reporte', { error, id: req.params.id, orgId: req.orgId });
-            res.status(500).json({
+        if (!report) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Reporte no encontrado'
             });
         }
-    };
+
+        const reportDTO: ReportJobDTO = {
+            id: report.id,
+            orgId: report.organizationId,
+            createdBy: report.requestedById,
+            createdAt: report.createdAt.toISOString(),
+            scheduledAt: undefined,
+            status: report.status.toLowerCase() as ReportJobDTO['status'],
+            input: report.params as unknown as ReportJobDTO['input'],
+            output: report.filePath ? {
+                url: report.filePath,
+                pages: 1,
+                sizeKB: Math.round((report.sizeBytes || 0) / 1024)
+            } : undefined,
+            meta: undefined
+        };
+
+        res.json({
+            success: true,
+            data: reportDTO
+        });
+
+    });
 
     // Descargar reporte
-    downloadReport = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
+    downloadReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId!;
 
-            const report = await prisma.report.findFirst({
-                where: { id, organizationId: orgId, status: 'READY' }
-            });
+        const report = await prisma.report.findFirst({
+            where: { id, organizationId: orgId, status: 'READY' }
+        });
 
-            if (!report || !report.filePath) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Reporte no encontrado o no completado'
-                });
-            }
-
-            const filePath = path.join(process.cwd(), 'reports', report.filePath);
-
-            // Verificar que el archivo existe
-            try {
-                await fs.access(filePath);
-            } catch {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Archivo de reporte no encontrado'
-                });
-            }
-
-            // Enviar archivo
-            res.download(filePath, `reporte-${id}.pdf`);
-
-        } catch (error) {
-            logger.error('Error descargando reporte', { error, id: req.params.id, orgId: req.orgId });
-            res.status(500).json({
+        if (!report || !report.filePath) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Reporte no encontrado o no completado'
             });
         }
-    };
+
+        const filePath = path.join(process.cwd(), 'reports', report.filePath);
+
+        // Verificar que el archivo existe
+        try {
+            await fs.access(filePath);
+        } catch {
+            return res.status(404).json({
+                success: false,
+                error: 'Archivo de reporte no encontrado'
+            });
+        }
+
+        // Enviar archivo
+        res.download(filePath, `reporte-${id}.pdf`);
+
+    });
 
     // Cancelar reporte
-    cancelReport = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
+    cancelReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId!;
 
-            const report = await prisma.report.findFirst({
-                where: { id, organizationId: orgId, status: { in: ['PENDING'] } }
-            });
+        const report = await prisma.report.findFirst({
+            where: { id, organizationId: orgId, status: { in: ['PENDING'] } }
+        });
 
-            if (!report) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Reporte no encontrado o no cancelable'
-                });
-            }
-
-            // Actualizar estado
-            await prisma.report.update({
-                where: { id },
-                data: { status: 'FAILED' } // No hay estado cancelled, usamos FAILED
-            });
-
-            // ✅ IMPLEMENTADO: Cancelar job en BullMQ si está en cola
-            try {
-                const { cancelReportJob } = await import('../services/ReportQueueService');
-                await cancelReportJob(id);
-                logger.info('✅ Reporte cancelado en BullMQ', { id });
-            } catch (error) {
-                logger.error('⚠️ Error cancelando reporte en BullMQ (continuando)', {
-                    id,
-                    error: error instanceof Error ? error.message : String(error)
-                });
-                // No fallar el endpoint si BullMQ no está disponible
-            }
-
-            res.json({
-                success: true,
-                data: { id, status: 'cancelled' }
-            });
-
-        } catch (error) {
-            logger.error('Error cancelando reporte', { error, id: req.params.id, orgId: req.orgId });
-            res.status(500).json({
+        if (!report) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Reporte no encontrado o no cancelable'
             });
         }
-    };
+
+        // Actualizar estado
+        await prisma.report.update({
+            where: { id },
+            data: { status: 'FAILED' } // No hay estado cancelled, usamos FAILED
+        });
+
+        // ✅ IMPLEMENTADO: Cancelar job en BullMQ si está en cola
+        try {
+            const { cancelReportJob } = await import('../services/ReportQueueService');
+            await cancelReportJob(id);
+            logger.info('✅ Reporte cancelado en BullMQ', { id });
+        } catch (error) {
+            logger.error('⚠️ Error cancelando reporte en BullMQ (continuando)', {
+                id,
+                error: error instanceof Error ? error.message : String(error)
+            });
+            // No fallar el endpoint si BullMQ no está disponible
+        }
+
+        res.json({
+            success: true,
+            data: { id, status: 'cancelled' }
+        });
+
+    });
 
     // Obtener plantillas disponibles
-    getTemplates = async (req: Request, res: Response) => {
-        try {
-            const { module } = req.query;
-            const orgId = req.orgId!;
+    getTemplates = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { module } = req.query;
+        const orgId = req.orgId!;
 
-            // Filtrar por módulo si se especifica
-            const filteredTemplates = module
-                ? this.REPORT_TEMPLATES.filter(t => t.module === module)
-                : this.REPORT_TEMPLATES;
+        // Filtrar por módulo si se especifica
+        const filteredTemplates = module
+            ? this.REPORT_TEMPLATES.filter(t => t.module === module)
+            : this.REPORT_TEMPLATES;
 
-            res.json({
-                success: true,
-                data: filteredTemplates
-            });
+        res.json({
+            success: true,
+            data: filteredTemplates
+        });
 
-        } catch (error) {
-            logger.error('Error obteniendo plantillas', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
-    };
+    });
 
     // Obtener plantilla específica
-    getTemplate = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
+    getTemplate = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { id } = req.params;
+        const orgId = req.orgId!;
 
-            const template = this.REPORT_TEMPLATES.find(t => t.id === id);
+        const template = this.REPORT_TEMPLATES.find(t => t.id === id);
 
-            if (!template) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Plantilla no encontrada'
-                });
-            }
-
-            res.json({
-                success: true,
-                data: template
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo plantilla', { error, id: req.params.id, orgId: req.orgId });
-            res.status(500).json({
+        if (!template) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Plantilla no encontrada'
             });
         }
-    };
+
+        res.json({
+            success: true,
+            data: template
+        });
+
+    });
 
     // Obtener estadísticas de reportes
-    getReportStats = async (req: Request, res: Response) => {
-        try {
-            const { from, to } = req.query;
-            const orgId = req.orgId!;
+    getReportStats = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { from, to } = req.query;
+        const orgId = req.orgId!;
 
-            // Construir filtros de fecha
-            const where: Prisma.ReportWhereInput = {
-                organizationId: orgId,
-                ...((from || to) ? {
-                    createdAt: {
-                        ...(from ? { gte: new Date(from as string) } : {}),
-                        ...(to ? { lte: new Date(to as string) } : {})
-                    }
-                } : {})
-            };
+        // Construir filtros de fecha
+        const where: Prisma.ReportWhereInput = {
+            organizationId: orgId,
+            ...((from || to) ? {
+                createdAt: {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                }
+            } : {})
+        };
 
-            // Obtener estadísticas
-            const [total, byStatus, byModule, recent] = await Promise.all([
-                prisma.report.count({ where }),
-                prisma.report.groupBy({
-                    by: ['status'],
-                    where,
-                    _count: { status: true }
-                }),
-                prisma.report.groupBy({
-                    by: ['params'],
-                    where,
-                    _count: { params: true }
-                }),
-                prisma.report.findMany({
-                    where,
-                    orderBy: { createdAt: 'desc' },
-                    take: 5
-                })
-            ]);
+        // Obtener estadísticas
+        const [total, byStatus, byModule, recent] = await Promise.all([
+            prisma.report.count({ where }),
+            prisma.report.groupBy({
+                by: ['status'],
+                where,
+                _count: { status: true }
+            }),
+            prisma.report.groupBy({
+                by: ['params'],
+                where,
+                _count: { params: true }
+            }),
+            prisma.report.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                take: 5
+            })
+        ]);
 
-            // Transformar estadísticas
-            const stats = {
-                total,
-                byStatus: byStatus.reduce((acc, item) => {
-                    acc[item.status] = item._count.status;
-                    return acc;
-                }, {} as Record<string, number>),
-                byModule: byModule.reduce((acc, item) => {
-                    let params: Record<string, unknown>;
-                    if (typeof item.params === 'string') {
-                        try { params = JSON.parse(item.params); } catch { params = {}; }
-                    } else {
-                        params = (item.params as Record<string, unknown>) ?? {};
-                    }
-                    const module = (params.module as string) || 'unknown';
-                    acc[module] = (acc[module] || 0) + item._count.params;
-                    return acc;
-                }, {} as Record<string, number>),
-                recent: recent.map(report => ({
-                    id: report.id,
-                    module: (report.params as Record<string, unknown>).module,
-                    status: report.status,
-                    createdAt: report.createdAt.toISOString()
-                }))
-            };
+        // Transformar estadísticas
+        const stats = {
+            total,
+            byStatus: byStatus.reduce((acc, item) => {
+                acc[item.status] = item._count.status;
+                return acc;
+            }, {} as Record<string, number>),
+            byModule: byModule.reduce((acc, item) => {
+                let params: Record<string, unknown>;
+                if (typeof item.params === 'string') {
+                    try { params = JSON.parse(item.params); } catch { params = {}; }
+                } else {
+                    params = (item.params as Record<string, unknown>) ?? {};
+                }
+                const module = (params.module as string) || 'unknown';
+                acc[module] = (acc[module] || 0) + item._count.params;
+                return acc;
+            }, {} as Record<string, number>),
+            recent: recent.map(report => ({
+                id: report.id,
+                module: (report.params as Record<string, unknown>).module,
+                status: report.status,
+                createdAt: report.createdAt.toISOString()
+            }))
+        };
 
-            res.json({
-                success: true,
-                data: stats
-            });
+        res.json({
+            success: true,
+            data: stats
+        });
 
-        } catch (error) {
-            logger.error('Error obteniendo estadísticas de reportes', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
-    };
+    });
 
     // Procesar reporte de forma asíncrona
     private async processReportAsync(jobId: string, reportJob: ReportJobDTO) {
@@ -779,29 +708,28 @@ export class ReportsController {
     }
 
     // Generar reporte del dashboard (versión funcional)
-    generateDashboardReport = async (req: Request, res: Response) => {
-        try {
-            logger.info('📊 Generando reporte del dashboard...');
-            const { filters, includeCharts = true, includeMaps = true } = req.body;
-            const orgId = req.orgId;
-            if (!orgId) {
-                return res.status(400).json({ success: false, error: 'Organización requerida' });
-            }
+    generateDashboardReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        logger.info('📊 Generando reporte del dashboard...');
+        const { filters, includeCharts = true, includeMaps = true } = req.body;
+        const orgId = req.orgId;
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organización requerida' });
+        }
 
-            const dashboardData = await this.getDashboardDataForReport(filters || {}, orgId);
+        const dashboardData = await this.getDashboardDataForReport(filters || {}, orgId);
 
-            // Formatear fecha actual
-            const now = new Date();
-            const reportDate = now.toLocaleDateString('es-ES', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
+        // Formatear fecha actual
+        const now = new Date();
+        const reportDate = now.toLocaleDateString('es-ES', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
 
-            // HTML del reporte
-            const html = `
+        // HTML del reporte
+        const html = `
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -832,40 +760,40 @@ export class ReportsController {
         
         <h2>📊 Indicadores Clave de Rendimiento</h2>
         <div class="kpi">
-            <h3>Horas de Conducción</h3>
-            <p>${dashboardData.kpis?.hoursDriving || 'N/A'}</p>
+        <h3>Horas de Conducción</h3>
+        <p>${dashboardData.kpis?.hoursDriving || 'N/A'}</p>
         </div>
         <div class="kpi">
-            <h3>Kilómetros Recorridos</h3>
-            <p>${dashboardData.kpis?.km || 'N/A'} km</p>
+        <h3>Kilómetros Recorridos</h3>
+        <p>${dashboardData.kpis?.km || 'N/A'} km</p>
         </div>
         <div class="kpi">
-            <h3>Tiempo con Rotativo</h3>
-            <p>${dashboardData.kpis?.rotativoPct || 'N/A'}%</p>
+        <h3>Tiempo con Rotativo</h3>
+        <p>${dashboardData.kpis?.rotativoPct || 'N/A'}%</p>
         </div>
         <div class="kpi">
-            <h3>Total de Incidencias</h3>
-            <p>${dashboardData.kpis?.incidents?.total || 'N/A'}</p>
+        <h3>Total de Incidencias</h3>
+        <p>${dashboardData.kpis?.incidents?.total || 'N/A'}</p>
         </div>
         
         <h2>🚛 Estado de Vehículos</h2>
         <table>
+        <tr>
+            <th>Vehículo</th>
+            <th>Estado</th>
+            <th>Tiempo Activo</th>
+            <th>Km Recorridos</th>
+            <th>Eventos</th>
+        </tr>
+        ${(dashboardData.vehicles || []).map(vehicle => `
             <tr>
-                <th>Vehículo</th>
-                <th>Estado</th>
-                <th>Tiempo Activo</th>
-                <th>Km Recorridos</th>
-                <th>Eventos</th>
+                <td>${escapeHtml(vehicle.name)}</td>
+                <td>${escapeHtml(vehicle.status)}</td>
+                <td>${escapeHtml(vehicle.hoursActive)}</td>
+                <td>${escapeHtml(vehicle.km)} km</td>
+                <td>${escapeHtml(vehicle.events)}</td>
             </tr>
-            ${(dashboardData.vehicles || []).map(vehicle => `
-                <tr>
-                    <td>${escapeHtml(vehicle.name)}</td>
-                    <td>${escapeHtml(vehicle.status)}</td>
-                    <td>${escapeHtml(vehicle.hoursActive)}</td>
-                    <td>${escapeHtml(vehicle.km)} km</td>
-                    <td>${escapeHtml(vehicle.events)}</td>
-                </tr>
-            `).join('')}
+        `).join('')}
         </table>
     </div>
     
@@ -877,35 +805,28 @@ export class ReportsController {
 </body>
 </html>`;
 
-            // Crear directorio de reportes si no existe
-            const reportsDir = path.join(process.cwd(), 'reports');
-            await fs.mkdir(reportsDir, { recursive: true });
+        // Crear directorio de reportes si no existe
+        const reportsDir = path.join(process.cwd(), 'reports');
+        await fs.mkdir(reportsDir, { recursive: true });
 
-            // Guardar HTML
-            const fileName = `reporte-dashboard-${Date.now()}.html`;
-            const filePath = path.join(reportsDir, fileName);
-            await fs.writeFile(filePath, html);
+        // Guardar HTML
+        const fileName = `reporte-dashboard-${Date.now()}.html`;
+        const filePath = path.join(reportsDir, fileName);
+        await fs.writeFile(filePath, html);
 
-            logger.info('✅ Reporte HTML generado exitosamente:', filePath);
+        logger.info('✅ Reporte HTML generado exitosamente:', filePath);
 
-            res.json({
-                success: true,
-                data: {
-                    id: `report-${Date.now()}`,
-                    fileName,
-                    filePath,
-                    message: 'Reporte generado exitosamente'
-                }
-            });
+        res.json({
+            success: true,
+            data: {
+                id: `report-${Date.now()}`,
+                fileName,
+                filePath,
+                message: 'Reporte generado exitosamente'
+            }
+        });
 
-        } catch (error) {
-            logger.error('❌ Error generando reporte del dashboard:', error);
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
-    };
+    });
 
     // Generar HTML específico para reportes del dashboard (versión simplificada)
     private async generateDashboardReportHTML(params: ReportParams, options: ReportOptions, reportOrgId?: string): Promise<string> {
@@ -1022,132 +943,131 @@ export class ReportsController {
      * Datos alineados con GET /api/kpis/summary (KPIsSummaryService + sesiones del rango).
      */
     private async getDashboardDataForReport(filters: DashboardFilters, organizationId: string) {
-        try {
-            const { dateFrom, dateToExclusive } = this.resolveDashboardReportDateRange(filters);
-            const vehicleIds: string[] | undefined = Array.isArray(filters?.vehicleIds) && filters.vehicleIds.length > 0
-                ? filters.vehicleIds
-                : undefined;
+        const { dateFrom, dateToExclusive } = this.resolveDashboardReportDateRange(filters);
+        const vehicleIds: string[] | undefined = Array.isArray(filters?.vehicleIds) && filters.vehicleIds.length > 0
+            ? filters.vehicleIds
+            : undefined;
 
-            const [org, sessions] = await Promise.all([
-                prisma.organization.findUnique({
-                    where: { id: organizationId },
-                    select: { name: true }
-                }),
-                kpisRepository.fetchSessions({
-                    organizationId,
-                    vehicleIds,
-                    dateFrom,
-                    dateToExclusive
-                })
-            ]);
-
-            if (sessions.length === 0) {
-                return {
-                    organization: { name: org?.name || '—' },
-                    kpis: {
-                        hoursDriving: '0:00',
-                        km: 0,
-                        rotativoPct: 0,
-                        incidents: { total: 0, leve: 0, moderada: 0, grave: 0 }
-                    },
-                    vehicles: [] as Array<{ id: string; name: string; status: string; hoursActive: string; km: number; events: number }>
-                };
-            }
-
-            const sessionIds = sessions.map((s) => s.id);
-            const summary = await kpisSummaryService.getSummary({
+        const [org, sessions] = await Promise.all([
+            prisma.organization.findUnique({
+                where: { id: organizationId },
+                select: { name: true }
+            }),
+            kpisRepository.fetchSessions({
                 organizationId,
                 vehicleIds,
                 dateFrom,
-                dateToExclusive,
-                sessionIds
-            });
+                dateToExclusive
+            })
+        ]);
 
-            const vehiclesList = await prisma.vehicle.findMany({
-                where: {
-                    organizationId,
-                    ...(vehicleIds?.length ? { id: { in: vehicleIds } } : {})
-                },
-                select: { id: true, name: true, licensePlate: true },
-                take: 50
-            });
-
-            const sessionsMetrics = await prisma.session.findMany({
-                where: { id: { in: sessionIds } },
-                select: { id: true, vehicleId: true, matcheddistance: true, matchedduration: true }
-            });
-
-            const vehStats = new Map<string, { km: number; hours: number; events: number }>();
-            for (const v of vehiclesList) {
-                vehStats.set(v.id, { km: 0, hours: 0, events: 0 });
-            }
-            for (const s of sessionsMetrics) {
-                const st = vehStats.get(s.vehicleId);
-                if (st) {
-                    st.km += Number(s.matcheddistance || 0);
-                    st.hours += Number(s.matchedduration || 0) / 3600;
-                }
-            }
-
-            const eventGroups = await prisma.stability_events.groupBy({
-                by: ['session_id'],
-                where: { session_id: { in: sessionIds } },
-                _count: { id: true }
-            });
-            const sidToVid = new Map(sessionsMetrics.map((s) => [s.id, s.vehicleId]));
-            for (const row of eventGroups) {
-                const vid = sidToVid.get(row.session_id);
-                if (vid) {
-                    const st = vehStats.get(vid);
-                    if (st) st.events += row._count.id;
-                }
-            }
-
-            const vehicles = vehiclesList.slice(0, 25).map((v) => {
-                const st = vehStats.get(v.id) || { km: 0, hours: 0, events: 0 };
-                const h = Math.floor(st.hours);
-                const m = Math.min(59, Math.round((st.hours - h) * 60));
-                return {
-                    id: v.licensePlate || v.id,
-                    name: v.name || v.licensePlate || v.id,
-                    status: st.hours > 0.01 ? 'active' : 'idle',
-                    hoursActive: `${h}:${String(m).padStart(2, '0')}`,
-                    km: Math.round(st.km * 10) / 10,
-                    events: st.events
-                };
-            });
-
+        if (sessions.length === 0) {
             return {
                 organization: { name: org?.name || '—' },
                 kpis: {
-                    hoursDriving: summary.activity.driving_hours_formatted || '0:00',
-                    km: summary.activity.km_total,
-                    rotativoPct: Math.round(summary.activity.rotativo_on_percentage * 10) / 10,
-                    incidents: {
-                        total: summary.stability.total_incidents,
-                        leve: summary.stability.light,
-                        moderada: summary.stability.moderate,
-                        grave: summary.stability.critical
-                    }
-                },
-                vehicles
-            };
-        } catch (e) {
-            logger.error('getDashboardDataForReport falló', { error: e, organizationId });
-            const org = await prisma.organization.findUnique({
-                where: { id: organizationId },
-                select: { name: true }
-            }).catch(() => null);
-            return {
-                organization: { name: org?.name || '—' },
-                kpis: {
-                    hoursDriving: '—',
+                    hoursDriving: '0:00',
                     km: 0,
                     rotativoPct: 0,
                     incidents: { total: 0, leve: 0, moderada: 0, grave: 0 }
                 },
-                vehicles: []
+                vehicles: [] as Array<{ id: string; name: string; status: string; hoursActive: string; km: number; events: number }>
             };
+        }
+
+        const sessionIds = sessions.map((s) => s.id);
+        const summary = await kpisSummaryService.getSummary({
+            organizationId,
+            vehicleIds,
+            dateFrom,
+            dateToExclusive,
+            sessionIds
+        });
+
+        const vehiclesList = await prisma.vehicle.findMany({
+            where: {
+                organizationId,
+                ...(vehicleIds?.length ? { id: { in: vehicleIds } } : {})
+            },
+            select: { id: true, name: true, licensePlate: true },
+            take: 50
+        });
+
+        const sessionsMetrics = await prisma.session.findMany({
+            where: { id: { in: sessionIds } },
+            select: { id: true, vehicleId: true, matcheddistance: true, matchedduration: true }
+        });
+
+        const vehStats = new Map<string, { km: number; hours: number; events: number }>();
+        for (const v of vehiclesList) {
+            vehStats.set(v.id, { km: 0, hours: 0, events: 0 });
+        }
+        for (const s of sessionsMetrics) {
+            const st = vehStats.get(s.vehicleId);
+            if (st) {
+                st.km += Number(s.matcheddistance || 0);
+                st.hours += Number(s.matchedduration || 0) / 3600;
+            }
+        }
+
+        const eventGroups = await prisma.stability_events.groupBy({
+            by: ['session_id'],
+            where: { session_id: { in: sessionIds } },
+            _count: { id: true }
+        });
+        const sidToVid = new Map(sessionsMetrics.map((s) => [s.id, s.vehicleId]));
+        for (const row of eventGroups) {
+            const vid = sidToVid.get(row.session_id);
+            if (vid) {
+                const st = vehStats.get(vid);
+                if (st) st.events += row._count.id;
+            }
+        }
+
+        const vehicles = vehiclesList.slice(0, 25).map((v) => {
+            const st = vehStats.get(v.id) || { km: 0, hours: 0, events: 0 };
+            const h = Math.floor(st.hours);
+            const m = Math.min(59, Math.round((st.hours - h) * 60));
+            return {
+                id: v.licensePlate || v.id,
+                name: v.name || v.licensePlate || v.id,
+                status: st.hours > 0.01 ? 'active' : 'idle',
+                hoursActive: `${h}:${String(m).padStart(2, '0')}`,
+                km: Math.round(st.km * 10) / 10,
+                events: st.events
+            };
+        });
+
+        return {
+            organization: { name: org?.name || '—' },
+            kpis: {
+                hoursDriving: summary.activity.driving_hours_formatted || '0:00',
+                km: summary.activity.km_total,
+                rotativoPct: Math.round(summary.activity.rotativo_on_percentage * 10) / 10,
+                incidents: {
+                    total: summary.stability.total_incidents,
+                    leve: summary.stability.light,
+                    moderada: summary.stability.moderate,
+                    grave: summary.stability.critical
+                }
+            },
+            vehicles
+        };
+        } catch (e) {
+        logger.error('getDashboardDataForReport falló', { error: e, organizationId });
+        const org = await prisma.organization.findUnique({
+            where: { id: organizationId },
+            select: { name: true }
+        }).catch(() => null);
+        return {
+            organization: { name: org?.name || '—' },
+            kpis: {
+                hoursDriving: '—',
+                km: 0,
+                rotativoPct: 0,
+                incidents: { total: 0, leve: 0, moderada: 0, grave: 0 }
+            },
+            vehicles: []
+        };
         }
     }
 
@@ -1155,22 +1075,22 @@ export class ReportsController {
         const from = filters?.from || filters?.startDate;
         const to = filters?.to || filters?.endDate;
         if (from && to) {
-            const parsed = parseDateRangeForFilter(String(from), String(to));
-            if (parsed.dateFrom && parsed.dateToExclusive) {
-                return { dateFrom: parsed.dateFrom, dateToExclusive: parsed.dateToExclusive };
-            }
+        const parsed = parseDateRangeForFilter(String(from), String(to));
+        if (parsed.dateFrom && parsed.dateToExclusive) {
+            return { dateFrom: parsed.dateFrom, dateToExclusive: parsed.dateToExclusive };
+        }
         }
         const now = new Date();
         const preset = filters?.timePreset || 'day';
         if (preset === 'week') {
-            const dateToExclusive = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-            const dateFrom = new Date(dateToExclusive.getTime() - 7 * 24 * 60 * 60 * 1000);
-            return { dateFrom, dateToExclusive };
+        const dateToExclusive = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        const dateFrom = new Date(dateToExclusive.getTime() - 7 * 24 * 60 * 60 * 1000);
+        return { dateFrom, dateToExclusive };
         }
         if (preset === 'month') {
-            const dateFrom = new Date(now.getFullYear(), now.getMonth(), 1);
-            const dateToExclusive = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-            return { dateFrom, dateToExclusive };
+        const dateFrom = new Date(now.getFullYear(), now.getMonth(), 1);
+        const dateToExclusive = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        return { dateFrom, dateToExclusive };
         }
         const dateFrom = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const dateToExclusive = new Date(dateFrom.getTime() + 24 * 60 * 60 * 1000);
@@ -1187,42 +1107,42 @@ export class ReportsController {
         reportOrgId?: string
     ): Promise<string> {
         if (module === 'dashboard' && template === 'executive_dashboard') {
-            return this.generateDashboardReportHTML(params, options, reportOrgId);
+        return this.generateDashboardReportHTML(params, options, reportOrgId);
         }
 
         // HTML base del reporte
         const baseHTML = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <meta charset="UTF-8">
-                <title>Reporte - ${template}</title>
-                <style>
-                    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-                    .header { text-align: center; margin-bottom: 30px; }
-                    .logo { max-width: 200px; margin-bottom: 20px; }
-                    .title { font-size: 24px; font-weight: bold; color: #333; }
-                    .subtitle { font-size: 16px; color: #666; margin-top: 10px; }
-                    .section { margin-bottom: 30px; }
-                    .section-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 15px; }
-                    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
-                    .kpi-card { background: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center; }
-                    .kpi-value { font-size: 24px; font-weight: bold; color: #2196F3; }
-                    .kpi-label { font-size: 14px; color: #666; margin-top: 5px; }
-                    .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-                    .table th, .table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-                    .table th { background-color: #f2f2f2; font-weight: bold; }
-                    .ai-block { background: #e3f2fd; padding: 15px; border-radius: 8px; margin-top: 20px; }
-                    .ai-title { font-weight: bold; color: #1976d2; margin-bottom: 10px; }
-                    .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <div class="logo">[LOGO DOBACK SOFT]</div>
-                    <div class="title">Reporte de ${module}</div>
-                    <div class="subtitle">Generado el ${new Date().toLocaleDateString()}</div>
-                </div>
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>Reporte - ${template}</title>
+            <style>
+                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+                .header { text-align: center; margin-bottom: 30px; }
+                .logo { max-width: 200px; margin-bottom: 20px; }
+                .title { font-size: 24px; font-weight: bold; color: #333; }
+                .subtitle { font-size: 16px; color: #666; margin-top: 10px; }
+                .section { margin-bottom: 30px; }
+                .section-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 15px; }
+                .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+                .kpi-card { background: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center; }
+                .kpi-value { font-size: 24px; font-weight: bold; color: #2196F3; }
+                .kpi-label { font-size: 14px; color: #666; margin-top: 5px; }
+                .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                .table th, .table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                .table th { background-color: #f2f2f2; font-weight: bold; }
+                .ai-block { background: #e3f2fd; padding: 15px; border-radius: 8px; margin-top: 20px; }
+                .ai-title { font-weight: bold; color: #1976d2; margin-bottom: 10px; }
+                .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <div class="logo">[LOGO DOBACK SOFT]</div>
+                <div class="title">Reporte de ${module}</div>
+                <div class="subtitle">Generado el ${new Date().toLocaleDateString()}</div>
+            </div>
         `;
 
         // Contenido específico del módulo
@@ -1231,41 +1151,41 @@ export class ReportsController {
         const reportOrganizationId = reportOrgId;
 
         switch (module) {
-            case 'telemetry':
-                content = await this.generateTelemetryContent(template, { ...params, organizationId: reportOrganizationId }, options);
-                break;
-            case 'stability':
-                content = await this.generateStabilityContent(template, { ...params, organizationId: reportOrganizationId }, options);
-                break;
-            case 'panel':
-                content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId }, options);
-                break;
-            case 'comparative':
-                content = await this.generateComparativeContent(template, params, options, reportOrganizationId);
-                break;
-            default:
-                content = '<div class="section"><p>Módulo no soportado</p></div>';
+        case 'telemetry':
+            content = await this.generateTelemetryContent(template, { ...params, organizationId: reportOrganizationId }, options);
+            break;
+        case 'stability':
+            content = await this.generateStabilityContent(template, { ...params, organizationId: reportOrganizationId }, options);
+            break;
+        case 'panel':
+            content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId }, options);
+            break;
+        case 'comparative':
+            content = await this.generateComparativeContent(template, params, options, reportOrganizationId);
+            break;
+        default:
+            content = '<div class="section"><p>Módulo no soportado</p></div>';
         }
 
         // Bloque de IA si está habilitado
         let aiBlock = '';
         if (options.includeAI) {
-            aiBlock = `
-                <div class="ai-block">
-                    <div class="ai-title">Análisis con IA</div>
-                    <p>Los datos muestran patrones interesantes en el comportamiento del vehículo. 
-                    Se recomienda revisar las áreas con mayor concentración de eventos críticos 
-                    y considerar ajustes en las rutas para optimizar la eficiencia.</p>
-                </div>
-            `;
+        aiBlock = `
+            <div class="ai-block">
+                <div class="ai-title">Análisis con IA</div>
+                <p>Los datos muestran patrones interesantes en el comportamiento del vehículo. 
+                Se recomienda revisar las áreas con mayor concentración de eventos críticos 
+                y considerar ajustes en las rutas para optimizar la eficiencia.</p>
+            </div>
+        `;
         }
 
         const footer = `
-                <div class="footer">
-                    <p>Reporte generado por Doback Soft - ${new Date().toLocaleString()}</p>
-                </div>
-            </body>
-            </html>
+            <div class="footer">
+                <p>Reporte generado por Doback Soft - ${new Date().toLocaleString()}</p>
+            </div>
+        </body>
+        </html>
         `;
 
         return baseHTML + content + aiBlock + footer;
@@ -1276,25 +1196,25 @@ export class ReportsController {
         let content = '<div class="section">';
         const organizationId = params.organizationId as string | undefined;
         if (!organizationId) {
-            return `${content}<p class="section-title">Informe no disponible</p><p>Se requiere organización para el informe de telemetría.</p></div>`;
+        return `${content}<p class="section-title">Informe no disponible</p><p>Se requiere organización para el informe de telemetría.</p></div>`;
         }
 
         const { from, to, vehicleId, sessionId } = params;
 
         const where: Prisma.SessionWhereInput = {
-            organizationId,
-            ...(from && to ? { startTime: { gte: new Date(from), lte: new Date(to) } } : {}),
-            ...(vehicleId ? { vehicleId: vehicleId as string } : {}),
-            ...(sessionId ? { id: sessionId as string } : {})
+        organizationId,
+        ...(from && to ? { startTime: { gte: new Date(from), lte: new Date(to) } } : {}),
+        ...(vehicleId ? { vehicleId: vehicleId as string } : {}),
+        ...(sessionId ? { id: sessionId as string } : {})
         };
 
         const sessions = await prisma.session.findMany({
-            where,
-            include: {
-                Vehicle: true
-            },
-            orderBy: { startTime: 'desc' },
-            take: 100 // Limitar para rendimiento
+        where,
+        include: {
+            Vehicle: true
+        },
+        orderBy: { startTime: 'desc' },
+        take: 100 // Limitar para rendimiento
         });
 
         // Calcular estadísticas reales
@@ -1303,67 +1223,67 @@ export class ReportsController {
         const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
 
         if (template === 'telemetry-executive') {
-            content += `
-                <div class="section-title">Resumen Ejecutivo</div>
-                <div class="kpi-grid">
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalKm.toFixed(1)}</div>
-                        <div class="kpi-label">Kilómetros Recorridos</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${sessions.length}</div>
-                        <div class="kpi-label">Sesiones</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${avgSpeed.toFixed(1)}</div>
-                        <div class="kpi-label">Velocidad Promedio (km/h)</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${(totalDuration / 3600).toFixed(1)}</div>
-                        <div class="kpi-label">Horas Totales</div>
-                    </div>
+        content += `
+            <div class="section-title">Resumen Ejecutivo</div>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalKm.toFixed(1)}</div>
+                    <div class="kpi-label">Kilómetros Recorridos</div>
                 </div>
-            `;
+                <div class="kpi-card">
+                    <div class="kpi-value">${sessions.length}</div>
+                    <div class="kpi-label">Sesiones</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${avgSpeed.toFixed(1)}</div>
+                    <div class="kpi-label">Velocidad Promedio (km/h)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${(totalDuration / 3600).toFixed(1)}</div>
+                    <div class="kpi-label">Horas Totales</div>
+                </div>
+            </div>
+        `;
         }
 
         // Tabla de sesiones detalladas
         if (options.includeEvents && sessions.length > 0) {
-            content += `
-                <div class="section-title">Detalle de Sesiones</div>
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Vehículo</th>
-                            <th>Inicio</th>
-                            <th>Duración</th>
-                            <th>Distancia</th>
-                            <th>Velocidad Prom.</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            `;
-
-            sessions.slice(0, 20).forEach(session => {
-                const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
-                const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
-                const speed = session.matchedduration && session.matcheddistance ?
-                    (session.matcheddistance / (session.matchedduration / 3600)).toFixed(1) : '0';
-
-                content += `
+        content += `
+            <div class="section-title">Detalle de Sesiones</div>
+            <table class="table">
+                <thead>
                     <tr>
-                        <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
-                        <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
-                        <td>${duration} h</td>
-                        <td>${distance} km</td>
-                        <td>${speed} km/h</td>
+                        <th>Vehículo</th>
+                        <th>Inicio</th>
+                        <th>Duración</th>
+                        <th>Distancia</th>
+                        <th>Velocidad Prom.</th>
                     </tr>
-                `;
-            });
+                </thead>
+                <tbody>
+        `;
+
+        sessions.slice(0, 20).forEach(session => {
+            const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
+            const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
+            const speed = session.matchedduration && session.matcheddistance ?
+                (session.matcheddistance / (session.matchedduration / 3600)).toFixed(1) : '0';
 
             content += `
-                    </tbody>
-                </table>
+                <tr>
+                    <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
+                    <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
+                    <td>${duration} h</td>
+                    <td>${distance} km</td>
+                    <td>${speed} km/h</td>
+                </tr>
             `;
+        });
+
+        content += `
+                </tbody>
+            </table>
+        `;
         }
 
         content += '</div>';
@@ -1374,30 +1294,30 @@ export class ReportsController {
     private async generateStabilityContent(template: string, params: ReportParams, options: ReportOptions): Promise<string> {
         const organizationId = params.organizationId as string | undefined;
         if (!organizationId) {
-            return `
-            <div class="section">
-                <p class="section-title">Informe no disponible</p>
-                <p>Se requiere organización para el informe de estabilidad.</p>
-            </div>`;
+        return `
+        <div class="section">
+            <p class="section-title">Informe no disponible</p>
+            <p>Se requiere organización para el informe de estabilidad.</p>
+        </div>`;
         }
 
         const { from, to, vehicleId, sessionId } = params;
 
         const where: Prisma.SessionWhereInput = {
-            organizationId,
-            ...(from && to ? { startTime: { gte: new Date(from), lte: new Date(to) } } : {}),
-            ...(vehicleId ? { vehicleId: vehicleId as string } : {}),
-            ...(sessionId ? { id: sessionId as string } : {})
+        organizationId,
+        ...(from && to ? { startTime: { gte: new Date(from), lte: new Date(to) } } : {}),
+        ...(vehicleId ? { vehicleId: vehicleId as string } : {}),
+        ...(sessionId ? { id: sessionId as string } : {})
         };
 
         const sessions = await prisma.session.findMany({
-            where,
-            include: {
-                Vehicle: true,
-                StabilityMeasurement: true
-            },
-            orderBy: { startTime: 'desc' },
-            take: 50
+        where,
+        include: {
+            Vehicle: true,
+            StabilityMeasurement: true
+        },
+        orderBy: { startTime: 'desc' },
+        take: 50
         });
 
         // Calcular estadísticas de estabilidad
@@ -1408,70 +1328,70 @@ export class ReportsController {
         // Calcular métricas promedio de estabilidad
         let avgLTR = 0, avgSSF = 0, avgDRS = 0;
         if (sessionsWithStability.length > 0) {
-            const stabilityData = sessionsWithStability.flatMap(s => s.StabilityMeasurement || []);
-            if (stabilityData.length > 0) {
-                avgLTR = stabilityData.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / stabilityData.length;
-                avgSSF = stabilityData.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / stabilityData.length;
-                avgDRS = stabilityData.reduce((sum, m) => sum + ((m as { drs?: number }).drs || 0), 0) / stabilityData.length;
-            }
+        const stabilityData = sessionsWithStability.flatMap(s => s.StabilityMeasurement || []);
+        if (stabilityData.length > 0) {
+            avgLTR = stabilityData.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / stabilityData.length;
+            avgSSF = stabilityData.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / stabilityData.length;
+            avgDRS = stabilityData.reduce((sum, m) => sum + ((m as { drs?: number }).drs || 0), 0) / stabilityData.length;
+        }
         }
 
         return `
-            <div class="section">
-                <div class="section-title">Análisis de Estabilidad</div>
-                <div class="kpi-grid">
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalSessions}</div>
-                        <div class="kpi-label">Sesiones Analizadas</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalMeasurements}</div>
-                        <div class="kpi-label">Mediciones Totales</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${avgLTR.toFixed(2)}</div>
-                        <div class="kpi-label">LTR Promedio</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${avgSSF.toFixed(2)}</div>
-                        <div class="kpi-label">SSF Promedio</div>
-                    </div>
+        <div class="section">
+            <div class="section-title">Análisis de Estabilidad</div>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalSessions}</div>
+                    <div class="kpi-label">Sesiones Analizadas</div>
                 </div>
-                
-                ${sessionsWithStability.length > 0 ? `
-                <div class="section-title">Sesiones con Datos de Estabilidad</div>
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Vehículo</th>
-                            <th>Fecha</th>
-                            <th>Mediciones</th>
-                            <th>LTR Prom.</th>
-                            <th>SSF Prom.</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${sessionsWithStability.slice(0, 10).map(session => {
-            const measurements = session.StabilityMeasurement || [];
-            const avgSessionLTR = measurements.length > 0 ?
-                measurements.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / measurements.length : 0;
-            const avgSessionSSF = measurements.length > 0 ?
-                measurements.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / measurements.length : 0;
-
-            return `
-                                <tr>
-                                    <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
-                                    <td>${new Date(session.startTime).toLocaleDateString('es-ES')}</td>
-                                    <td>${measurements.length}</td>
-                                    <td>${avgSessionLTR.toFixed(2)}</td>
-                                    <td>${avgSessionSSF.toFixed(2)}</td>
-                                </tr>
-                            `;
-        }).join('')}
-                    </tbody>
-                </table>
-                ` : '<p>No se encontraron datos de estabilidad para el período seleccionado.</p>'}
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalMeasurements}</div>
+                    <div class="kpi-label">Mediciones Totales</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${avgLTR.toFixed(2)}</div>
+                    <div class="kpi-label">LTR Promedio</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${avgSSF.toFixed(2)}</div>
+                    <div class="kpi-label">SSF Promedio</div>
+                </div>
             </div>
+            
+            ${sessionsWithStability.length > 0 ? `
+            <div class="section-title">Sesiones con Datos de Estabilidad</div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Vehículo</th>
+                        <th>Fecha</th>
+                        <th>Mediciones</th>
+                        <th>LTR Prom.</th>
+                        <th>SSF Prom.</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sessionsWithStability.slice(0, 10).map(session => {
+        const measurements = session.StabilityMeasurement || [];
+        const avgSessionLTR = measurements.length > 0 ?
+            measurements.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / measurements.length : 0;
+        const avgSessionSSF = measurements.length > 0 ?
+            measurements.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / measurements.length : 0;
+
+        return `
+                            <tr>
+                                <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
+                                <td>${new Date(session.startTime).toLocaleDateString('es-ES')}</td>
+                                <td>${measurements.length}</td>
+                                <td>${avgSessionLTR.toFixed(2)}</td>
+                                <td>${avgSessionSSF.toFixed(2)}</td>
+                            </tr>
+                        `;
+        }).join('')}
+                </tbody>
+            </table>
+            ` : '<p>No se encontraron datos de estabilidad para el período seleccionado.</p>'}
+        </div>
         `;
     }
 
@@ -1481,33 +1401,33 @@ export class ReportsController {
         const { from, to, organizationId } = params;
 
         if (!organizationId) {
-            throw new Error('organizationId requerido para reporte de panel');
+        throw new Error('organizationId requerido para reporte de panel');
         }
 
         const where: Prisma.SessionWhereInput = {
-            organizationId,
-            ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
+        organizationId,
+        ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
         };
 
         // Obtener estadísticas generales
         const [sessions, vehicles, totalSessions, totalKm] = await Promise.all([
-            prisma.session.findMany({
-                where,
-                include: {
-                    Vehicle: true
-                },
-                orderBy: { startTime: 'desc' },
-                take: 50
-            }),
-            prisma.vehicle.findMany({
-                where: organizationId ? { organizationId } : { organizationId: '00000000-0000-0000-0000-000000000000' },
-                take: 100
-            }),
-            prisma.session.count({ where }),
-            prisma.session.aggregate({
-                where,
-                _sum: { matcheddistance: true }
-            })
+        prisma.session.findMany({
+            where,
+            include: {
+                Vehicle: true
+            },
+            orderBy: { startTime: 'desc' },
+            take: 50
+        }),
+        prisma.vehicle.findMany({
+            where: organizationId ? { organizationId } : { organizationId: '00000000-0000-0000-0000-000000000000' },
+            take: 100
+        }),
+        prisma.session.count({ where }),
+        prisma.session.aggregate({
+            where,
+            _sum: { matcheddistance: true }
+        })
         ]);
 
         // Calcular estadísticas
@@ -1518,67 +1438,67 @@ export class ReportsController {
         const avgSpeed = totalDuration > 0 ? (totalDistance / (totalDuration / 3600)) : 0;
 
         return `
-            <div class="section">
-                <div class="section-title">Resumen del Panel</div>
-                <div class="kpi-grid">
-                    <div class="kpi-card">
-                        <div class="kpi-value">${activeVehicles}</div>
-                        <div class="kpi-label">Vehículos Activos</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalVehicles}</div>
-                        <div class="kpi-label">Total Vehículos</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalDistance.toFixed(1)}</div>
-                        <div class="kpi-label">KM Totales</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${totalSessions}</div>
-                        <div class="kpi-label">Sesiones</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${(totalDuration / 3600).toFixed(1)}</div>
-                        <div class="kpi-label">Horas Totales</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-value">${avgSpeed.toFixed(1)}</div>
-                        <div class="kpi-label">Vel. Promedio (km/h)</div>
-                    </div>
+        <div class="section">
+            <div class="section-title">Resumen del Panel</div>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-value">${activeVehicles}</div>
+                    <div class="kpi-label">Vehículos Activos</div>
                 </div>
-                
-                ${sessions.length > 0 ? `
-                <div class="section-title">Actividad Reciente</div>
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Vehículo</th>
-                            <th>Inicio</th>
-                            <th>Duración</th>
-                            <th>Distancia</th>
-                            <th>Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${sessions.slice(0, 15).map(session => {
-            const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
-            const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
-            const status = session.endTime ? 'Completada' : 'En curso';
-
-            return `
-                                <tr>
-                                    <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
-                                    <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
-                                    <td>${duration} h</td>
-                                    <td>${distance} km</td>
-                                    <td>${status}</td>
-                                </tr>
-                            `;
-        }).join('')}
-                    </tbody>
-                </table>
-                ` : '<p>No se encontraron sesiones para el período seleccionado.</p>'}
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalVehicles}</div>
+                    <div class="kpi-label">Total Vehículos</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalDistance.toFixed(1)}</div>
+                    <div class="kpi-label">KM Totales</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${totalSessions}</div>
+                    <div class="kpi-label">Sesiones</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${(totalDuration / 3600).toFixed(1)}</div>
+                    <div class="kpi-label">Horas Totales</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-value">${avgSpeed.toFixed(1)}</div>
+                    <div class="kpi-label">Vel. Promedio (km/h)</div>
+                </div>
             </div>
+            
+            ${sessions.length > 0 ? `
+            <div class="section-title">Actividad Reciente</div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Vehículo</th>
+                        <th>Inicio</th>
+                        <th>Duración</th>
+                        <th>Distancia</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sessions.slice(0, 15).map(session => {
+        const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
+        const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
+        const status = session.endTime ? 'Completada' : 'En curso';
+
+        return `
+                            <tr>
+                                <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
+                                <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
+                                <td>${duration} h</td>
+                                <td>${distance} km</td>
+                                <td>${status}</td>
+                            </tr>
+                        `;
+        }).join('')}
+                </tbody>
+            </table>
+            ` : '<p>No se encontraron sesiones para el período seleccionado.</p>'}
+        </div>
         `;
     }
 
@@ -1588,388 +1508,364 @@ export class ReportsController {
         const { from, to } = params;
         // Restringir compareOrgIds al orgId del solicitante autenticado — cross-org requiere lógica ADMIN
         if (!requesterOrgId) {
-            throw new Error('organizationId del solicitante requerido para comparativa');
+        throw new Error('organizationId del solicitante requerido para comparativa');
         }
         const compareOrgIds = [requesterOrgId];
 
         // Intencional: cross-org comparison requiere lógica ADMIN no implementada aún.
         // Por seguridad multi-tenant, compareOrgIds siempre es [requesterOrgId] (1 elemento).
         if (!compareOrgIds || compareOrgIds.length < 2) {
-            return `
-                <div class="section">
-                    <div class="section-title">Comparación Multi-Organización</div>
-                    <p>Se requieren al menos 2 organizaciones para realizar la comparación.</p>
-                </div>
-            `;
+        return `
+            <div class="section">
+                <div class="section-title">Comparación Multi-Organización</div>
+                <p>Se requieren al menos 2 organizaciones para realizar la comparación.</p>
+            </div>
+        `;
         }
 
         // Construir filtros de fecha
         const dateFilter: Prisma.SessionWhereInput = {
-            ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
+        ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
         };
 
         // Obtener datos de cada organización
         const orgData = await Promise.all(
-            compareOrgIds.map(async (orgId: string) => {
-                const [sessions, vehicles] = await Promise.all([
-                    prisma.session.findMany({
-                        where: {
-                            ...dateFilter,
-                            organizationId: orgId
-                        },
-                        include: { Vehicle: true }
-                    }),
-                    prisma.vehicle.findMany({
-                        where: { organizationId: orgId }
-                    })
-                ]);
+        compareOrgIds.map(async (orgId: string) => {
+            const [sessions, vehicles] = await Promise.all([
+                prisma.session.findMany({
+                    where: {
+                        ...dateFilter,
+                        organizationId: orgId
+                    },
+                    include: { Vehicle: true }
+                }),
+                prisma.vehicle.findMany({
+                    where: { organizationId: orgId }
+                })
+            ]);
 
-                const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
-                const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration ?? 0), 0);
-                const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
-                const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
+            const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
+            const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration ?? 0), 0);
+            const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
+            const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
 
-                return {
-                    orgId,
-                    sessions: sessions.length,
-                    vehicles: vehicles.length,
-                    activeVehicles,
-                    totalKm,
-                    totalDuration,
-                    avgSpeed
-                };
-            })
+            return {
+                orgId,
+                sessions: sessions.length,
+                vehicles: vehicles.length,
+                activeVehicles,
+                totalKm,
+                totalDuration,
+                avgSpeed
+            };
+        })
         );
 
         // Obtener nombres de organizaciones
         const organizations = await prisma.organization.findMany({
-            where: { id: { in: compareOrgIds } },
-            select: { id: true, name: true }
+        where: { id: { in: compareOrgIds } },
+        select: { id: true, name: true }
         });
 
         const orgMap = organizations.reduce((acc, org) => {
-            acc[org.id] = org.name;
-            return acc;
+        acc[org.id] = org.name;
+        return acc;
         }, {} as Record<string, string>);
 
         return `
-            <div class="section">
-                <div class="section-title">Comparación Multi-Organización</div>
-                <div class="kpi-grid">
-                    ${orgData.map(data => `
-                        <div class="kpi-card">
-                            <div class="kpi-value">${orgMap[data.orgId] || data.orgId}</div>
-                            <div class="kpi-label">Organización</div>
-                        </div>
-                    `).join('')}
-                </div>
-                
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Organización</th>
-                            <th>Sesiones</th>
-                            <th>Vehículos</th>
-                            <th>Activos</th>
-                            <th>KM Totales</th>
-                            <th>Vel. Promedio</th>
-                            <th>Horas Totales</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${orgData.map(data => `
-                            <tr>
-                                <td>${orgMap[data.orgId] || data.orgId}</td>
-                                <td>${data.sessions}</td>
-                                <td>${data.vehicles}</td>
-                                <td>${data.activeVehicles}</td>
-                                <td>${data.totalKm.toFixed(1)} km</td>
-                                <td>${data.avgSpeed.toFixed(1)} km/h</td>
-                                <td>${(data.totalDuration / 3600).toFixed(1)} h</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
+        <div class="section">
+            <div class="section-title">Comparación Multi-Organización</div>
+            <div class="kpi-grid">
+                ${orgData.map(data => `
+                    <div class="kpi-card">
+                        <div class="kpi-value">${orgMap[data.orgId] || data.orgId}</div>
+                        <div class="kpi-label">Organización</div>
+                    </div>
+                `).join('')}
             </div>
+            
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Organización</th>
+                        <th>Sesiones</th>
+                        <th>Vehículos</th>
+                        <th>Activos</th>
+                        <th>KM Totales</th>
+                        <th>Vel. Promedio</th>
+                        <th>Horas Totales</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${orgData.map(data => `
+                        <tr>
+                            <td>${orgMap[data.orgId] || data.orgId}</td>
+                            <td>${data.sessions}</td>
+                            <td>${data.vehicles}</td>
+                            <td>${data.activeVehicles}</td>
+                            <td>${data.totalKm.toFixed(1)} km</td>
+                            <td>${data.avgSpeed.toFixed(1)} km/h</td>
+                            <td>${(data.totalDuration / 3600).toFixed(1)} h</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
         `;
     }
 
     // Métodos específicos para Webfleet
-    getWebfleetPreview = async (req: Request, res: Response) => {
-        try {
-            const { startDate, endDate, vehicleIds } = req.query;
-            const orgId = req.orgId!;
+    getWebfleetPreview = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { startDate, endDate, vehicleIds } = req.query;
+        const orgId = req.orgId!;
 
-            // Validar parámetros
-            if (!startDate || !endDate) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'startDate y endDate son requeridos'
-                });
-            }
-
-            const start = new Date(startDate as string);
-            const end = new Date(endDate as string);
-
-            // Calcular duración en días
-            const duration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-
-            // Obtener sesiones del período
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId: orgId,
-                    startTime: {
-                        gte: start,
-                        lte: end
-                    },
-                    ...(vehicleIds && {
-                        vehicleId: {
-                            in: (vehicleIds as string).split(',')
-                        }
-                    })
-                },
-                include: {
-                    Vehicle: true
-                }
-            });
-
-            // Agrupar por vehículo
-            const vehicleStats = sessions.reduce((acc: Record<string, { id: string; licensePlate: string; model: string; sessionsCount: number }>, session) => {
-                const vehicleId = session.vehicleId;
-                if (!acc[vehicleId]) {
-                    acc[vehicleId] = {
-                        id: vehicleId,
-                        licensePlate: session.Vehicle?.licensePlate || 'N/A',
-                        model: session.Vehicle?.model || 'N/A',
-                        sessionsCount: 0
-                    };
-                }
-                acc[vehicleId].sessionsCount++;
-                return acc;
-            }, {});
-
-            const preview = {
-                period: {
-                    startDate: start.toISOString(),
-                    endDate: end.toISOString(),
-                    duration
-                },
-                summary: {
-                    totalSessions: sessions.length,
-                    vehiclesCount: Object.keys(vehicleStats).length,
-                    vehicles: Object.values(vehicleStats)
-                }
-            };
-
-            res.json({
-                success: true,
-                data: preview
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo vista previa de Webfleet:', error);
-            res.status(500).json({
+        // Validar parámetros
+        if (!startDate || !endDate) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'startDate y endDate son requeridos'
             });
         }
-    };
 
-    generateWebfleetReport = async (req: Request, res: Response) => {
-        try {
-            const {
-                startDate,
-                endDate,
-                vehicleIds,
-                reportType,
-                title,
-                includeCriticalEvents,
-                includeConsumptionAnalysis,
-                fuelReferenceBase,
-                minDistance,
-                minDuration,
-                includeGeocoding,
-                eventTypesFilter,
-                speedThreshold,
-                consumptionThreshold
-            } = req.body;
+        const start = new Date(startDate as string);
+        const end = new Date(endDate as string);
 
-            const orgId = req.orgId!;
-            const userId = (req as AuthRequest).user?.id!;
+        // Calcular duración en días
+        const duration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 
-            // Validar parámetros requeridos
-            if (!startDate || !endDate) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'startDate y endDate son requeridos'
-                });
+        // Obtener sesiones del período
+        const sessions = await prisma.session.findMany({
+            where: {
+                organizationId: orgId,
+                startTime: {
+                    gte: start,
+                    lte: end
+                },
+                ...(vehicleIds && {
+                    vehicleId: {
+                        in: (vehicleIds as string).split(',')
+                    }
+                })
+            },
+            include: {
+                Vehicle: true
             }
+        });
 
-            const reportId = uuidv4();
-            const fileName = `reporte_webfleet_${reportId}.pdf`;
+        // Agrupar por vehículo
+        const vehicleStats = sessions.reduce((acc: Record<string, { id: string; licensePlate: string; model: string; sessionsCount: number }>, session) => {
+            const vehicleId = session.vehicleId;
+            if (!acc[vehicleId]) {
+                acc[vehicleId] = {
+                    id: vehicleId,
+                    licensePlate: session.Vehicle?.licensePlate || 'N/A',
+                    model: session.Vehicle?.model || 'N/A',
+                    sessionsCount: 0
+                };
+            }
+            acc[vehicleId].sessionsCount++;
+            return acc;
+        }, {});
 
-            // Obtener datos para el reporte
-            const start = new Date(startDate);
-            const end = new Date(endDate);
+        const preview = {
+            period: {
+                startDate: start.toISOString(),
+                endDate: end.toISOString(),
+                duration
+            },
+            summary: {
+                totalSessions: sessions.length,
+                vehiclesCount: Object.keys(vehicleStats).length,
+                vehicles: Object.values(vehicleStats)
+            }
+        };
 
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId: orgId,
-                    startTime: {
-                        gte: start,
-                        lte: end
-                    },
-                    ...(vehicleIds && vehicleIds.length > 0 && {
-                        vehicleId: {
-                            in: vehicleIds
-                        }
-                    }),
-                    // Filtros de distancia y duración
-                    ...(minDistance && {
-                        distance: {
-                            gte: minDistance
-                        }
-                    }),
-                    ...(minDuration && {
-                        duration: {
-                            gte: minDuration * 60 // convertir minutos a segundos
-                        }
-                    })
-                },
-                include: {
-                    Vehicle: true
-                },
-                orderBy: {
-                    startTime: 'desc'
-                }
-            });
+        res.json({
+            success: true,
+            data: preview
+        });
 
-            // Generar contenido del reporte
-            const reportContent = await this.generateWebfleetContent({
-                sessions,
-                title: title || `Reporte Webfleet (${reportType})`,
-                includeCriticalEvents,
-                includeConsumptionAnalysis,
-                fuelReferenceBase,
-                includeGeocoding,
-                speedThreshold,
-                consumptionThreshold,
-                startDate: start,
-                endDate: end
-            });
+    });
 
-            // Generar PDF
-            const pdfBuffer = await this.generateWebfleetPDF(reportContent, {
-                title: title || 'Reporte Webfleet',
-                format: 'A4',
-                margin: {
-                    top: '20mm',
-                    right: '15mm',
-                    bottom: '20mm',
-                    left: '15mm'
-                }
-            });
+    generateWebfleetReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const {
+            startDate,
+            endDate,
+            vehicleIds,
+            reportType,
+            title,
+            includeCriticalEvents,
+            includeConsumptionAnalysis,
+            fuelReferenceBase,
+            minDistance,
+            minDuration,
+            includeGeocoding,
+            eventTypesFilter,
+            speedThreshold,
+            consumptionThreshold
+        } = req.body;
 
-            // Guardar archivo temporalmente
-            const tempPath = path.join(process.cwd(), 'temp', fileName);
-            await fs.mkdir(path.dirname(tempPath), { recursive: true });
-            await fs.writeFile(tempPath, pdfBuffer);
+        const orgId = req.orgId!;
+        const userId = (req as AuthRequest).user?.id!;
 
-            // Guardar metadatos en base de datos
-            await prisma.report.create({
-                data: {
-                    id: reportId,
-                    Organization: { connect: { id: orgId } },
-                    User: { connect: { id: userId } },
-                    status: 'READY',
-                    filePath: fileName,
-                    sizeBytes: pdfBuffer.length,
-                    params: {
-                        type: 'webfleet',
-                        startDate,
-                        endDate,
-                        vehicleIds,
-                        reportType,
-                        title,
-                        includeCriticalEvents,
-                        includeConsumptionAnalysis,
-                        fuelReferenceBase
-                    },
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                    updatedAt: new Date()
-                }
-            });
-
-            res.json({
-                success: true,
-                data: {
-                    reportId,
-                    fileName,
-                    size: pdfBuffer.length,
-                    sessionCount: sessions.length,
-                    vehicleCount: new Set(sessions.map(s => s.vehicleId)).size
-                }
-            });
-
-        } catch (error) {
-            logger.error('Error generando reporte Webfleet:', error);
-            res.status(500).json({
+        // Validar parámetros requeridos
+        if (!startDate || !endDate) {
+            return res.status(400).json({
                 success: false,
-                error: 'Error generando el reporte'
+                error: 'startDate y endDate son requeridos'
             });
         }
-    };
 
-    downloadWebfleetReport = async (req: Request, res: Response) => {
-        try {
-            const { reportId } = req.params;
-            const orgId = req.orgId!;
+        const reportId = uuidv4();
+        const fileName = `reporte_webfleet_${reportId}.pdf`;
 
-            // Buscar el reporte en la base de datos
-            const report = await prisma.report.findFirst({
-                where: {
-                    id: reportId,
-                    organizationId: orgId,
-                    status: 'READY'
-                }
-            });
+        // Obtener datos para el reporte
+        const start = new Date(startDate);
+        const end = new Date(endDate);
 
-            if (!report) {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Reporte no encontrado'
-                });
+        const sessions = await prisma.session.findMany({
+            where: {
+                organizationId: orgId,
+                startTime: {
+                    gte: start,
+                    lte: end
+                },
+                ...(vehicleIds && vehicleIds.length > 0 && {
+                    vehicleId: {
+                        in: vehicleIds
+                    }
+                }),
+                // Filtros de distancia y duración
+                ...(minDistance && {
+                    distance: {
+                        gte: minDistance
+                    }
+                }),
+                ...(minDuration && {
+                    duration: {
+                        gte: minDuration * 60 // convertir minutos a segundos
+                    }
+                })
+            },
+            include: {
+                Vehicle: true
+            },
+            orderBy: {
+                startTime: 'desc'
             }
+        });
 
-            const filePath = path.join(process.cwd(), 'temp', report.filePath || '');
+        // Generar contenido del reporte
+        const reportContent = await this.generateWebfleetContent({
+            sessions,
+            title: title || `Reporte Webfleet (${reportType})`,
+            includeCriticalEvents,
+            includeConsumptionAnalysis,
+            fuelReferenceBase,
+            includeGeocoding,
+            speedThreshold,
+            consumptionThreshold,
+            startDate: start,
+            endDate: end
+        });
 
-            // Verificar que el archivo existe
-            try {
-                await fs.access(filePath);
-            } catch {
-                return res.status(404).json({
-                    success: false,
-                    error: 'Archivo no encontrado'
-                });
+        // Generar PDF
+        const pdfBuffer = await this.generateWebfleetPDF(reportContent, {
+            title: title || 'Reporte Webfleet',
+            format: 'A4',
+            margin: {
+                top: '20mm',
+                right: '15mm',
+                bottom: '20mm',
+                left: '15mm'
             }
+        });
 
-            // Leer y enviar el archivo
-            const fileBuffer = await fs.readFile(filePath);
+        // Guardar archivo temporalmente
+        const tempPath = path.join(process.cwd(), 'temp', fileName);
+        await fs.mkdir(path.dirname(tempPath), { recursive: true });
+        await fs.writeFile(tempPath, pdfBuffer);
 
-            res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', `attachment; filename="${report.filePath}"`);
-            res.setHeader('Content-Length', fileBuffer.length);
+        // Guardar metadatos en base de datos
+        await prisma.report.create({
+            data: {
+                id: reportId,
+                Organization: { connect: { id: orgId } },
+                User: { connect: { id: userId } },
+                status: 'READY',
+                filePath: fileName,
+                sizeBytes: pdfBuffer.length,
+                params: {
+                    type: 'webfleet',
+                    startDate,
+                    endDate,
+                    vehicleIds,
+                    reportType,
+                    title,
+                    includeCriticalEvents,
+                    includeConsumptionAnalysis,
+                    fuelReferenceBase
+                },
+                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                updatedAt: new Date()
+            }
+        });
 
-            res.send(fileBuffer);
+        res.json({
+            success: true,
+            data: {
+                reportId,
+                fileName,
+                size: pdfBuffer.length,
+                sessionCount: sessions.length,
+                vehicleCount: new Set(sessions.map(s => s.vehicleId)).size
+            }
+        });
 
-        } catch (error) {
-            logger.error('Error descargando reporte Webfleet:', error);
-            res.status(500).json({
+    });
+
+    downloadWebfleetReport = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+        const { reportId } = req.params;
+        const orgId = req.orgId!;
+
+        // Buscar el reporte en la base de datos
+        const report = await prisma.report.findFirst({
+            where: {
+                id: reportId,
+                organizationId: orgId,
+                status: 'READY'
+            }
+        });
+
+        if (!report) {
+            return res.status(404).json({
                 success: false,
-                error: 'Error descargando el reporte'
+                error: 'Reporte no encontrado'
             });
         }
-    };
+
+        const filePath = path.join(process.cwd(), 'temp', report.filePath || '');
+
+        // Verificar que el archivo existe
+        try {
+            await fs.access(filePath);
+        } catch {
+            return res.status(404).json({
+                success: false,
+                error: 'Archivo no encontrado'
+            });
+        }
+
+        // Leer y enviar el archivo
+        const fileBuffer = await fs.readFile(filePath);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${report.filePath}"`);
+        res.setHeader('Content-Length', fileBuffer.length);
+
+        res.send(fileBuffer);
+
+    });
 
     // Generar contenido específico para Webfleet
     private async generateWebfleetContent(params: WebfleetContentParams): Promise<string> {

@@ -250,8 +250,10 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
         const lat = evt.lat;
         const lon = evt.lon;
 
-        // Rate limiting básico: delay aleatorio para evitar saturar la API
-        const delay = Math.random() * GEO_CONFIG.GEOCODING.RATE_LIMIT_DELAY;
+        // Rate limiting con crypto
+        const array = new Uint32Array(1);
+        crypto.getRandomValues(array);
+        const delay = (array[0] / 0xFFFFFFFF) * GEO_CONFIG.GEOCODING.RATE_LIMIT_DELAY;
 
         const fetchAddress = async () => {
             timeoutId = setTimeout(async () => {
