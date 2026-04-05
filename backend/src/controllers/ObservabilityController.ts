@@ -642,6 +642,10 @@ export class ObservabilityController {
 
         logger.info('Alerta reconocida', { alertId: id, userId, organizationId: orgId });
 
+        if (!acknowledgedAlert) {
+            return res.status(500).json({ success: false, error: 'Error al reconocer la alerta' });
+        }
+
         res.json({
             success: true,
             data: {
@@ -678,6 +682,10 @@ export class ObservabilityController {
         const resolvedAlert = await observabilityService.resolveAlert(id);
 
         logger.info('Alerta resuelta', { alertId: id, userId, organizationId: orgId });
+
+        if (!resolvedAlert) {
+            return res.status(500).json({ success: false, error: 'Error al resolver la alerta' });
+        }
 
         res.json({
             success: true,

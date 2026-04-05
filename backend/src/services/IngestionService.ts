@@ -853,7 +853,6 @@ export class IngestionService {
             autoProcess: this.autoProcessEnabled
         };
     }
-}
 
     // ─── Controller query helpers ────────────────────────────────────────────
 
