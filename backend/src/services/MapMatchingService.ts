@@ -88,6 +88,26 @@ function buildChunks(points: Array<{ lat: number; lon: number }>): ChunkSpec[] {
     return chunks;
 }
 
+async function fetchWithRetry(url: string, options: RequestInit, maxRetries = 2): Promise<Response> {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            const response = await fetch(url, options);
+            if (response.ok || (response.status >= 400 && response.status < 500)) {
+                return response; // Don't retry 4xx (client errors)
+            }
+            if (attempt < maxRetries) {
+                await new Promise((r) => setTimeout(r, 1000));
+                continue;
+            }
+            return response;
+        } catch (error) {
+            if (attempt >= maxRetries) throw error;
+            await new Promise((r) => setTimeout(r, 1000));
+        }
+    }
+    throw new Error('fetchWithRetry: unreachable');
+}
+
 async function fetchChunk(
     chunk: ChunkSpec,
     url: string
@@ -117,7 +137,7 @@ async function fetchChunk(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-        const res = await fetch(url, {
+        const res = await fetchWithRetry(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),

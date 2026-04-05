@@ -49,8 +49,8 @@ export class OrganizationService {
         return prisma.organization.update({ where: { id }, data });
     }
 
-    async getAllOrganizations(): Promise<Organization[]> {
-        return prisma.organization.findMany();
+    async getAllOrganizations(organizationId?: string): Promise<Organization[]> {
+        return prisma.organization.findMany(organizationId ? { where: { id: organizationId } } : {});
     }
 
     async getOrganizations(params: GetOrganizationsParams): Promise<Organization[]> {

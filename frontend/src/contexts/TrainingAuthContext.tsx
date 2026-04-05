@@ -210,6 +210,9 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
             if (!res.ok) {
                 return { ok: false, error: data.error || 'Error de autenticación' };
             }
+            // KNOWN RISK (RISK-07): Training tokens stored in localStorage.
+            // Accepted for kiosk-targeted UI. Migration to httpOnly cookies planned for future sprint.
+            // See: docs/CALIDAD/AUDIT-v9-CLOSABLE/RISK-REGISTER.md
             localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
             if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_KEY, data.refreshToken);
             localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));
@@ -246,6 +249,9 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
             if (!res.ok) {
                 return { ok: false, error: data.error || 'Error de autenticación' };
             }
+            // KNOWN RISK (RISK-07): Training tokens stored in localStorage.
+            // Accepted for kiosk-targeted UI. Migration to httpOnly cookies planned for future sprint.
+            // See: docs/CALIDAD/AUDIT-v9-CLOSABLE/RISK-REGISTER.md
             localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
             if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_KEY, data.refreshToken);
             localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));

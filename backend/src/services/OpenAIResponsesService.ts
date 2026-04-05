@@ -421,17 +421,13 @@ Proporciona recomendaciones accionables basadas en los datos.`,
             instructions: `Eres un asistente experto de DobackSoft, sistema de análisis de estabilidad vehicular.
 Ayuda al usuario con análisis de datos, interpretación de métricas, y recomendaciones.
 Sé preciso, profesional y orientado a soluciones.
-Si necesitas buscar información actualizada, usa web_search.
-Si necesitas hacer cálculos complejos, usa code_interpreter.`,
+Responde EXCLUSIVAMENTE con base en el contexto organizacional proporcionado.`,
             model: 'gpt-4o',
             previous_response_id: previousResponseId,
             reasoning_effort: 'medium',
             verbosity: 'medium',
             store: true,
-            tools: [
-                { type: 'web_search' },
-                { type: 'code_interpreter' }
-            ]
+            tools: []
         });
     }
 
@@ -573,10 +569,7 @@ Identifica patrones ocultos y proporciona insights accionables.`,
             model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'high',
-            store: false,
-            tools: [
-                { type: 'code_interpreter' } // Para análisis estadístico
-            ]
+            store: false
         });
 
         return this.parsePatternResponse(response);

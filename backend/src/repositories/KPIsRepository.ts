@@ -106,6 +106,8 @@ export class KPIsRepository {
     }>> {
         // ✅ CORRECCIÓN: Usar consulta SQL raw para manejar correctamente endTime: null
         // Prisma no acepta { endTime: null } dentro de un OR, así que usamos SQL directo
+        // TRUST CONTRACT: sessionIds MUST be pre-filtered by organizationId via fetchSessions().
+        // This raw query trusts the caller to have scoped sessionIds to a single org.
         return safePrismaOperation(async (prismaClient) => {
             if (!prismaClient.operationalStateSegment) {
                 throw new Error('operationalStateSegment model is not available in Prisma client');

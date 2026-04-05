@@ -339,6 +339,10 @@ const extraOrigins = env.CORS_ORIGIN.split(',')
     .filter(Boolean);
 const corsOrigins = [...new Set([...defaultCorsOrigins, ...extraOrigins])];
 
+if (env.NODE_ENV === 'production' && corsOrigins.some(o => o.includes('localhost') || o.includes('127.0.0.1'))) {
+    logger.warn('⚠️ CORS_ORIGIN contains localhost in production mode — this is a security risk');
+}
+
 const corsConfig = {
     origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],

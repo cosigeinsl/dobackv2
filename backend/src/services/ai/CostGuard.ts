@@ -102,14 +102,11 @@ export class CostGuard {
             }
         }
 
-        // Daily budget soft check (warn only, don't block)
+        // Daily budget hard block
         const estimatedDailyCost = this.dailyTotal.count * this.config.estimatedCostPerRequest;
         if (estimatedDailyCost >= this.config.dailyBudgetUSD) {
-            logger.warn('CostGuard WARNING: daily budget exceeded', {
-                estimatedCost: `$${estimatedDailyCost.toFixed(2)}`,
-                budget: `$${this.config.dailyBudgetUSD}`,
-                totalRequests: this.dailyTotal.count,
-            });
+            logger.warn('CostGuard: daily budget exceeded', { estimatedDailyCost, budget: this.config.dailyBudgetUSD });
+            return { allowed: false, reason: `Daily AI budget of $${this.config.dailyBudgetUSD} exceeded` };
         }
 
         return { allowed: true };

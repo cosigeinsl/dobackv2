@@ -138,6 +138,7 @@ jobs:
         
     - name: 🧪 Tests Backend
       id: tests_backend
+      continue-on-error: false  # Required gate — failures block merge
       working-directory: ./backend
       run: npm test
       
