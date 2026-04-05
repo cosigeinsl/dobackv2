@@ -323,7 +323,7 @@ export class UnifiedFileProcessorV2 {
                 grupos = grupos.filter(g => {
                     const [dia, mes, año] = g.fecha.split('/');
                     const fechaFormateada = `${año}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
-                    return config.allowedDates.includes(fechaFormateada);
+                    return config.allowedDates?.includes(fechaFormateada);
                 });
                 logger.info(`   → Filtrado por fechas: ${before} → ${grupos.length} grupos`);
 
@@ -953,7 +953,7 @@ export class UnifiedFileProcessorV2 {
                         durationSeconds: calculateDuration(sessionConContinuidad.rotativo.startTime, sessionConContinuidad.rotativo.endTime),
                         durationFormatted: formatDuration(calculateDuration(sessionConContinuidad.rotativo.startTime, sessionConContinuidad.rotativo.endTime)),
                         measurements: sessionConContinuidad.rotativo.measurementCount || 0
-                    } : null,
+                    } : undefined,
 
                     // Mantener archivos simples por compatibilidad
                     archivos: {
@@ -1548,7 +1548,9 @@ export class UnifiedFileProcessorV2 {
             logger.info(`   ✅ Merge en sesión training existente: ${mergeSessionId}`);
         } else {
             try {
+                // ✅ CRITICAL FIX: Incluir TODAS las mediciones en la transacción para atomicidad
                 dbSession = await prisma.$transaction(async (tx) => {
+                    // 1. Crear sesión
                     const created = await tx.session.create({
                         data: {
                             vehicleId,
@@ -1559,47 +1561,127 @@ export class UnifiedFileProcessorV2 {
                             sessionNumber: session.sessionNumber,
                             sequence: session.sessionNumber,
                             source: trainingMode ? 'TRAINING_UNASSIGNED' : 'UPLOAD_UNIFIED_V2',
-                            status: 'PAUSED', // lifecycle: PAUSED → ACTIVE after measurements; ERROR on failure
+                            status: 'PAUSED',
                             type: trainingMode ? 'TRAINING' : 'ROUTINE',
                             trainingStatus: trainingMode ? 'UNASSIGNED' : undefined,
                             updatedAt: new Date()
                         }
                     });
-                    // ✅ PR-M2.5-1: Incluir primer batch de metadata en la misma transacción (atomicidad sesión + metadata mínima)
+
+                    // 2. Primer batch GPS en tx
                     const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
                     if (firstGps.length > 0) {
-                        const data = firstGps.map((p) => ({
+                        const gpsData = firstGps.map((p) => ({
                             sessionId: created.id,
-                        timestamp: p.timestamp as Date,
-                        latitude: p.latitude as number,
-                        longitude: p.longitude as number,
-                        altitude: p.altitude as number,
-                        hdop: (p.hdop as number) || 0,
-                        speed: p.speed as number,
-                        satellites: p.satellites as number,
-                        confidence: p.confidence as number | undefined,
-                        updatedAt: new Date()
-                    }));
-                    await tx.gpsMeasurement.createMany({ data, skipDuplicates: true });
-                    try {
-                        await tx.$executeRaw`
-                            UPDATE "GpsMeasurement"
-                            SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
-                            WHERE "sessionId" = ${created.id}
-                              AND latitude IS NOT NULL AND longitude IS NOT NULL
-                              AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
-                              AND geog IS NULL
-                        `;
-                    } catch (_) {
-                        // geog no crítico en tx
+                            timestamp: p.timestamp as Date,
+                            latitude: p.latitude as number,
+                            longitude: p.longitude as number,
+                            altitude: p.altitude as number,
+                            hdop: (p.hdop as number) || 0,
+                            speed: p.speed as number,
+                            satellites: p.satellites as number,
+                            confidence: p.confidence as number | undefined,
+                            updatedAt: new Date()
+                        }));
+                        await tx.gpsMeasurement.createMany({ data: gpsData, skipDuplicates: true });
+                        try {
+                            await tx.$executeRaw`
+                                UPDATE "GpsMeasurement"
+                                SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                                WHERE "sessionId" = ${created.id}
+                                  AND latitude IS NOT NULL AND longitude IS NOT NULL
+                                  AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                                  AND geog IS NULL
+                            `;
+                        } catch (_) { /* geog no crítico */ }
                     }
+
+                    // 3. GPS restantes en tx
+                    const remainingGps = puntosGPS.slice(FIRST_METADATA_BATCH_SIZE);
+                    if (remainingGps.length > 0) {
+                        const batchSize = 1000;
+                        for (let i = 0; i < remainingGps.length; i += batchSize) {
+                            const batch = remainingGps.slice(i, i + batchSize);
+                            const gpsData = batch.map((p) => ({
+                                sessionId: created.id,
+                                timestamp: p.timestamp as Date,
+                                latitude: p.latitude as number,
+                                longitude: p.longitude as number,
+                                altitude: p.altitude as number,
+                                hdop: (p.hdop as number) || 0,
+                                speed: p.speed as number,
+                                satellites: p.satellites as number,
+                                confidence: p.confidence as number | undefined,
+                                updatedAt: new Date()
+                            }));
+                            await tx.gpsMeasurement.createMany({ data: gpsData, skipDuplicates: true });
+                        }
+                        try {
+                            await tx.$executeRaw`
+                                UPDATE "GpsMeasurement"
+                                SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                                WHERE "sessionId" = ${created.id}
+                                  AND latitude IS NOT NULL AND longitude IS NOT NULL
+                                  AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                                  AND geog IS NULL
+                            `;
+                        } catch (_) { /* geog no crítico */ }
                     }
+
+                    // 4. Estabilidad en tx
+                    if (medicionesEstabilidad.length > 0) {
+                        const batchSize = 1000;
+                        for (let i = 0; i < medicionesEstabilidad.length; i += batchSize) {
+                            const batch = medicionesEstabilidad.slice(i, i + batchSize);
+                            const stabData = batch.map((m) => ({
+                                sessionId: created.id,
+                                timestamp: m.timestamp,
+                                ax: m.ax,
+                                ay: m.ay,
+                                az: m.az,
+                                gx: m.gx,
+                                gy: m.gy,
+                                gz: m.gz,
+                                roll: m.roll ?? null,
+                                pitch: m.pitch ?? null,
+                                yaw: m.yaw ?? null,
+                                timeantwifi: m.timeantwifi ?? null,
+                                si: m.si || 0,
+                                sif: m.sif ?? null,
+                                accmag: m.accmag || 0,
+                                microsds: m.microsds || 0,
+                                updatedAt: new Date()
+                            }));
+                            await tx.stabilityMeasurement.createMany({ data: stabData, skipDuplicates: true });
+                        }
+                    }
+
+                    // 5. Rotativo en tx
+                    if (medicionesRotativo.length > 0) {
+                        const batchSize = 1000;
+                        for (let i = 0; i < medicionesRotativo.length; i += batchSize) {
+                            const batch = medicionesRotativo.slice(i, i + batchSize);
+                            const rotData = batch.map((m) => ({
+                                sessionId: created.id,
+                                timestamp: m.timestamp,
+                                state: m.state,
+                                key: m.key,
+                                updatedAt: new Date()
+                            }));
+                            await tx.rotativoMeasurement.createMany({ data: rotData, skipDuplicates: true });
+                        }
+                    }
+
                     return created;
                 }, {
-                    timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
-                    maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
-                    isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
+                    timeout: 60000,
+                    maxWait: 15000,
+                    isolationLevel: 'ReadCommitted'
                 });
+
+                // Contar mediciones después de la transacción exitosa
+                measurementCount = puntosGPS.length + medicionesEstabilidad.length + medicionesRotativo.length;
+                logger.info(`   ✅ ${measurementCount} mediciones guardadas en transacción atómica`);
             } catch (error) {
             // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
             if (error.code === 'P2002') {
@@ -1725,51 +1807,18 @@ export class UnifiedFileProcessorV2 {
             metrics.parseTime += Date.now() - parseStart;
         }
 
-        // Insertar mediciones GPS restantes (primer batch ya se insertó en la transacción)
-        const firstGpsCount = Math.min(puntosGPS.length, FIRST_METADATA_BATCH_SIZE);
-        if (firstGpsCount > 0) measurementCount += firstGpsCount;
-        if (puntosGPS.length > FIRST_METADATA_BATCH_SIZE) {
-            try {
-                await this.guardarMedicionesGPSArray(dbSession.id, puntosGPS.slice(FIRST_METADATA_BATCH_SIZE));
-                measurementCount += puntosGPS.length - FIRST_METADATA_BATCH_SIZE;
-                logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas (${firstGpsCount} en tx + ${puntosGPS.length - FIRST_METADATA_BATCH_SIZE} restantes)`);
-            } catch (error) {
-                logger.error(`   ❌ Error guardando mediciones GPS restantes para sesión ${session.sessionNumber}:`, error);
-                hasErrors = true;
-                errors.push(`Error guardando GPS restantes: ${error.message}`);
-            }
-        } else if (puntosGPS.length > 0) {
-            logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas (en tx)`);
-        }
+        // ✅ CRITICAL FIX: Las mediciones ya se insertaron en la transacción atómica arriba
+        // No necesidad de insertar fuera de la transacción - todo es atómico ahora
+        measurementCount = puntosGPS.length + medicionesEstabilidad.length + medicionesRotativo.length;
+        logger.info(`   ✅ ${measurementCount} mediciones insertadas en transacción atómica`);
 
-        // Insertar mediciones Estabilidad
-        if (medicionesEstabilidad.length > 0) {
-            try {
-                await this.guardarMedicionesEstabilidadArray(dbSession.id, medicionesEstabilidad);
-                measurementCount += medicionesEstabilidad.length;
-                logger.debug(`   ✅ ${medicionesEstabilidad.length} mediciones Estabilidad guardadas`); // ✅ Cambiado a debug
-            } catch (error) {
-                logger.error(`   ❌ Error guardando mediciones Estabilidad para sesión ${session.sessionNumber}:`, error);
-                // ✅ CRÍTICO: Estabilidad es requerida, pero no eliminamos sesión si falla
-                // (puede haber sesiones solo con GPS para análisis de ruta)
-                hasErrors = true;
-                errors.push(`Error guardando Estabilidad: ${error.message}`);
-            }
-        }
-
-        // Insertar mediciones Rotativo
-        if (medicionesRotativo.length > 0) {
-            try {
-                await this.guardarMedicionesRotativoArray(dbSession.id, medicionesRotativo);
-                measurementCount += medicionesRotativo.length;
-                logger.debug(`   ✅ ${medicionesRotativo.length} mediciones Rotativo guardadas`); // ✅ Cambiado a debug
-            } catch (error) {
-                logger.error(`   ❌ Error guardando mediciones Rotativo para sesión ${session.sessionNumber}:`, error);
-                // ✅ Rotativo no es crítico, solo marcamos error
-                hasErrors = true;
-                errors.push(`Error guardando Rotativo: ${error.message}`);
-            }
-        }
+        // ✅ CRITICAL-02 FIX: Limpieza de código redundante - las inserciones están en la tx
+        /* 
+        // CÓDIGO ELIMINADO - ya no necesario, todo está en la transacción atómica:
+        // Insertar mediciones GPS restantes...
+        // Insertar mediciones Estabilidad...
+        // Insertar mediciones Rotativo...
+        */
 
         // Transición de estado final: PAUSED → ACTIVE (éxito) o PAUSED → ERROR (fallo)
         if (hasErrors) {

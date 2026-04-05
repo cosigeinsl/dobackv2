@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { logger } from '../utils/logger';
 
 export enum ErrorSeverity {
@@ -461,14 +462,14 @@ export class ErrorHandler {
      * Genera ID único para error
      */
     private generateErrorId(): string {
-        return `err_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        return `err_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`;
     }
 
     /**
      * Genera ID único para request
      */
     private generateRequestId(): string {
-        return `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        return `req_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`;
     }
 
     /**

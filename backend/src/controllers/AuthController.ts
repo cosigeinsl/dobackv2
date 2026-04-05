@@ -27,6 +27,16 @@ export class AuthController {
                 resultString: JSON.stringify(result)
             });
 
+            // ✅ HIGH-06: Set JWT as httpOnly cookie for security
+            if (result.data?.access_token) {
+                res.cookie('token', result.data.access_token, {
+                    httpOnly: true,
+                    secure: process.env.NODE_ENV === 'production',
+                    sameSite: 'lax',
+                    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+                });
+            }
+
             res.json(result);
         } catch (error) {
             logger.error('Error en login', { error });
@@ -230,6 +240,13 @@ export class AuthController {
         try {
             const token = req.headers.authorization?.split(' ')[1];
             await this.authService.logout(token || '');
+
+            // ✅ HIGH-06: Clear JWT cookie on logout
+            res.clearCookie('token', {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax'
+            });
 
             res.json({
                 success: true

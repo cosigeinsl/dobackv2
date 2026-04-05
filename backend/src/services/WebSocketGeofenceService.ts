@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { Server } from 'http';
 import jwt from 'jsonwebtoken';
@@ -152,7 +153,7 @@ export class WebSocketGeofenceService {
      * Genera ID único para cliente
      */
     private generateClientId(): string {
-        return `client_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        return `client_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`;
     }
 
     /**

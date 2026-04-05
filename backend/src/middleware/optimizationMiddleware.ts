@@ -3,6 +3,7 @@
  * Incluye compresión, caché de headers y optimización de respuestas
  */
 
+import { randomUUID } from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 import { CacheService } from '../services/CacheService';
 import { logger } from '../utils/logger';
@@ -188,7 +189,7 @@ export const performanceMetricsMiddleware = (req: Request, res: Response, next: 
 
         // Añadir headers de métricas
         res.setHeader('X-Response-Time', `${duration}ms`);
-        res.setHeader('X-Request-ID', `req_${startTime}_${Math.random().toString(36).substr(2, 9)}`);
+        res.setHeader('X-Request-ID', `req_${startTime}_${randomUUID().replace(/-/g, '').substring(0, 9)}`);
     });
 
     next();

@@ -3,6 +3,7 @@
  * Sistema inteligente de escalamiento de alertas basado en severidad y tiempo
  */
 
+import { randomUUID } from 'crypto';
 import { EventEmitter } from 'events';
 import { logger } from '../utils/logger';
 import { pushNotificationService } from './pushNotificationService';
@@ -638,7 +639,7 @@ class AlertEscalationService extends EventEmitter {
 
         // Crear evento de escalamiento
         const event: EscalationEvent = {
-            id: `event_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            id: `event_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`,
             level,
             action: `Escalamiento a nivel ${level}`,
             status: 'PENDING',

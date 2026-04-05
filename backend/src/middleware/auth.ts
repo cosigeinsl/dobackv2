@@ -70,16 +70,24 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
         logger.debug(`🔐 AUTH: Procesando ${req.method} ${req.path}`, {
             headers: req.headers.authorization ? 'HAS_AUTH_HEADER' : 'NO_AUTH_HEADER',
+            cookies: req.cookies?.token ? 'HAS_COOKIE_TOKEN' : 'NO_COOKIE',
             userAgent: req.headers['user-agent']?.substring(0, 50) || 'UNKNOWN'
         });
-        const authHeader = req.headers.authorization;
 
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        // ✅ HIGH-06: Support both Bearer token and cookie token
+        let token: string | undefined;
+        const authHeader = req.headers.authorization;
+        
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            token = authHeader.split(' ')[1];
+        } else if (req.cookies?.token) {
+            token = req.cookies.token;
+        }
+
+        if (!token) {
             logger.warn(`❌ AUTH: Token de autorización no proporcionado o formato incorrecto para ${req.method} ${req.path}`);
             return res.status(401).json({ error: 'Token de autorización requerido' });
         }
-
-        const token = authHeader.split(' ')[1];
 
         if (!token) {
             logger.warn(`❌ AUTH: Token vacío en header de autorización para ${req.method} ${req.path}`);

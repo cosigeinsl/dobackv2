@@ -1,4 +1,5 @@
 
+import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
@@ -67,7 +68,7 @@ export class ProcessingTrackingService {
         metadata?: Record<string, unknown>;
     }): Promise<string> {
         try {
-            const eventId = `proc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+            const eventId = `proc_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`;
 
             const event: ProcessingEvent = {
                 id: eventId,

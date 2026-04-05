@@ -1,4 +1,5 @@
 
+import { randomUUID } from 'crypto';
 import { logger } from '../utils/logger';
 
 
@@ -292,7 +293,7 @@ export class ConcurrencyManager {
     }
 
     private generateLockId(): string {
-        return `lock_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        return `lock_${Date.now()}_${randomUUID().replace(/-/g, '').substring(0, 9)}`;
     }
 
     private generateProcessId(): string {
