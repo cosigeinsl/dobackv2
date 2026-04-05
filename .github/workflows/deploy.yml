@@ -110,7 +110,7 @@ jobs:
 
       - name: 🐳 Build & Push Backend
         if: steps.targets.outputs.backend == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: backend/Dockerfile.prod
@@ -122,7 +122,7 @@ jobs:
 
       - name: 🐳 Build & Push Frontend
         if: steps.targets.outputs.frontend == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
