@@ -818,7 +818,7 @@ export class TelemetryV2Controller {
         const { includePoints = true, includeEvents = true } = req.body;
         const orgId = req.orgId;
 
-        const session = await telemetryService.getSessionBasic(id, orgId);
+        const session = await telemetryService.getSessionBasic(id, orgId!);
 
         if (!session) {
             return res.status(404).json({
@@ -851,7 +851,7 @@ export class TelemetryV2Controller {
         const { includeHeatmap = true, includeEvents = true, includeKPIs = true } = req.body;
         const orgId = req.orgId;
 
-        const session = await telemetryService.getSessionBasic(id, orgId);
+        const session = await telemetryService.getSessionBasic(id, orgId!);
 
         if (!session) {
             return res.status(404).json({

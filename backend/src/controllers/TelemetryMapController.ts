@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { telemetryMapService } from '../services/TelemetryMapService';
 

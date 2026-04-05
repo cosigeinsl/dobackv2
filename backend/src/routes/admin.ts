@@ -569,9 +569,9 @@ router.get('/operations/:organizationId/delete-preview', authenticate, requireRo
                         StabilityMeasurement: true,
                         RotativoMeasurement: true,
                         stability_events: true,
-                        SpeedViolation: true,
+                        speed_violations: true,
                         OperationalKey: true,
-                        OperationalStateSegment: true,
+                        operationalStateSegments: true,
                         ProcessingLog: true,
                         Evidence: true,
                     }
@@ -623,7 +623,7 @@ router.get('/operations/:organizationId/delete-preview', authenticate, requireRo
                     stabilityCount: s._count.StabilityMeasurement,
                     rotativoCount: s._count.RotativoMeasurement,
                     eventCount: s._count.stability_events,
-                    violationCount: s._count.SpeedViolation,
+                    violationCount: s._count.speed_violations,
                 })),
                 totals: {
                     sessions: sessions.length,
