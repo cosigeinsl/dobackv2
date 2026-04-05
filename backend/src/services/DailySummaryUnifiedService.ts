@@ -204,7 +204,7 @@ export async function getDailySummaryUnified(
         const points = gpsBySession.get(session.id) || [];
         let sessionDistanceKm = 0;
         if (points.length > 1) {
-            const distanceResult = calculateDistanceFromGPS(points, {
+            const distanceResult = calculateDistanceFromGPS(points as Parameters<typeof calculateDistanceFromGPS>[0], {
                 enableSmoothing: true,
                 smoothingAlpha: 0.6
             });

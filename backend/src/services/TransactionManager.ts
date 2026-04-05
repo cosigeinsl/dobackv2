@@ -130,7 +130,7 @@ export class TransactionManager {
 
                 const results = await this.executeWithTimeout(
                     () => prisma.$transaction(async (tx) => {
-                        const batchResults = [];
+                        const batchResults: unknown[] = [];
                         for (const operation of operations) {
                             const result = await operation(tx);
                             batchResults.push(result);

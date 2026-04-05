@@ -954,8 +954,8 @@ export async function detectarExcesosSesion(
     let lastLimitTimestamp = 0;
     let lastLimitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' = 'fallback';
     let lastRuleApplied: LimitRule = 'FALLBACK_URBANA_50';
-    let lastValhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null = null;
-    let lastLimiteInfo: SpeedLimitCacheEntry | null = null;
+    let lastValhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null | undefined = null;
+    let lastLimiteInfo: SpeedLimitCacheEntry | null | undefined = null;
 
     // Valhalla map-matching: obtener límites por trace (chunking con solape)
     const tracePoints = processedSpeedData.map((d) => ({
@@ -1158,7 +1158,7 @@ export async function detectarExcesosSesion(
             roadType: r.roadType,
             source: r.source,
             ruleApplied: r.ruleApplied,
-            rawOsmTags: candidate.rawOsmTags,
+            rawOsmTags: candidate.rawOsmTags as import('./CanonicalLimitResolver').CanonicalLimitResult['rawOsmTags'],
             truckLimitDgt: candidate.truckLimitDgt ?? perPointData[idx]!.canonical.truckLimitDgt,
             roadLimitReal: candidate.roadLimitReal ?? perPointData[idx]!.canonical.roadLimitReal,
             roadLimitSource: candidate.roadLimitSource ?? perPointData[idx]!.canonical.roadLimitSource
@@ -1328,8 +1328,8 @@ export async function detectarExcesosSesion(
         let limiteReal: number;
         let limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass';
         let effectiveRuleApplied: LimitRule = canonicalForRest.ruleApplied;
-        let effectiveValhallaResult = valhallaResult;
-        let effectiveLimiteInfo = limiteInfo;
+        let effectiveValhallaResult: typeof valhallaResult | null | undefined = valhallaResult;
+        let effectiveLimiteInfo: SpeedLimitCacheEntry | null | undefined = limiteInfo;
         if (lastLimit === null) {
             limiteReal = rawLimit;
             limitSource = rawSource;
@@ -1874,7 +1874,7 @@ export async function processGPSArrayForSpeedAnalysis(
                 for (let j = idx - 1; j >= Math.max(0, idx - 10); j--) {
                     const prev = speedData[j];
                     const diffMs = Math.abs(prev.timestamp.getTime() - timestamp.getTime());
-                    if (diffMs <= 5000 && diffMs > 0) {
+                    if (diffMs <= 5000 && diffMs > 0 && prev.gps.latitude != null && prev.gps.longitude != null) {
                         contexto.anterior = {
                             timestamp: prev.timestamp.toISOString(),
                             velocidad: Math.round(prev.speed * 10) / 10,
@@ -1889,7 +1889,7 @@ export async function processGPSArrayForSpeedAnalysis(
                 for (let j = idx + 1; j < Math.min(speedData.length, idx + 10); j++) {
                     const next = speedData[j];
                     const diffMs = Math.abs(next.timestamp.getTime() - timestamp.getTime());
-                    if (diffMs <= 5000 && diffMs > 0) {
+                    if (diffMs <= 5000 && diffMs > 0 && next.gps.latitude != null && next.gps.longitude != null) {
                         contexto.posterior = {
                             timestamp: next.timestamp.toISOString(),
                             velocidad: Math.round(next.speed * 10) / 10,
@@ -1907,8 +1907,8 @@ export async function processGPSArrayForSpeedAnalysis(
                 limite: limiteReal,
                 exceso: Math.round(exceso * 10) / 10,
                 tipoVia,
-                lat: gps.latitude,
-                lon: gps.longitude,
+                lat: gps.latitude!,
+                lon: gps.longitude!,
                 tipo,
                 contexto: Object.keys(contexto).length > 0 ? contexto : undefined
             };

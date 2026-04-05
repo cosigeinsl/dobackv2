@@ -5,6 +5,7 @@
 
 import { EventEmitter } from 'events';
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 
 // Tipos de datos para notificaciones push
 export interface PushNotification {
@@ -335,7 +336,7 @@ class PushNotificationService extends EventEmitter {
      * Envía una notificación push
      */
     async sendNotification(notification: Omit<PushNotification, 'id' | 'delivery' | 'metadata'>): Promise<PushNotification> {
-        const id = `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const id = generateSecureId('notif');
 
         const fullNotification: PushNotification = {
             ...notification,

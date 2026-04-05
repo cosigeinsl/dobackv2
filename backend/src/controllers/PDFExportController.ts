@@ -18,6 +18,10 @@ export class PDFExportController {
     static async exportDashboardPDF(req: Request, res: Response) {
         try {
             const organizationId = req.orgId;
+            if (!organizationId) {
+                res.status(400).json({ success: false, error: 'Se requiere organización' });
+                return;
+            }
             const userId = req.user?.id;
 
             logger.info('Generando PDF del dashboard', {
@@ -390,6 +394,10 @@ export class PDFExportController {
     static async exportKPIsPDF(req: Request, res: Response) {
         try {
             const organizationId = req.orgId;
+            if (!organizationId) {
+                res.status(400).json({ success: false, error: 'Se requiere organización' });
+                return;
+            }
             const userId = req.user?.id;
 
             logger.info('Generando PDF de KPIs', {

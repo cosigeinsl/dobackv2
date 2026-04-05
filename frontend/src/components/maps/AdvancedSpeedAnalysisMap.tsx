@@ -27,6 +27,7 @@ import {
     TileLayer,
     useMap
 } from 'react-leaflet';
+import { getTomTomTileUrl } from '../../config/api';
 import { SpeedViolation } from '../../types/deviceControl';
 
 // Configuración de iconos personalizados para excesos de velocidad (no utilizado actualmente)
@@ -483,7 +484,7 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                         ref={mapRef}
                     >
                         <TileLayer
-                            url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                            url={getTomTomTileUrl('basic')}
                             attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                         />
 

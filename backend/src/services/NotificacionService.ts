@@ -4,7 +4,6 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 
-
 interface NotificacionConfig {
     destinatarios?: string[];
     mensaje: string;
@@ -29,7 +28,7 @@ export class NotificacionService {
     };
 
     private agrupacion = {
-        tiempo: 5000, // 5 segundos
+        tiempo: 5000,
         maxNotificaciones: 10
     };
 
@@ -38,56 +37,87 @@ export class NotificacionService {
         return prisma.notification.create({ data: payload });
     }
 
-    async obtenerNotificacion(id: string) {
-        return prisma.notification.findUnique({ where: { id } });
+    async obtenerNotificacion(id: string, userId: string) {
+        return prisma.notification.findFirst({
+            where: { id, userId }
+        });
     }
 
-    async listar() {
-        return prisma.notification.findMany();
+    async listar(userId: string) {
+        return prisma.notification.findMany({
+            where: { userId }
+        });
     }
 
-    async actualizarNotificacion(id: string, data: Record<string, unknown>) {
+    async actualizarNotificacion(id: string, userId: string, data: Record<string, unknown>) {
+        const notification = await prisma.notification.findFirst({
+            where: { id, userId }
+        });
+        if (!notification) {
+            throw new Error('Notificación no encontrada o no pertenece al usuario');
+        }
         return prisma.notification.update({
             where: { id },
             data: { ...data, updatedAt: new Date() }
         });
     }
 
-    async eliminarNotificacion(id: string) {
+    async eliminarNotificacion(id: string, userId: string) {
+        const notification = await prisma.notification.findFirst({
+            where: { id, userId }
+        });
+        if (!notification) {
+            throw new Error('Notificación no encontrada o no pertenece al usuario');
+        }
         return prisma.notification.delete({ where: { id } });
     }
 
-    async listarNotificaciones(query: Record<string, unknown>) {
-        const where: Record<string, unknown> = {};
-        if (query?.userId) where.userId = query.userId;
+    async listarNotificaciones(userId: string, query: Record<string, unknown>) {
+        const where: Record<string, unknown> = { userId };
         if (query?.type) where.type = query.type;
         if (query?.status) where.status = query.status;
         return prisma.notification.findMany({ where });
     }
 
-    async marcarComoEnviada(id: string) {
+    async marcarComoEnviada(id: string, userId: string) {
+        const notification = await prisma.notification.findFirst({
+            where: { id, userId }
+        });
+        if (!notification) {
+            throw new Error('Notificación no encontrada o no pertenece al usuario');
+        }
         return prisma.notification.update({
             where: { id },
             data: { sentAt: new Date(), updatedAt: new Date() }
         });
     }
 
-    async marcarComoRecibida(id: string) {
+    async marcarComoRecibida(id: string, userId: string) {
+        const notification = await prisma.notification.findFirst({
+            where: { id, userId }
+        });
+        if (!notification) {
+            throw new Error('Notificación no encontrada o no pertenece al usuario');
+        }
         return prisma.notification.update({
             where: { id },
             data: { receivedAt: new Date(), updatedAt: new Date() }
         });
     }
 
-    /** M5-1: Marcar notificación como leída (status READ, receivedAt) */
-    async marcarComoLeida(id: string) {
+    async marcarComoLeida(id: string, userId: string) {
+        const notification = await prisma.notification.findFirst({
+            where: { id, userId }
+        });
+        if (!notification) {
+            throw new Error('Notificación no encontrada o no pertenece al usuario');
+        }
         return prisma.notification.update({
             where: { id },
             data: { status: 'READ', receivedAt: new Date(), updatedAt: new Date() }
         });
     }
 
-    /** Marcar todas las notificaciones del usuario como leídas */
     async marcarTodasComoLeidas(userId: string) {
         const now = new Date();
         await prisma.notification.updateMany({
@@ -97,7 +127,6 @@ export class NotificacionService {
         return { count: true };
     }
 
-    /** M5-1: Crear notificaciones IN_APP para usuarios de la org cuando hay evento crítico */
     async notifyOrgUsersCriticalEvent(organizationId: string, sessionId: string, message: string): Promise<void> {
         try {
             const users = await prisma.user.findMany({
@@ -106,18 +135,16 @@ export class NotificacionService {
                 take: 50
             });
             const now = new Date();
-            for (const u of users) {
-                await prisma.notification.create({
-                    data: {
-                        userId: u.id,
-                        type: 'ALERT',
-                        channel: 'IN_APP',
-                        message,
-                        status: 'PENDING',
-                        updatedAt: now
-                    }
-                });
-            }
+            await prisma.notification.createMany({
+                data: users.map(u => ({
+                    userId: u.id,
+                    type: 'ALERT' as const,
+                    channel: 'IN_APP' as const,
+                    message,
+                    status: 'PENDING' as const,
+                    updatedAt: now
+                }))
+            });
             if (users.length > 0) {
                 logger.info('Notificaciones de evento crítico creadas', { organizationId, sessionId, count: users.length });
             }

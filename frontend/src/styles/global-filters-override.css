@@ -1,506 +1,144 @@
-/* Barra de filtros: compacta, solo ancho del contenido, sin espacio extra */
-.global-filters-bar,
-div.global-filters-bar,
-.global-filters-bar.MuiBox-root {
-    overflow: visible !important;
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    padding: 4px 8px !important;
-    padding-bottom: 4px !important;
-    margin: 0 !important;
-    min-height: 26px !important;
+/* 
+  DOBACKSOFT - Global Filters Bar
+  Sistema de diseño: Command-center profesional
+  Versión: 3.0
+*/
+
+/* === LAYOUT BASE === */
+.global-filters-bar {
+  --fb-height: 32px;
+  --fb-border: rgba(0, 0, 0, 0.15);
+  --fb-focus: #1e3a8a;
+  
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #fff;
+  border-bottom: 1px solid var(--fb-border);
+  min-height: var(--fb-height);
+  width: 100%;
 }
 
-.global-filters-bar .MuiAutocomplete-popper,
-.global-filters-bar .MuiAutocomplete-paper,
-.global-filters-bar .MuiPopover-root,
-.global-filters-bar .MuiMenu-paper,
-.global-filters-bar .MuiPickersPopper-root,
-.global-filters-bar .MuiPickersPopper-paper {
-    z-index: 10000 !important;
-}
-
-.global-filters-bar .MuiFormControl-root,
-.global-filters-bar .MuiOutlinedInput-root,
-.global-filters-bar .MuiInputBase-root {
-    margin: 0 !important;
-    margin-bottom: 0 !important;
-    margin-top: 0 !important;
-    padding: 0 !important;
-    padding-bottom: 0 !important;
-    background-color: #ffffff !important;
-    overflow: visible !important;
-}
-
-/* FormHelperText: ocultar para no añadir altura extra */
-.global-filters-bar .MuiFormHelperText-root {
-    display: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    min-height: 0 !important;
-    height: 0 !important;
-    overflow: hidden !important;
+/* === INPUTS COMPACTOS === */
+.global-filters-bar .MuiFormControl-root {
+  margin: 0;
 }
 
 .global-filters-bar .MuiOutlinedInput-root {
-    height: 28px !important;
-    min-height: 28px !important;
-    background-color: #ffffff !important;
+  height: var(--fb-height);
+  min-height: var(--fb-height);
+  background: #fff;
 }
 
 .global-filters-bar .MuiOutlinedInput-input {
-    padding: 2px 8px !important;
-    height: 28px !important;
-    line-height: 1 !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    font-weight: 700 !important;
+  padding: 2px 8px;
+  height: var(--fb-height);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #000;
 }
 
-.global-filters-bar .MuiInputLabel-root {
-    transform: translate(14px, 8px) scale(0.75) !important;
-    top: -1px !important;
-    background-color: #ffffff !important;
-    padding: 0 4px !important;
-    color: #1e3a8a !important;
-    font-weight: 600 !important;
-}
-
-.global-filters-bar .MuiInputLabel-root.MuiInputLabel-shrink {
-    transform: translate(14px, -9px) scale(0.75) !important;
-    top: 0px !important;
-    background-color: #ffffff !important;
-}
-
-/* FORZAR COLOR DEL TEXTO EN SELECT - MÁXIMA PRIORIDAD */
-.global-filters-bar .MuiSelect-select,
-.global-filters-bar .MuiSelect-select.MuiInputBase-input,
-.global-filters-bar .MuiSelect-select.MuiOutlinedInput-input,
-.global-filters-bar .MuiSelect-select.MuiInputBase-inputSizeSmall,
-.global-filters-bar .MuiSelect-select.MuiSelect-outlined,
-.global-filters-bar .MuiSelect-select.MuiSelect-multiple,
-.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiSelect-multiple,
-.global-filters-bar div.MuiSelect-select,
-.global-filters-bar div[role="combobox"],
-.global-filters-bar div[role="combobox"].MuiSelect-select,
-.global-filters-bar div[role="combobox"].MuiSelect-select.MuiSelect-multiple,
-.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiInputBase-input,
-.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiSelect-multiple.MuiInputBase-input {
-    color: #000000 !important;
-    -webkit-text-fill-color: #000000 !important;
-    font-weight: 700 !important;
-    padding: 4px 8px !important;
-    padding-right: 32px !important;
-    display: flex !important;
-    align-items: center !important;
-    background-color: #ffffff !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    min-height: 24px !important;
-    height: auto !important;
-    line-height: 1.5 !important;
-    position: relative !important;
-    z-index: 10 !important;
-}
-
-/* Selector ultra específico para el texto directo dentro del Select */
-.global-filters-bar .MuiSelect-select:not(:has(> *)) {
-    color: #000000 !important;
-    -webkit-text-fill-color: #000000 !important;
-}
-
-.global-filters-bar .MuiSelect-select>* {
-    display: inline-block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    color: #000000 !important;
-    font-weight: 700 !important;
-    font-size: 0.75rem !important;
-}
-
-.global-filters-bar .MuiSelect-select>div,
-.global-filters-bar .MuiSelect-select>span {
-    display: inline-block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    color: #000000 !important;
-    font-weight: 700 !important;
-    font-size: 0.75rem !important;
-    width: 100% !important;
-    min-height: 20px !important;
-    line-height: 20px !important;
-}
-
+/* === SELECTS === */
 .global-filters-bar .MuiSelect-select {
-    overflow: visible !important;
-    text-overflow: clip !important;
-    white-space: normal !important;
+  padding: 4px 32px 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #000;
+  min-height: 24px;
 }
 
 .global-filters-bar .MuiSelect-icon {
-    color: #1e3a8a !important;
-    right: 8px !important;
+  color: var(--fb-focus);
+  right: 8px;
 }
 
-.global-filters-bar .MuiOutlinedInput-notchedOutline {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-    height: 28px !important;
-    min-height: 28px !important;
-    background-color: #ffffff !important;
-    border-color: rgba(30, 58, 138, 0.3) !important;
-    border-width: 1px !important;
-    border-style: solid !important;
-    z-index: 1 !important;
-    box-sizing: border-box !important;
-    overflow: visible !important;
+/* === AUTOCOMPLETE === */
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root {
+  height: var(--fb-height);
+  min-height: var(--fb-height);
+  padding: 0 30px 0 8px;
 }
 
-.global-filters-bar .MuiOutlinedInput-root {
-    overflow: visible !important;
+.global-filters-bar .MuiAutocomplete-input {
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #000;
 }
 
-.global-filters-bar .MuiFormControl-root {
-    overflow: visible !important;
+/* Chips: texto simple, sin fondo azul */
+.global-filters-bar .MuiChip-root {
+  height: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: transparent;
+  color: #000;
+  border: none;
+}
+
+/* === BORDES === */
+.global-filters-bar .MuiOutlinedInput-notchedOutline,
+.global-filters-bar fieldset {
+  border-color: var(--fb-border);
+  border-width: 1px;
 }
 
 .global-filters-bar .MuiFormControl-root:hover .MuiOutlinedInput-notchedOutline {
-    border-color: rgba(30, 58, 138, 0.6) !important;
+  border-color: rgba(0, 0, 0, 0.3);
 }
 
-.global-filters-bar .MuiFormControl-root.Mui-focused .MuiOutlinedInput-notchedOutline,
-.global-filters-bar .MuiFormControl-root:has(.Mui-focused) .MuiOutlinedInput-notchedOutline {
-    border-color: #1e3a8a !important;
-    border-width: 2px !important;
+.global-filters-bar .Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--fb-focus);
+  border-width: 1px;
 }
 
-/* Asegurar que el input nativo no cubra el texto */
-.global-filters-bar .MuiSelect-nativeInput {
-    z-index: 0 !important;
-    pointer-events: auto !important;
-}
-
-.global-filters-bar .MuiOutlinedInput-root fieldset {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-    height: 28px !important;
-    background-color: #ffffff !important;
-    border-color: rgba(30, 58, 138, 0.3) !important;
-    border-width: 1px !important;
-    border-style: solid !important;
-    box-sizing: border-box !important;
-    overflow: visible !important;
-}
-
-
-.global-filters-bar .MuiInputBase-input {
-    color: #000000 !important;
-    font-weight: 700 !important;
-    background-color: #ffffff !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    -webkit-text-fill-color: #000000 !important;
-}
-
-/* Asegurar que el texto dentro del input sea visible */
-.global-filters-bar .MuiInputBase-input::placeholder {
-    color: #000000 !important;
-    opacity: 1 !important;
-}
-
-.global-filters-bar .MuiFormControl-root {
-    background-color: #ffffff !important;
-}
-
-.global-filters-bar .MuiInputBase-root {
-    background-color: #ffffff !important;
-}
-
-/* Selectores específicos para el texto del Select */
-.global-filters-bar .MuiSelect-select,
-.global-filters-bar .MuiInputBase-input {
-    color: #000000 !important;
-    -webkit-text-fill-color: #000000 !important;
-}
-
-.global-filters-bar .MuiTypography-root {
-    color: #1e3a8a !important;
-    font-weight: 600 !important;
-}
-
-.global-filters-bar .MuiSelect-root .MuiTypography-root,
-.global-filters-bar .MuiOutlinedInput-root .MuiTypography-root,
-.global-filters-bar .MuiInputBase-root .MuiTypography-root,
-.global-filters-bar .MuiSelect-select .MuiTypography-root {
-    color: #0f172a !important;
-    font-weight: 700 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    display: block !important;
-}
-
-.global-filters-bar svg {
-    color: #1e3a8a !important;
-    fill: #1e3a8a !important;
-}
-
+/* === ICONOS === */
 .global-filters-bar .MuiSvgIcon-root {
-    color: #1e3a8a !important;
-    fill: #1e3a8a !important;
+  color: var(--fb-focus);
+  font-size: 1.1rem;
 }
 
-/* ========================================
-   AUTOCOMPLETE ESPECÍFICO
-   ======================================== */
-
-/* Input de Autocomplete - sobreescribir padding pequeño */
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-input,
-.global-filters-bar .MuiAutocomplete-input {
-    padding: 8px 8px 8px 4px !important;
-    font-size: 0.75rem !important;
-    font-weight: 700 !important;
-    color: #000000 !important;
-    -webkit-text-fill-color: #000000 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    min-height: 20px !important;
-    text-overflow: ellipsis !important;
-    overflow: hidden !important;
-    position: relative !important;
-    z-index: 2 !important;
-    background-color: transparent !important;
-}
-
-/* Root de Autocomplete - 28px barra compacta */
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root {
-    height: 28px !important;
-    min-height: 28px !important;
-    max-height: 28px !important;
-    padding: 0 34px 0 8px !important;
-    background-color: #ffffff !important;
-    position: relative !important;
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    overflow: visible !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
-    height: 28px !important;
-    min-height: 28px !important;
-    max-height: 28px !important;
-    padding: 0 30px 0 8px !important;
-}
-
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiAutocomplete-clearIndicator {
-    display: none !important;
-}
-
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root>* {
-    flex-shrink: 0 !important;
-}
-
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root fieldset {
-    z-index: 0 !important;
-}
-
-/* Label de Autocomplete: color neutro (sin azul) */
-.global-filters-bar .MuiAutocomplete-root .MuiInputLabel-root {
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    color: rgba(0, 0, 0, 0.7) !important;
-    background-color: #ffffff !important;
-    padding: 0 6px !important;
-    z-index: 11 !important;
-    line-height: 1 !important;
-}
-
-.global-filters-bar .MuiAutocomplete-root .MuiInputLabel-shrink {
-    transform: translate(14px, -9px) scale(0.75) !important;
-    z-index: 11 !important;
-}
-
-/* EndAdornment (iconos) de Autocomplete */
-.global-filters-bar .MuiAutocomplete-endAdornment {
-    right: 6px !important;
-    top: calc(50% - 12px) !important;
-    position: absolute !important;
-    z-index: 3 !important;
-}
-
-.global-filters-bar .MuiAutocomplete-popupIndicator,
-.global-filters-bar .MuiAutocomplete-clearIndicator {
-    color: #000000 !important;
-}
-
-/* Chips de Autocomplete (modo múltiple) - SIN FONDO AZUL */
-.global-filters-bar .MuiAutocomplete-tag,
-.global-filters-bar .MuiChip-root {
-    height: 22px !important;
-    font-size: 0.75rem !important;
-    margin: 0 6px 0 0 !important;
-    font-weight: 700 !important;
-    background-color: transparent !important;
-    color: #000000 !important;
-    border: none !important;
-    max-width: 180px !important;
-    position: relative !important;
-    z-index: 10 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    vertical-align: middle !important;
-}
-
-
-.global-filters-bar .MuiChip-label {
-    padding: 0 6px 0 0 !important;
-    font-size: 0.75rem !important;
-    font-weight: 700 !important;
-    color: #000000 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-    display: flex !important;
-    align-items: center !important;
-}
-
-.global-filters-bar .MuiChip-deleteIcon {
-    font-size: 1.1rem !important;
-    color: #000000 !important;
-    margin: 0 0 0 2px !important;
-}
-
-/* Forzar que el fieldset esté al fondo y evitar “dos barras azules” del notch */
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-notchedOutline {
-    z-index: 0 !important;
-}
-
-/* Ocultar el notch del outline en Autocomplete (evita las “dos barras azules”) y usar borde completo */
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-notchedOutline,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-notchedOutline {
-    display: none !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
-    border: 1px solid rgba(0, 0, 0, 0.23) !important;
-    border-radius: 4px !important;
-    box-sizing: border-box !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:hover,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:hover {
-    border-color: rgba(0, 0, 0, 0.4) !important;
-}
-
-/* Sin rectángulo azul en foco: solo borde gris, sin outline ni box-shadow azul */
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused {
-    border-width: 1px !important;
-    border-color: rgba(0, 0, 0, 0.5) !important;
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-/* Quitar cualquier azul en Parque y Vehículos (focus-visible, input nativo, etc.) */
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:focus-within,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:focus-within {
-    outline: none !important;
-    box-shadow: none !important;
-    border-color: rgba(0, 0, 0, 0.5) !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete input:focus,
-.global-filters-bar .global-filters-vehicles-autocomplete input:focus {
-    outline: none !important;
-    box-shadow: none !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root fieldset,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root fieldset {
-    outline: none !important;
-    box-shadow: none !important;
-    border-color: rgba(0, 0, 0, 0.23) !important;
-}
-
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused fieldset,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused fieldset {
-    border-color: rgba(0, 0, 0, 0.5) !important;
-}
-
-/* Nunca azul en Parque/Vehículos: anular cualquier borde/outline azul del tema */
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused,
-.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:focus-within,
-.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:focus-within {
-    border-color: rgba(0, 0, 0, 0.5) !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-/* Asegurar que el input no tape los chips */
-.global-filters-bar .MuiAutocomplete-root .MuiInputBase-root {
-    z-index: 1 !important;
-}
-
-/* Dropdown (popper) - evitar que se “descomponga” */
-.global-filters-bar .MuiAutocomplete-popper {
-    z-index: 10000 !important;
+/* === POPPERS Y DROPDOWNS === */
+.global-filters-bar .MuiAutocomplete-popper,
+.global-filters-bar .MuiPopover-root,
+.global-filters-bar .MuiMenu-paper,
+.global-filters-bar .MuiPickersPopper-paper {
+  z-index: 10000;
 }
 
 .global-filters-bar .MuiAutocomplete-paper {
-    max-height: 70vh !important;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
-    overflow: auto !important;
+  max-height: 70vh;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-/* Opciones del dropdown: sin barra azul fuerte, hover discreto, sin espacio raro */
 .global-filters-bar .MuiAutocomplete-option {
-    font-size: 0.75rem !important;
-    padding: 6px 12px !important;
-    color: #000000 !important;
-    width: auto !important;
-    min-height: 40px !important;
+  font-size: 0.75rem;
+  padding: 8px 12px;
+  color: #000;
 }
 
 .global-filters-bar .MuiAutocomplete-option[aria-selected="true"],
 .global-filters-bar .MuiAutocomplete-option.Mui-focused {
-    background-color: rgba(0, 0, 0, 0.06) !important;
+  background: rgba(0, 0, 0, 0.06);
 }
 
-.global-filters-bar .MuiAutocomplete-listbox {
-    max-height: 320px !important;
-    font-size: 0.75rem !important;
-    padding: 4px 0 !important;
+/* === UTILIDADES === */
+.global-filters-bar .MuiFormHelperText-root {
+  display: none;
 }
 
-/* Scrollbar del listbox neutra (evita barra azul) */
-.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar {
-    width: 8px;
+/* Scrollbar neutra en dropdowns */
+.global-filters-bar ::-webkit-scrollbar {
+  width: 6px;
 }
 
-.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 4px;
+.global-filters-bar ::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
 }
 
-.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 4px;
-}
-
-/* Texto "Sin resultados" */
-.global-filters-bar .MuiAutocomplete-noOptions {
-    fontSize: 0.75rem !important;
-    color: #666666 !important;
-    padding: 12px 16px !important;
+.global-filters-bar ::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
 }

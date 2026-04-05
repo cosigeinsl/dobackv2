@@ -60,22 +60,24 @@ export function initializeCronJobs(): void {
         cron.schedule(
             `0 ${hour} * * *`,  // Minuto 0, Hora específica, Todos los días
             async () => {
-                logger.info(`⏰ Ejecutando verificación frecuente de archivos faltantes (${hour.toString().padStart(2, '0')}:00)`);
-                try {
-                    // Verificar archivos faltantes del día actual y del día anterior
-                    const [currentDayAlerts, previousDayAlerts] = await Promise.all([
-                        AlertService.checkMissingFilesForDate(new Date()), // Día actual
-                        AlertService.checkMissingFilesForDate(new Date(Date.now() - 24 * 60 * 60 * 1000)) // Día anterior
-                    ]);
+                await withMutex(`alert-check-${hour}`, async () => {
+                    logger.info(`⏰ Ejecutando verificación frecuente de archivos faltantes (${hour.toString().padStart(2, '0')}:00)`);
+                    try {
+                        // Verificar archivos faltantes del día actual y del día anterior
+                        const [currentDayAlerts, previousDayAlerts] = await Promise.all([
+                            AlertService.checkMissingFilesForDate(new Date()), // Día actual
+                            AlertService.checkMissingFilesForDate(new Date(Date.now() - 24 * 60 * 60 * 1000)) // Día anterior
+                        ]);
 
-                    logger.info('✅ Verificación completada', {
-                        currentDayAlerts: currentDayAlerts.length,
-                        previousDayAlerts: previousDayAlerts.length,
-                        totalAlerts: currentDayAlerts.length + previousDayAlerts.length
-                    });
-                } catch (error) {
-                    logger.error('❌ Error en verificación frecuente de archivos', error);
-                }
+                        logger.info('✅ Verificación completada', {
+                            currentDayAlerts: currentDayAlerts.length,
+                            previousDayAlerts: previousDayAlerts.length,
+                            totalAlerts: currentDayAlerts.length + previousDayAlerts.length
+                        });
+                    } catch (error) {
+                        logger.error('❌ Error en verificación frecuente de archivos', error);
+                    }
+                });
             },
             {
                 timezone: 'Europe/Madrid'
@@ -221,14 +223,17 @@ export function initializeCronJobs(): void {
     cron.schedule(
         '0 2 * * 0',  // Minuto 0, Hora 2, Domingo
         async () => {
-            logger.info('🧹 Ejecutando limpieza de métricas antiguas');
-            try {
-                const deleted = await metricAggregationService.cleanupOldMetrics();
-                logger.info(`✅ Limpieza completada: ${deleted} métricas eliminadas`);
-            } catch (error) {
-                logger.error('❌ Error en limpieza de métricas', error);
-            }
-        }
+            await withMutex('metric-cleanup', async () => {
+                logger.info('🧹 Ejecutando limpieza de métricas antiguas');
+                try {
+                    const deleted = await metricAggregationService.cleanupOldMetrics();
+                    logger.info(`✅ Limpieza completada: ${deleted} métricas eliminadas`);
+                } catch (error) {
+                    logger.error('❌ Error en limpieza de métricas', error);
+                }
+            });
+        },
+        { timezone: 'Europe/Madrid' }
     );
 
     logger.info('✅ Cron jobs de agregación de métricas configurados');

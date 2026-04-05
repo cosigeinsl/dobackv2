@@ -20,7 +20,7 @@ router.use(authenticate, requireOrg);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const includeCount = req.query.includeCount === 'true';
 
         const parks = await prisma.park.findMany({
@@ -59,7 +59,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
 
         const park = await prisma.park.findFirst({
             where: {
@@ -105,10 +105,11 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const { name, identifier, geometry, geometryPostgis } = req.body;
 
         // Validaciones
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         if (!name || !identifier || !geometry) {
             return res.status(400).json({
                 success: false,
@@ -165,7 +166,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const { name, identifier, geometry, geometryPostgis } = req.body;
 
         // Verificar que el parque existe y pertenece a la organización
@@ -233,7 +234,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
 
         // Verificar que el parque existe y pertenece a la organización
         const existing = await prisma.park.findFirst({

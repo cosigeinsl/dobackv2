@@ -143,17 +143,17 @@ export class AutomatedReportsService {
    */
   private isReportDataEmpty(reportData: ReportData): boolean {
     const hasKpis = reportData.kpis && (
-      (reportData.kpis.states && reportData.kpis.states.length > 0) ||
+      ((reportData.kpis.states?.length ?? 0) > 0) ||
       (reportData.kpis.vehicles_count && reportData.kpis.vehicles_count > 0) ||
       (reportData.kpis.total_distance_km && reportData.kpis.total_distance_km > 0)
     );
 
-    const hasStability = reportData.stability && reportData.stability.total_incidents > 0;
+    const hasStability = reportData.stability && (reportData.stability.total_incidents ?? 0) > 0;
 
     const hasActivity = reportData.activity && (
-      reportData.activity.km_total > 0 ||
-      reportData.activity.driving_hours > 0 ||
-      reportData.activity.rotativo_on_seconds > 0
+      (reportData.activity.km_total ?? 0) > 0 ||
+      (reportData.activity.driving_hours ?? 0) > 0 ||
+      (reportData.activity.rotativo_on_seconds ?? 0) > 0
     );
 
     return !hasKpis && !hasStability && !hasActivity;
@@ -562,7 +562,7 @@ export class AutomatedReportsService {
       const htmlContent = this.generateEmailHTML(reportData);
 
       // Intentar generar PDF usando jsPDF primero (más confiable)
-      let attachments = [];
+      let attachments: Array<{ filename: string; content: Buffer; contentType: string }> = [];
       try {
         logger.info('🔄 Intentando generar PDF con jsPDF para el reporte...');
         const pdfBuffer = await pdfService.generateExecutiveReportPDFSimple(reportData);

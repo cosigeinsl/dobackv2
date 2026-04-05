@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api';
 import { logger } from '../utils/logger';
 
 // Adapter para TomTom Maps API
@@ -12,14 +13,12 @@ export class TomTomAdapter {
     }
 
     /**
-     * Obtiene tiles de TomTom para el mapa
+     * Obtiene tiles de TomTom para el mapa a través del proxy del backend.
+     * El backend añade la API key — el frontend no expone la clave.
+     * Proxy: GET /api/telemetry/v2/tomtom/tiles/:style/:z/:x/:y
      */
-    static getTileUrl(x: number, y: number, z: number, style = 'basic-main'): string {
-        if (!this.apiKey) {
-            throw new Error('TomTom API key no configurada');
-        }
-
-        return `https://api.tomtom.com/map/1/tile/${style}/${z}/${x}/${y}.png?key=${this.apiKey}`;
+    static getTileUrl(x: number, y: number, z: number, style = 'basic'): string {
+        return `${API_URL}/api/telemetry/v2/tomtom/tiles/${style}/${z}/${x}/${y}`;
     }
 
     /**

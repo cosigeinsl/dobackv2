@@ -92,6 +92,14 @@ export class AlertController {
                 return;
             }
 
+            if (!organizationId) {
+                res.status(401).json({
+                    success: false,
+                    error: 'Organization required'
+                });
+                return;
+            }
+
             const alert = await AlertService.resolveAlert(id, userId, organizationId, notes);
 
             res.json({
@@ -121,6 +129,14 @@ export class AlertController {
                 res.status(401).json({
                     success: false,
                     error: 'Usuario no autenticado'
+                });
+                return;
+            }
+
+            if (!organizationId) {
+                res.status(401).json({
+                    success: false,
+                    error: 'Organization required'
                 });
                 return;
             }

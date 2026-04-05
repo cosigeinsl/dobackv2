@@ -143,7 +143,7 @@ router.post('/create-real-data', async (req: Request, res: Response) => {
         });
 
         // Crear nuevas geofences
-        const createdGeofences = [];
+        const createdGeofences: Awaited<ReturnType<typeof prisma.geofence.create>>[] = [];
         for (const geofenceData of realGeofences) {
             const geofence = await prisma.geofence.create({
                 data: {
@@ -294,6 +294,7 @@ router.get('/events/:vehicleId', async (req: Request, res: Response) => {
     try {
         const { vehicleId } = req.params;
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const { from, to } = req.query;
 
         let fromDate: Date | undefined;
@@ -498,6 +499,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/import-radar', async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const radarData = req.body;
 
         if (!radarData._id || !radarData.description) {
@@ -531,6 +533,7 @@ router.post('/import-radar', async (req: Request, res: Response) => {
 router.post('/process-gps', async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const { vehicleId, gpsPoints } = req.body;
 
         if (!vehicleId || !gpsPoints || !Array.isArray(gpsPoints)) {

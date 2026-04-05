@@ -82,7 +82,7 @@ function detectarRiesgoVuelco(m: StabilityMeasurementInput): EventoDetectado | n
         tipo: 'RIESGO_VUELCO',
         severidad,
         timestamp: m.timestamp,
-        valores: { si, roll: m.roll, gx: m.gx },
+        valores: { si, roll: m.roll ?? undefined, gx: m.gx ?? undefined },
         descripcion: `Pérdida de estabilidad (SI=${(si * 100).toFixed(1)}%)`
     };
 }
@@ -395,7 +395,7 @@ export class StabilityEventAnalyzer {
                 agregarEventoPriorizado(riesgoVuelco);
             }
 
-            gxAnterior = m.gx;
+            gxAnterior = m.gx ?? undefined;
         }
 
         // Convertir mapa a array y aplicar deduplicación temporal adicional (10s)
@@ -528,7 +528,7 @@ export class StabilityEventAnalyzer {
                 valores: e.valores as Record<string, number>,
                 lat: e.lat,
                 lon: e.lon,
-                contexto: (e as unknown as { contexto?: unknown }).contexto
+                contexto: (e as unknown as { contexto?: AnalisisEstabilidadResult['eventos'][number]['contexto'] }).contexto
             })),
             analisis_time_ms: Date.now() - startTime
         };

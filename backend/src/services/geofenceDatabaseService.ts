@@ -68,7 +68,7 @@ class GeofenceDatabaseService extends EventEmitter {
             logger.info(`[GeofenceDB] Creando geocerca: ${data.name}`);
 
             // ✅ Convertir geometría JSON a PostGIS
-            let geometryPostgis = null;
+            let geometryPostgis: string | null = null;
             if (data.geometry) {
                 geometryPostgis = await this.postgisService.convertJsonToPostGIS(data.geometry);
                 logger.info(`[GeofenceDB] Geometría PostGIS generada: ${geometryPostgis ? 'SÍ' : 'NO'}`);
@@ -178,7 +178,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 offset = 0
             } = query;
 
-            const where: Parameters<typeof prisma.geofence.findMany>[0]['where'] & { OR?: unknown[] } = {
+            const where: Prisma.GeofenceWhereInput & { OR?: unknown[] } = {
                 organizationId
             };
 
@@ -237,7 +237,7 @@ class GeofenceDatabaseService extends EventEmitter {
             logger.info(`[GeofenceDB] Actualizando geocerca: ${id}`);
 
             // ✅ Convertir geometría JSON a PostGIS si se actualiza
-            let geometryPostgis = null;
+            let geometryPostgis: string | null = null;
             if (data.geometry) {
                 geometryPostgis = await this.postgisService.convertJsonToPostGIS(data.geometry);
                 logger.info(`[GeofenceDB] Geometría PostGIS generada para actualización: ${geometryPostgis ? 'SÍ' : 'NO'}`);
@@ -387,7 +387,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 offset = 0
             } = filters;
 
-            const where: Parameters<typeof prisma.geofenceEvent.findMany>[0]['where'] & { timestamp?: Record<string, Date> } = {
+            const where: Prisma.GeofenceEventWhereInput & { timestamp?: Record<string, Date> } = {
                 organizationId
             };
 
@@ -556,8 +556,8 @@ class GeofenceDatabaseService extends EventEmitter {
                 }
             });
 
-            const insideGeofences = [];
-            const events = [];
+            const insideGeofences: Array<{ geofenceId: string; geofenceName: string; type: string }> = [];
+            const events: Awaited<ReturnType<typeof prisma.geofenceEvent.create>>[] = [];
 
             // ✅ OPTIMIZACIÓN N+1: Identificar geocercas donde está el punto primero
             const geofencesInside: typeof geofences = [];

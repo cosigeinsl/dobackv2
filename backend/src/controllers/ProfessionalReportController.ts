@@ -41,7 +41,7 @@ export class ProfessionalReportController {
                 clusteringOptions
             });
 
-            const organizationId = req.orgId ?? (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId ?? (req as AuthRequest).user?.organizationId ?? undefined;
             const config = {
                 sessionId,
                 organizationId,

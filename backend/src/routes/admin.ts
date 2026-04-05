@@ -70,6 +70,7 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, destructiveRate
         }
 
         const orgId = req.orgId;
+        if (!orgId) return res.status(401).json({ success: false, error: 'Organization context required' });
 
         logger.warn(`🚨 BORRADO TOTAL DE DATOS iniciado`, {
             userId: req.user?.id,
@@ -214,6 +215,7 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, destructive
         }
 
         const orgId = req.orgId;
+        if (!orgId) return res.status(401).json({ success: false, error: 'Organization context required' });
 
         // Buscar el vehículo por identificador dentro de la organización
         const vehicle = await prisma.vehicle.findFirst({
@@ -378,5 +380,233 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, destructive
 
 /** Batch CMadrid + regeneración global de eventos (solo ADMIN/MANAGER; ver uploadOps.ts) */
 router.use(authenticate, ...adminOrManager, uploadBatchRoutes);
+
+/**
+ * GET /api/admin/organizations
+ * Lista todas las organizaciones (solo ADMIN)
+ */
+router.get('/organizations', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const organizations = await prisma.organization.findMany({
+            select: {
+                id: true,
+                name: true,
+                createdAt: true,
+                _count: {
+                    select: {
+                        Vehicle: true,
+                        User: true
+                    }
+                }
+            },
+            orderBy: { name: 'asc' }
+        });
+
+        res.json({ success: true, data: organizations });
+    } catch (error) {
+        logger.error('Error obteniendo organizaciones', error);
+        res.status(500).json({ success: false, error: 'Error al obtener organizaciones' });
+    }
+});
+
+/**
+ * GET /api/admin/operations/:organizationId
+ * Panel de operaciones para una organización específica (solo ADMIN)
+ * Devuelve resumen de jobs, métricas de procesamiento y estado de tablas
+ */
+router.get('/operations/:organizationId', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const { organizationId } = req.params;
+        const { days = '7' } = req.query;
+        const daysNum = parseInt(days as string, 10);
+
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - daysNum);
+        startDate.setHours(0, 0, 0, 0);
+
+        // 1. Resumen de jobs de ingestión
+        const ingestionStats = await prisma.ingestionJob.groupBy({
+            by: ['status'],
+            where: {
+                organizationId,
+                createdAt: { gte: startDate }
+            },
+            _count: { id: true }
+        });
+
+        // 2. Últimos 50 jobs
+        const recentJobs = await prisma.ingestionJob.findMany({
+            where: { organizationId },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+            select: {
+                id: true,
+                fileName: true,
+                status: true,
+                errorMessage: true,
+                createdAt: true,
+                updatedAt: true,
+                completedAt: true,
+                vehicleId: true,
+                sessionIds: true
+            }
+        });
+
+        // 3. Métricas de tablas
+        const [
+            totalSessions,
+            totalGps,
+            totalStability,
+            totalRotativo,
+            totalGeofenceEvents,
+            totalVehicles,
+            lastIngestion
+        ] = await Promise.all([
+            prisma.session.count({ where: { organizationId } }),
+            prisma.gpsMeasurement.count({ where: { Session: { organizationId } } }),
+            prisma.stability_events.count({ where: { Session: { organizationId } } }),
+            prisma.rotativoMeasurement.count({ where: { Session: { organizationId } } }),
+            prisma.geofenceEvent.count({ where: { organizationId } }),
+            prisma.vehicle.count({ where: { organizationId } }),
+            prisma.ingestionJob.findFirst({
+                where: { organizationId, status: 'COMPLETED' },
+                orderBy: { completedAt: 'desc' },
+                select: { completedAt: true, fileName: true }
+            })
+        ]);
+
+        // 4. Últimas sesiones procesadas
+        const recentSessions = await prisma.session.findMany({
+            where: { organizationId },
+            orderBy: { startTime: 'desc' },
+            take: 20,
+            include: {
+                Vehicle: { select: { id: true, name: true } }
+            }
+        });
+
+        // Obtener counts por separado para evitar conflicto select+include
+        const sessionCounts = await Promise.all(
+            recentSessions.map(s => prisma.session.findUnique({
+                where: { id: s.id },
+                select: {
+                    _count: {
+                        select: {
+                            GpsMeasurement: true,
+                            stability_events: true,
+                            RotativoMeasurement: true
+                        }
+                    }
+                }
+            }))
+        );
+
+        res.json({
+            success: true,
+            data: {
+                summary: {
+                    totalVehicles,
+                    totalSessions,
+                    totalGpsMeasurements: totalGps,
+                    totalStabilityEvents: totalStability,
+                    totalRotativoMeasurements: totalRotativo,
+                    totalGeofenceEvents,
+                    lastIngestion: lastIngestion ? {
+                        fileName: lastIngestion.fileName,
+                        completedAt: lastIngestion.completedAt
+                    } : null
+                },
+                jobs: {
+                    stats: ingestionStats.reduce((acc, stat) => {
+                        acc[stat.status] = stat._count.id;
+                        return acc;
+                    }, {} as Record<string, number>),
+                    recent: recentJobs
+                },
+                sessions: {
+                    recent: recentSessions.map((s, idx) => ({
+                        id: s.id,
+                        vehicleName: s.Vehicle?.name || s.vehicleId,
+                        vehicleId: s.vehicleId,
+                        startTime: s.startTime,
+                        endTime: s.endTime,
+                        duration: s.endTime && s.startTime
+                            ? Math.round((s.endTime.getTime() - s.startTime.getTime()) / 1000)
+                            : null,
+                        gpsCount: (sessionCounts[idx] as { _count?: { GpsMeasurement?: number; stability_events?: number; RotativoMeasurement?: number } } | null | undefined)?._count?.GpsMeasurement ?? 0,
+                        stabilityCount: (sessionCounts[idx] as { _count?: { GpsMeasurement?: number; stability_events?: number; RotativoMeasurement?: number } } | null | undefined)?._count?.stability_events ?? 0,
+                        rotativoCount: (sessionCounts[idx] as { _count?: { GpsMeasurement?: number; stability_events?: number; RotativoMeasurement?: number } } | null | undefined)?._count?.RotativoMeasurement ?? 0
+                    }))
+                }
+            }
+        });
+    } catch (error) {
+        logger.error('Error obteniendo operaciones', error);
+        res.status(500).json({ success: false, error: 'Error al obtener operaciones' });
+    }
+});
+
+/**
+ * GET /api/admin/audit-log/:organizationId
+ * Log de auditoría de operaciones (subidas, regeneraciones, deletes)
+ */
+router.get('/audit-log/:organizationId', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const { organizationId } = req.params;
+        const { limit = '100', offset = '0', type } = req.query;
+
+        const where: Record<string, unknown> = {};
+
+        // Si hay organizationId, filtrar por usuarios de esa org
+        if (organizationId) {
+            const orgUsers = await prisma.user.findMany({
+                where: { organizationId },
+                select: { id: true }
+            });
+            const userIds = orgUsers.map(u => u.id);
+            where.userId = { in: userIds };
+        }
+
+        if (type) {
+            where.action = type;
+        }
+
+        const logs = await prisma.logAuditoria.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            take: parseInt(limit as string, 10),
+            skip: parseInt(offset as string, 10),
+            select: {
+                id: true,
+                action: true,
+                entity: true,
+                entityId: true,
+                userId: true,
+                details: true,
+                createdAt: true
+            }
+        });
+
+        const total = await prisma.logAuditoria.count({ where });
+
+        res.json({
+            success: true,
+            data: {
+                logs,
+                total,
+                limit: parseInt(limit as string, 10),
+                offset: parseInt(offset as string, 10)
+            }
+        });
+    } catch (error) {
+        logger.error('Error obteniendo audit log', error);
+        // Si la tabla no existe, devolver empty
+        const err = error as Error & { code?: string };
+        if (err.message?.includes('does not exist') || err.code === 'P2021') {
+            return res.json({ success: true, data: { logs: [], total: 0 } });
+        }
+        res.status(500).json({ success: false, error: 'Error al obtener audit log' });
+    }
+});
 
 export default router;

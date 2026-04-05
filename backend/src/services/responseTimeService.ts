@@ -5,6 +5,7 @@
 
 import { EventEmitter } from 'events';
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 
 // Tipos de datos para tiempos de respuesta
 export interface ResponseTimeRecord {
@@ -638,7 +639,7 @@ class ResponseTimeService extends EventEmitter {
         entityName: string = 'Sistema General'
     ): void {
         const alert: ResponseTimeAlert = {
-            id: `alert_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            id: generateSecureId('alert'),
             type,
             severity,
             title: this.getAlertTitle(type),

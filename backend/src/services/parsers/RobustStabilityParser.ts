@@ -245,7 +245,7 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                 accmag: valores[16],
                 microsds: valores[17],
                 k3: valores[18],
-                sif: sifResult.sif,
+                sif: sifResult?.sif ?? 0,
                 confidence: calculateStabilityConfidence(si, true) // ✅ PLASMA: SI ya normalizado (validated)
             };
 
@@ -344,7 +344,7 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                             accmag: valores[16],
                             microsds: valores[17],
                             k3: valores[18],
-                            sif: sifResult.sif,
+                            sif: sifResult?.sif ?? 0,
                             confidence: calculateStabilityConfidence(si, true) // ✅ PLASMA: SI ya normalizado (validated)
                         };
                         
@@ -725,8 +725,8 @@ export function detectarSesionesEstabilidad(buffer: Buffer): Array<{ numeroSesio
 
             // Nueva sesión
             sesiones.push({
-                numeroSesion: parseInt(match[2]),
-                fecha: match[1],
+                numeroSesion: parseInt(match[2] ?? '0'),
+                fecha: match[1] ?? '',
                 inicio: i,
                 fin: lineas.length - 1
             });

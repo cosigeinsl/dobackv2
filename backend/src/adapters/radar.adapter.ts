@@ -1,5 +1,6 @@
 import { EventDTO, GeofenceDTO } from '../types/telemetry';
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 
 // Adapter para convertir payloads de Radar a DTOs del sistema
 export class RadarAdapter {
@@ -35,7 +36,7 @@ export class RadarAdapter {
             };
 
             return {
-                id: data.id || `radar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                id: data.id || generateSecureId('radar'),
                 orgId: data.user?.metadata?.orgId || data.organizationId || '',
                 ts: data.timestamp || data.created_at || new Date().toISOString(),
                 type: (data.type && eventTypeMap[data.type]) || data.type || 'unknown',

@@ -225,8 +225,10 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         return null;
     }
 
-    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos O si hay mensaje de estado vacío
-    if (!hasActiveFilters && vehicles.length === 0 && !emptyStateMessage) {
+    // Solo mostrar si hay filtros avanzados activos (rotativo, claves, severidad, tipo vía, parque)
+    // o un emptyStateMessage. Vehículos + fechas ya se ven en GlobalFiltersBar.
+    const hasAdvancedFilters = !!(rotativoDisplay || clavesDisplay || severityDisplay || roadTypeDisplay || fireStationDisplay);
+    if (!hasAdvancedFilters && !emptyStateMessage) {
         return null;
     }
 

@@ -596,8 +596,9 @@ router.get('/violations',
                     episodiosFromStored = storedViolations
                         .filter(v => v.startTime && v.endTime)
                         .map(v => {
-                            const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime);
-                            const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime);
+                            // startTime/endTime guaranteed non-null by preceding filter
+                            const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime as unknown as Date);
+                            const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime as unknown as Date);
                             const durationFromRange = Math.round((end.getTime() - start.getTime()) / 1000);
                             const durationConsecutiveIntervalsSeconds = v.durationConsecutiveIntervalsSeconds != null ? Number(v.durationConsecutiveIntervalsSeconds) : undefined;
                             const durationSeconds = durationConsecutiveIntervalsSeconds ?? durationFromRange;
@@ -608,7 +609,6 @@ router.get('/violations',
                                 startTime: start,
                                 endTime: end,
                                 durationSeconds,
-                                durationConsecutiveIntervalsSeconds,
                                 lat: v.lat,
                                 lon: v.lon,
                                 maxExcess: v.excess ?? 0,
@@ -622,7 +622,7 @@ router.get('/violations',
                                 tipoVia: v.roadType ?? 'RESTO_VIAS_FUERA_POBLADO',
                                 totalViolations: 1,
                                 distanceKm: 0,
-                                limitSource: v.source
+                                limitSource: v.source ?? undefined
                             };
                         });
                     logger.info(`Violaciones en formato episodio: ${episodiosFromStored.length} (mapeo directo)`);
@@ -1444,8 +1444,9 @@ router.get('/critical-zones',
                 episodios = storedViolations
                     .filter(v => v.startTime && v.endTime)
                     .map(v => {
-                        const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime);
-                        const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime);
+                        // startTime/endTime guaranteed non-null by preceding filter
+                        const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime as unknown as Date);
+                        const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime as unknown as Date);
                         const durationSeconds = Math.round((end.getTime() - start.getTime()) / 1000);
                         return {
                             id: v.id,

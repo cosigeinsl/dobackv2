@@ -418,8 +418,8 @@ export class IndependentDataProcessor {
                 timestamp: data.timestamp,
                 latitude: data.latitude,
                 longitude: data.longitude,
-                altitude: data.altitude,
-                speed: data.speed,
+                altitude: data.altitude ?? 0,
+                speed: data.speed ?? 0,
                 satellites: data.satellites || 0,
                 hdop: data.hdop || null,
                 fix: data.fix?.toString() || null,
@@ -484,7 +484,7 @@ export class IndependentDataProcessor {
         if (existingSession) {
             // Actualizar rango temporal si es necesario
             const newStartTime = new Date(Math.min(existingSession.startTime.getTime(), timeRange.start.getTime()));
-            const newEndTime = new Date(Math.max(existingSession.endTime.getTime(), timeRange.end.getTime()));
+            const newEndTime = new Date(Math.max(existingSession.endTime?.getTime() ?? timeRange.end.getTime(), timeRange.end.getTime()));
 
             return await prisma.session.update({
                 where: { id: existingSession.id },

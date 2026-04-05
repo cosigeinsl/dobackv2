@@ -495,7 +495,7 @@ export class CaseStudyService {
      */
     private mapRowToCaseStudy(row: Record<string, unknown>): CaseStudy {
         // correct_answers es JSONB, ya viene parseado como objeto, no necesita JSON.parse()
-        let correctAnswers = null;
+        let correctAnswers: { criticalEvents: string[]; mainIssues: string[] } | null = null;
         if (row.correct_answers) {
             // Si es string, parsearlo; si ya es objeto, usarlo directamente
             if (typeof row.correct_answers === 'string') {
@@ -507,7 +507,7 @@ export class CaseStudyService {
                 }
             } else {
                 // Ya es un objeto (JSONB)
-                correctAnswers = row.correct_answers;
+                correctAnswers = row.correct_answers as { criticalEvents: string[]; mainIssues: string[] };
             }
         }
 

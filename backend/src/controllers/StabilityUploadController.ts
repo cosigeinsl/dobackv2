@@ -105,7 +105,7 @@ export class StabilityUploadController {
                 // Validar el vehículo
                 const validatedVehicle = await this.vehicleValidationService.validateVehicle(
                     vehicleId,
-                    authUser.organizationId
+                    authUser.organizationId ?? ''
                 );
 
                 // Parse the file content

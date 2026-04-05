@@ -6,7 +6,7 @@
  */
 
 import L from 'leaflet';
-import { MAP_CONFIG } from '../config/api';
+import { API_URL } from '../config/api';
 import { logger } from './logger';
 
 interface RoutePoint {
@@ -70,7 +70,7 @@ async function loadTile(x: number, y: number, z: number): Promise<HTMLImageEleme
         img.crossOrigin = 'anonymous';
         img.onload = () => resolve(img);
         img.onerror = () => reject(new Error(`Failed to load tile ${z}/${x}/${y}`));
-        img.src = `https://api.tomtom.com/map/1/tile/basic/main/${z}/${x}/${y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`;
+        img.src = `${API_URL}/api/telemetry/v2/tomtom/tiles/basic/${z}/${x}/${y}`;
     });
 }
 

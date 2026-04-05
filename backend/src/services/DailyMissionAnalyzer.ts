@@ -83,7 +83,7 @@ interface Mission {
     vehicleId: string;
     vehicleName?: string;
     startTime: Date;
-    endTime: Date;
+    endTime: Date | null;
     rotativoStateAtStart: number | null;
     rotativoStateAtEnd: number | null;
     segments: MissionSegment[];
@@ -251,7 +251,7 @@ export class DailyMissionAnalyzer {
         return missions;
     }
 
-    private async processSession(session: { id: string; vehicleId: string; startTime: Date; endTime: Date; Vehicle?: unknown }): Promise<Mission | null> {
+    private async processSession(session: { id: string; vehicleId: string; startTime: Date; endTime: Date | null; Vehicle?: unknown }): Promise<Mission | null> {
         const gpsMeasurements = await prisma.gpsMeasurement.findMany({
             where: { sessionId: session.id },
             orderBy: { timestamp: 'asc' },
@@ -335,7 +335,7 @@ export class DailyMissionAnalyzer {
             segments: [],
             totalDistanceMeters: 0,
             totalDurationSeconds: 0,
-            stabilityEvents,
+            stabilityEvents: stabilityEvents as unknown as StabilityEventRow[],
             timeline: [],
             notes: [],
         };
@@ -372,9 +372,9 @@ export class DailyMissionAnalyzer {
         if (missionWindow) {
             mission.startTime = missionWindow.start;
             mission.endTime = missionWindow.end;
-            mission.totalDurationSeconds = Math.max(0, Math.round((mission.endTime.getTime() - mission.startTime.getTime()) / 1000));
+            mission.totalDurationSeconds = Math.max(0, Math.round((missionWindow.end.getTime() - mission.startTime.getTime()) / 1000));
             mission.rotativoStateAtStart = this.findRotativoStateAt(rotativoMeasurements, mission.startTime);
-            mission.rotativoStateAtEnd = this.findRotativoStateAt(rotativoMeasurements, mission.endTime);
+            mission.rotativoStateAtEnd = this.findRotativoStateAt(rotativoMeasurements, missionWindow.end);
         }
 
         // ✅ CORRECCIÓN: Calcular distancia total de todos los segmentos operativos
@@ -389,12 +389,12 @@ export class DailyMissionAnalyzer {
             )
             .reduce((acc, seg) => acc + seg.distanceMeters, 0);
 
-        this.attachEventsToSegments(mission.segments, stabilityEvents);
+        this.attachEventsToSegments(mission.segments, stabilityEvents as unknown as StabilityEventRow[]);
 
         const hasRotativoOffSegment = mission.segments.some(segment => segment.rotativoState === 0);
         const hasRotativoOffMeasurement = rotativoMeasurements.some((entry) => {
             const ts = new Date(entry.timestamp);
-            return ts >= mission.startTime && ts <= mission.endTime && this.normalizeRotativoState(entry.state) === 0;
+            return ts >= mission.startTime && (mission.endTime == null || ts <= mission.endTime) && this.normalizeRotativoState(entry.state) === 0;
         });
 
         if (mission.rotativoStateAtStart === 1 && mission.rotativoStateAtEnd === 1 && !hasRotativoOffSegment && !hasRotativoOffMeasurement) {
@@ -1428,12 +1428,12 @@ export class DailyMissionAnalyzer {
 
         // Agregar fin de sesión
         const lastSegment = mission.segments[mission.segments.length - 1];
-        if (lastSegment) {
-            const endLocation = lastSegment.endLocation ?? 
+        if (lastSegment && mission.endTime != null) {
+            const endLocation = lastSegment.endLocation ??
                 (lastSegment.endCoord ? `${lastSegment.endCoord.lat.toFixed(4)}, ${lastSegment.endCoord.lng.toFixed(4)}` : 'sin datos');
             const endRotativoState = mission.rotativoStateAtEnd === 1 ? 'encendido' : 'apagado';
             const missionEndGap = mission.endTime.getTime() - lastSegment.endTime.getTime();
-            
+
             if (missionEndGap > 90 * 1000) {
                 timelineEvents.push({
                     time: lastSegment.endTime,

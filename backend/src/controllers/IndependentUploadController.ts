@@ -144,8 +144,8 @@ export class IndependentUploadController {
             const targetDate = date || new Date().toISOString().split('T')[0].replace(/-/g, '');
             const baseDataPath = basePath || path.join(process.cwd(), 'backend/data/datosDoback/CMadrid');
 
-            const results = [];
-            const errors = [];
+            const results: { vehicleId: string; vehicleName: string; success: boolean; report: ReturnType<IndependentDataProcessor['getProcessingReport']> }[] = [];
+            const errors: { vehicleId: string; vehicleName: string; error: string }[] = [];
 
             // Procesar cada vehículo
             for (const vehicle of vehicles) {
@@ -335,7 +335,7 @@ export class IndependentUploadController {
                         sessionNumber: session.sessionNumber,
                         startTime: session.startTime,
                         endTime: session.endTime,
-                        duration: session.endTime.getTime() - session.startTime.getTime(),
+                        duration: (session.endTime ?? new Date()).getTime() - session.startTime.getTime(),
                         source: session.source,
                         dataCounts: session._count,
                         createdAt: session.createdAt

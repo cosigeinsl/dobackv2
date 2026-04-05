@@ -55,6 +55,7 @@ router.post('/stability/generate', async (req, res) => {
     try {
         const { sessionIds, vehicleIds, dateRange, includeCharts, includeMaps, format = 'pdf' } = req.body;
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
 
         // Generar reporte real usando ReportService
         const report = await ReportService.generateStabilityReport({

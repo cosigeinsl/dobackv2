@@ -78,12 +78,7 @@ const getTypeColor = (type: EventType): MuiChipColor => {
     }
 };
 
-const generateUniqueKey = (event: Event, index: number): string => {
-    if (event.id) {
-        return `event-${event.id}`;
-    }
-    return `event-temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${index}`;
-};
+import { generateEventKey } from '../../utils/secureId';
 
 export const GestorEventos = () => {
     const { user, isInitialized } = useAuth();

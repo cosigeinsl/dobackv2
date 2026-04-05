@@ -7,7 +7,7 @@
  * @date 2025-01-15
  */
 
-import { ProcessingFileType, Vehicle } from '@prisma/client';
+import { Prisma, ProcessingFileType, Vehicle } from '@prisma/client';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,8 +20,12 @@ import { emailService } from './EmailService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { IngestionHistoryService } from './IngestionHistoryService';
 import { parseGPSRobust } from './parsers/RobustGPSParser';
+import { redisService } from './redisService';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
 import { SessionDetail } from './upload/types/ProcessingResult';
+
+const SCAN_LOCK_KEY = 'ingestion:scan:lock';
+const SCAN_LOCK_TTL = 300; // 5 minutos
 
 interface ParsedFileName {
     type: ProcessingFileType;
@@ -98,6 +102,14 @@ export class IngestionService {
             jobsCreated: 0,
             errors: []
         };
+
+        // ✅ HIGH-03 FIX: Adquirir lock para evitar ejecuciones concurrentes
+        const lockAcquired = await redisService.acquireLock(SCAN_LOCK_KEY, SCAN_LOCK_TTL);
+        if (!lockAcquired) {
+            logger.warn('⚠️ scanAndEnqueue ya está ejecutándose en otra instancia, omitiendo...');
+            result.errors.push('Escaneo ya en progreso en otra instancia');
+            return result;
+        }
 
         try {
             // ✅ Verificar que Prisma esté disponible y conectado antes de continuar
@@ -177,6 +189,9 @@ export class IngestionService {
             logger.error('Error en scanAndEnqueue', error);
             result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
+        } finally {
+            // ✅ HIGH-03 FIX: Siempre liberar el lock
+            await redisService.releaseLock(SCAN_LOCK_KEY);
         }
     }
 
@@ -730,7 +745,7 @@ export class IngestionService {
             }
 
             // ✅ MEJORA: Parsear nombres una sola vez y guardar resultado
-            const jobsWithParsed = pendingJobs.map(job => {
+            const jobsWithParsed = (pendingJobs.map(job => {
                 const parsed = this.parseFileName(job.fileName);
                 return { job, parsed };
             }).filter(item => {
@@ -743,7 +758,7 @@ export class IngestionService {
                     return false;
                 }
                 return true;
-            });
+            }) as Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>);
 
             // Agrupar jobs por vehículo y fecha
             const groupedJobs = new Map<string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>>();
@@ -916,7 +931,7 @@ export class IngestionService {
                     const hasAllRequired = hasRotativo && hasGPS && hasEstabilidad;
 
                     if (!hasAllRequired) {
-                        const missing = [];
+                        const missing: string[] = [];
                         if (!hasRotativo) missing.push('ROTATIVO');
                         if (!hasGPS) missing.push('GPS');
                         if (!hasEstabilidad) missing.push('ESTABILIDAD');
@@ -1019,6 +1034,7 @@ export class IngestionService {
                         parsed.vehicleId,
                         firstJob.organizationId
                     );
+                    if (!vehicle) throw new Error(`No se pudo obtener/crear vehículo para ${parsed.vehicleId}`);
 
                     // ✅ CRÍTICO: Verificar si ya existe una sesión para este vehículo y fecha
                     // Si existe, rechazar el procesamiento para evitar sesiones duplicadas/fragmentadas
@@ -1697,7 +1713,7 @@ export class IngestionService {
                     }
 
                     // ✅ NUEVO: Detalle de sesiones rechazadas con razones específicas
-                    if (processingResult.sesionesRechazadasPorFiltro > 0) {
+                    if ((processingResult.sesionesRechazadasPorFiltro ?? 0) > 0) {
                         const rejectedDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
 
                         // ✅ MEJORA: Si hay sesiones rechazadas pero no están en problemas, buscar en sessionDetails
@@ -1886,7 +1902,7 @@ export class IngestionService {
                             status: 'COMPLETED',
                             completedAt: new Date(),
                             sessionIds: processingResult.sessionIds,
-                            errorDetails: null, // Limpiar motivo previo; procesamiento exitoso
+                            errorDetails: Prisma.JsonNull, // Limpiar motivo previo; procesamiento exitoso
                             errorMessage: null
                         }
                     });
@@ -3230,7 +3246,7 @@ export class IngestionService {
                     if (!parsed) continue;
 
                     // Obtener o crear vehículo para buscar por vehicleId
-                    let vehicle = null;
+                    let vehicle: Awaited<ReturnType<typeof this.getOrCreateVehicle>> = null;
                     if (parsed.vehicleId) {
                         vehicle = await this.getOrCreateVehicle(parsed.vehicleId, firstJob.organizationId);
                     }

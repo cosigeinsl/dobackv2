@@ -528,7 +528,7 @@ export class AuthService {
                 email: user.email,
                 name: user.name,
                 role: user.role as UserRole,
-                organizationId: user.organizationId ?? undefined,
+                organizationId: user.organizationId ?? null,
                 status: 'ACTIVE',
                 createdAt: user.createdAt,
                 updatedAt: user.updatedAt
@@ -539,7 +539,7 @@ export class AuthService {
                 email: user.email,
                 name: user.name,
                 role: user.role as UserRole,
-                organizationId: user.organizationId ?? undefined
+                organizationId: user.organizationId ?? null
             };
 
             const token = jwt.sign(payload, this.JWT_SECRET, {
@@ -730,7 +730,7 @@ export class AuthService {
             email: user.email,
             name: user.name,
             role: user.role as UserRole,
-            organizationId: user.organizationId ?? undefined
+            organizationId: user.organizationId ?? null
         };
         return jwt.sign(
             payload,

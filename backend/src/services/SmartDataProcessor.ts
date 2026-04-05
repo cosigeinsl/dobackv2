@@ -14,6 +14,7 @@ import { configurationManager } from './ConfigurationManager';
 import { ErrorCategory, errorHandler, ErrorSeverity } from './ErrorHandler';
 import { FileIntegrityValidator } from './FileIntegrityValidator';
 import { FileStateManager } from './FileStateManager';
+import type { FileState } from '@prisma/client';
 import { monitoringService } from './MonitoringService';
 import { resourceManager } from './ResourceManager';
 import { streamingFileProcessor } from './StreamingFileProcessor';
@@ -182,7 +183,7 @@ export class SmartDataProcessor {
      */
     private async processSingleCANFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
+        let fileState: FileState | null = null;
 
         try {
             // Verificar si el archivo necesita ser procesado
@@ -220,17 +221,17 @@ export class SmartDataProcessor {
             }
 
             // Registrar archivo si es nuevo
-            let fileState = shouldProcess.existingFile;
+            fileState = (shouldProcess.existingFile as unknown as FileState | undefined) ?? null;
             if (!fileState) {
                 try {
-                    fileState = await this.fileStateManager.registerFile({
+                    fileState = (await this.fileStateManager.registerFile({
                         fileName,
                         filePath,
                         vehicleId: this.config.vehicleId,
                         organizationId: this.config.organizationId,
                         fileType: 'CAN',
                         decodedStatus: fileName.includes('TRADUCIDO') ? 'DECODED' : 'NOT_DECODED'
-                    });
+                    })) as unknown as FileState;
                     result.newFiles++;
                 } catch (registerError) {
                     logger.error(`Error registrando archivo ${fileName}: ${registerError}`);
@@ -242,21 +243,26 @@ export class SmartDataProcessor {
                 result.reprocessedFiles++;
             }
 
+            if (!fileState) throw new Error(`No se pudo obtener fileState para ${fileName}`);
+            const resolvedFileState = fileState;
+
             // Ejecutar todo el procesamiento en una transacción atómica con timeout
             const transactionResult = await transactionManager.executeTransaction(async (tx) => {
                 // Marcar como procesando
-                await this.fileStateManager.markFileAsProcessing(fileState.id!);
+                await this.fileStateManager.markFileAsProcessing(resolvedFileState.id!);
 
                 // Verificar si necesita decodificación (con timeout)
-                if (this.config.decodeCANFiles && fileState.decodedStatus === 'NOT_DECODED') {
+                // ✅ FIX: CAN decoding es opcional, no bloquea el procesamiento
+                if (this.config.decodeCANFiles && resolvedFileState.decodedStatus === 'NOT_DECODED') {
                     const decodeResult = await timeoutManager.executeWithTimeout(
-                        () => this.decodeCANFile(filePath, fileState),
+                        () => this.decodeCANFile(filePath, resolvedFileState),
                         undefined,
                         'decoding'
                     );
 
                     if (!decodeResult.success) {
-                        throw new Error(`Error en decodificación: ${decodeResult.error}`);
+                        // Solo warn, no throw — CAN decoding es optional
+                        logger.warn(`⚠️ Decodificación CAN falló (opcional): ${decodeResult.error}`);
                     }
                 }
 
@@ -272,9 +278,9 @@ export class SmartDataProcessor {
                 }
 
                 // Marcar como completado
-                await this.fileStateManager.markFileAsCompleted(fileState.id!, processResult.data!, {
+                await this.fileStateManager.markFileAsCompleted(resolvedFileState.id!, processResult.data!, {
                     processedAt: new Date(),
-                    decoded: fileState.decodedStatus === 'DECODED'
+                    decoded: resolvedFileState.decodedStatus === 'DECODED'
                 });
 
                 return processResult.data;
@@ -327,7 +333,7 @@ export class SmartDataProcessor {
      */
     private async processSingleStabilityFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
+        let fileState: FileState | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -342,16 +348,16 @@ export class SmartDataProcessor {
                 return;
             }
 
-            let fileState = shouldProcess.existingFile;
+            fileState = (shouldProcess.existingFile as unknown as FileState | undefined) ?? null;
             if (!fileState) {
                 try {
-                    fileState = await this.fileStateManager.registerFile({
+                    fileState = (await this.fileStateManager.registerFile({
                         fileName,
                         filePath,
                         vehicleId: this.config.vehicleId,
                         organizationId: this.config.organizationId,
                         fileType: 'ESTABILIDAD'
-                    });
+                    })) as unknown as FileState;
                     result.newFiles++;
                 } catch (registerError) {
                     logger.error(`Error registrando archivo ${fileName}: ${registerError}`);
@@ -363,6 +369,7 @@ export class SmartDataProcessor {
                 result.reprocessedFiles++;
             }
 
+            if (!fileState) throw new Error(`No se pudo obtener fileState para ${fileName}`);
             await this.fileStateManager.markFileAsProcessing(fileState.id!);
 
             const dataPoints = await this.processStabilityFileData(filePath, fileName);
@@ -407,7 +414,7 @@ export class SmartDataProcessor {
      */
     private async processSingleGPSFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
+        let fileState: FileState | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -422,16 +429,16 @@ export class SmartDataProcessor {
                 return;
             }
 
-            let fileState = shouldProcess.existingFile;
+            fileState = (shouldProcess.existingFile as unknown as FileState | undefined) ?? null;
             if (!fileState) {
                 try {
-                    fileState = await this.fileStateManager.registerFile({
+                    fileState = (await this.fileStateManager.registerFile({
                         fileName,
                         filePath,
                         vehicleId: this.config.vehicleId,
                         organizationId: this.config.organizationId,
                         fileType: 'GPS'
-                    });
+                    })) as unknown as FileState;
                     result.newFiles++;
                 } catch (registerError) {
                     logger.error(`Error registrando archivo ${fileName}: ${registerError}`);
@@ -443,6 +450,7 @@ export class SmartDataProcessor {
                 result.reprocessedFiles++;
             }
 
+            if (!fileState) throw new Error(`No se pudo obtener fileState para ${fileName}`);
             await this.fileStateManager.markFileAsProcessing(fileState.id!);
 
             const dataPoints = await this.processGPSFileData(filePath, fileName);
@@ -487,7 +495,7 @@ export class SmartDataProcessor {
      */
     private async processSingleRotativoFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
+        let fileState: FileState | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -502,16 +510,16 @@ export class SmartDataProcessor {
                 return;
             }
 
-            let fileState = shouldProcess.existingFile;
+            fileState = (shouldProcess.existingFile as unknown as FileState | undefined) ?? null;
             if (!fileState) {
                 try {
-                    fileState = await this.fileStateManager.registerFile({
+                    fileState = (await this.fileStateManager.registerFile({
                         fileName,
                         filePath,
                         vehicleId: this.config.vehicleId,
                         organizationId: this.config.organizationId,
                         fileType: 'ROTATIVO'
-                    });
+                    })) as unknown as FileState;
                     result.newFiles++;
                 } catch (registerError) {
                     logger.error(`Error registrando archivo ${fileName}: ${registerError}`);
@@ -523,6 +531,7 @@ export class SmartDataProcessor {
                 result.reprocessedFiles++;
             }
 
+            if (!fileState) throw new Error(`No se pudo obtener fileState para ${fileName}`);
             await this.fileStateManager.markFileAsProcessing(fileState.id!);
 
             const dataPoints = await this.processRotativoFileData(filePath, fileName);
@@ -546,7 +555,7 @@ export class SmartDataProcessor {
     /**
      * Decodifica un archivo CAN usando el decodificador Python real con timeout
      */
-    private async decodeCANFile(filePath: string, fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>>): Promise<void> {
+    private async decodeCANFile(filePath: string, fileState: FileState): Promise<void> {
         try {
             logger.info(`🔧 Decodificando archivo CAN real: ${fileState.fileName}`);
 

@@ -2246,7 +2246,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                     clusters = cData.clusters as Record<string, unknown>[];
                     clustersFromCache = true;
                     if (cData.statistics) {
-                        statisticsFromCriticalCache = cData.statistics as typeof statisticsFromCriticalCache;
+                        statisticsFromCriticalCache = cData.statistics as unknown as typeof statisticsFromCriticalCache;
                     }
                     logger.info(`✅ Reutilizando ${clusters.length} clusters desde cache de critical-points`, {
                         cacheKey: criticalPointsCacheKey,
@@ -2679,10 +2679,11 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         let totalLeve = 0;
         
         if (statisticsFromCriticalCache) {
-            totalEvents = statisticsFromCriticalCache.totalEvents || 0;
-            totalGrave = statisticsFromCriticalCache.grave || 0;
-            totalModerada = statisticsFromCriticalCache.moderada || 0;
-            totalLeve = statisticsFromCriticalCache.leve || 0;
+            const stats = statisticsFromCriticalCache as { totalEvents?: number; grave?: number; moderada?: number; leve?: number };
+            totalEvents = stats.totalEvents || 0;
+            totalGrave = stats.grave || 0;
+            totalModerada = stats.moderada || 0;
+            totalLeve = stats.leve || 0;
             logger.info('✅ Usando estadísticas desde cache de critical-points', {
                 totalEvents,
                 totalGrave,

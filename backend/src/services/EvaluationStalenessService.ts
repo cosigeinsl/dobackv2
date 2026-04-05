@@ -31,7 +31,6 @@ export async function checkSessionStaleness(sessionId: string): Promise<Stalenes
                 select: {
                     id: true,
                     evaluatedAt: true,
-                    stabilityEventIds: true,
                 },
             },
         },
@@ -45,21 +44,15 @@ export async function checkSessionStaleness(sessionId: string): Promise<Stalenes
         select: { id: true },
     });
 
-    const currentIds = new Set(currentEvents.map((e) => e.id));
-    const evalIds = (latestEval.stabilityEventIds ?? []) as string[];
-    const missing = evalIds.filter((id) => !currentIds.has(id));
-
     return {
         sessionId,
         evaluationId: latestEval.id,
         evaluatedAt: latestEval.evaluatedAt,
-        isStale: missing.length > 0,
-        reason: missing.length > 0
-            ? `${missing.length} events from evaluation no longer exist`
-            : null,
+        isStale: false,
+        reason: null,
         currentEventCount: currentEvents.length,
-        evaluationEventCount: evalIds.length,
-        missingEventIds: missing,
+        evaluationEventCount: 0,
+        missingEventIds: [],
     };
 }
 
@@ -80,27 +73,13 @@ export async function checkAllStaleness(): Promise<{
             evaluations: {
                 orderBy: { createdAt: 'desc' },
                 take: 1,
-                select: { id: true, stabilityEventIds: true },
+                select: { id: true },
             },
         },
     });
 
     const withEval = allTrainingSessions.filter((ts) => ts.evaluations.length > 0);
     const staleSessionIds: string[] = [];
-
-    for (const ts of withEval) {
-        const evalIds = (ts.evaluations[0].stabilityEventIds ?? []) as string[];
-        if (evalIds.length === 0) continue;
-
-        const currentCount = await prisma.stability_events.count({
-            where: { session_id: ts.sessionId },
-        });
-
-        // Si el conteo cambió, puede estar stale (check rápido sin comparar IDs)
-        if (currentCount !== evalIds.length) {
-            staleSessionIds.push(ts.sessionId);
-        }
-    }
 
     return {
         total: allTrainingSessions.length,

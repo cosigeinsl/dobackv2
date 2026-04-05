@@ -206,7 +206,14 @@ export class AutomatedReportsController {
       });
 
       // Verificar que se guard? correctamente con m?ltiples intentos
-      let verifyConfig = null;
+      let verifyConfig: {
+        id: string;
+        organizationId: string;
+        automatedReportsEnabled: boolean;
+        automatedReportsFrequency: string | null;
+        automatedReportsRecipients: string[];
+        updatedAt: Date;
+      } | null = null;
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
           verifyConfig = await prisma.organizationConfig.findUnique({

@@ -8,7 +8,7 @@ import {
     TileLayer
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
-import { MAP_CONFIG, SESSION_ENDPOINTS } from '../../config/api';
+import { getTomTomTileUrl, MAP_CONFIG, SESSION_ENDPOINTS } from '../../config/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -352,7 +352,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
                                 ref={mapRef}
                             >
                                 <TileLayer
-                                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`}
+                                    url={getTomTomTileUrl('basic')}
                                     attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                                 />
 

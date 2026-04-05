@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { Prisma } from '@prisma/client';
 import * as path from 'path';
 import PDFDocument from 'pdfkit';
 import { prisma } from '../lib/prisma';
@@ -447,7 +448,7 @@ export class PDFExportService {
                 try {
                     const orgService = new OrganizationService();
                     const organization = await orgService.getOrganizationById(config.organizationId);
-                    organizationName = organization?.name || config.organizationId;
+                    organizationName = organization?.name || config.organizationId || 'N/A';
                 } catch (error) {
                     logger.warn('Error obteniendo nombre de organización para PDF', { error, organizationId: config.organizationId });
                     organizationName = config.organizationId; // Fallback al ID si falla
@@ -1526,7 +1527,7 @@ export class PDFExportService {
                 {}
             );
 
-            doc.fontSize(11).fillColor('#0f172a').text(`${formatDate(event.timestamp)} - ${eventType}`, { continued: false });
+            doc.fontSize(11).fillColor('#0f172a').text(`${event.timestamp != null ? formatDate(event.timestamp) : ''} - ${eventType}`, { continued: false });
             doc.moveDown(0.3);
             doc.fontSize(9).fillColor('#475569');
             const lines = comment.split('\n').filter((l: string) => l.trim());
@@ -1892,7 +1893,7 @@ export class PDFExportService {
             const startDate = dateFrom ? new Date(dateFrom as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
-            const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
+            const sessionsWhere: Prisma.SessionWhereInput = {
                 organizationId: config.organizationId,
                 startTime: {
                     gte: startDate,
@@ -2046,7 +2047,7 @@ export class PDFExportService {
             const startDate = dateFrom ? new Date(dateFrom as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
-            const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
+            const sessionsWhere: Prisma.SessionWhereInput = {
                 organizationId: config.organizationId,
                 startTime: {
                     gte: startDate,

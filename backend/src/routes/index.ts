@@ -357,7 +357,7 @@ router.post('/clean-all-sessions', authenticate, requireOrg, requireRole([UserRo
         const { kpiCacheService } = await import('../services/KPICacheService');
 
         // Usar req.orgId asignado por requireOrg middleware (multi-tenant correcto)
-        const orgIds: string[] = [req.orgId];
+        const orgIds: string[] = [req.orgId ?? ''].filter(Boolean);
 
         logger.warn(`Iniciando limpieza de BD para orgs: ${orgIds.join(', ')}`);
 

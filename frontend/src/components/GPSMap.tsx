@@ -9,7 +9,7 @@ import { divIcon, Icon, latLngBounds, LatLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useRef } from 'react';
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
-import { GEOCODING_ENDPOINTS } from '../config/api';
+import { GEOCODING_ENDPOINTS, getTomTomTileUrl } from '../config/api';
 import { EVENT_CONFIG, GEO_CONFIG, UI_CONFIG } from '../config/constants';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 import { t } from "../i18n";
@@ -778,7 +778,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                 attributionControl={true}
             >
                 <TileLayer
-                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                    url={getTomTomTileUrl('basic')}
                     attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                 />
 

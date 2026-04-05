@@ -59,7 +59,7 @@ export class ExecutiveDashboardService {
       lastWeekStart.setDate(lastWeekStart.getDate() - 7);
 
       // Obtener sesiones de HOY
-      let sessionsToday = [];
+      let sessionsToday: Array<{ vehicleId: string; startTime: Date; endTime: Date | null }> = [];
       try {
         sessionsToday = await prisma.session.findMany({
           where: {
@@ -77,7 +77,7 @@ export class ExecutiveDashboardService {
       }
 
       // Obtener sesiones de AYER
-      let sessionsYesterday = [];
+      let sessionsYesterday: Array<{ vehicleId: string; startTime: Date; endTime: Date | null }> = [];
       try {
         sessionsYesterday = await prisma.session.findMany({
           where: {
@@ -98,7 +98,7 @@ export class ExecutiveDashboardService {
       }
 
       // Obtener sesiones de ÚLTIMA SEMANA
-      let sessionsLastWeek = [];
+      let sessionsLastWeek: Array<{ vehicleId: string; startTime: Date; endTime: Date | null }> = [];
       try {
         sessionsLastWeek = await prisma.session.findMany({
           where: {

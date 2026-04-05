@@ -1,7 +1,6 @@
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
-import { multiPolygon, point, polygon } from '@turf/helpers';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
+import { PostGISGeometryService } from '../PostGISGeometryService';
 
 export interface GeofenceEvent {
     geofenceId: string;
@@ -14,8 +13,9 @@ export interface GeofenceEvent {
 
 export class GeofenceDetectorService {
     /**
-     * ✅ MEJORADO: Verificar cada punto GPS individualmente con PostGIS
-     * Reemplaza el método anterior que filtraba con LineString
+     * ✅ OPTIMIZADO: Detectar eventos de geocerca usando batch geoespacial
+     * Antes: N*M queries (N puntos × M geocercas)
+     * Ahora: 1 query PostGIS con unnest + JOIN
      */
     async detectGeofenceEvents(
         sessionId: string,
@@ -36,7 +36,6 @@ export class GeofenceDetectorService {
                 return [];
             }
 
-            // ✅ MEJORADO: Obtener todas las geocercas habilitadas (sin filtrar por LineString)
             const geofences = await prisma.$queryRaw<Array<{
                 id: string;
                 name: string;
@@ -57,147 +56,73 @@ export class GeofenceDetectorService {
                 return [];
             }
 
-            logger.debug(`${geofences.length} geocercas habilitadas encontradas, verificando ${points.length} puntos GPS`);
+            logger.debug(`${geofences.length} geocercas habilitadas, procesando ${points.length} puntos GPS`);
 
-            // ✅ MEJORADO: Para cada geocerca, verificar cada punto GPS con PostGIS
-            const events: GeofenceEvent[] = [];
-            const stateMap = new Map<string, boolean>(); // geofenceId -> wasInside
+            // ✅ BATCH OPTIMIZATION: Obtener todas las geocercas para todos los puntos en UNA query
+            const postGISService = new PostGISGeometryService();
+            const pointsForBatch = points.map(p => ({ lat: p.lat, lon: p.lon }));
+            const geofenceMap = await postGISService.batchFindAllGeofencesForPoints(
+                pointsForBatch,
+                session.organizationId
+            );
 
-            // Inicializar estado inicial para cada geocerca
+            // Crear mapa de geofenceId -> name
+            const geofenceNameMap = new Map(geofences.map(g => [g.id, g.name]));
+
+            // Inicializar estado
+            const stateMap = new Map<string, boolean>();
             for (const geofence of geofences) {
                 stateMap.set(geofence.id, false);
             }
 
-            // Procesar puntos en batches para optimizar consultas
-            const BATCH_SIZE = 50;
-            for (let i = 0; i < points.length; i += BATCH_SIZE) {
-                const batch = points.slice(i, i + BATCH_SIZE);
-                
-                // Para cada geocerca, verificar batch de puntos
-                for (const geofence of geofences) {
-                    let wasInside = stateMap.get(geofence.id) || false;
-                    
-                    // Verificar batch de puntos con PostGIS
-                    const batchResults = await this.checkBatchPointsInGeofence(
-                        geofence.id,
-                        batch,
-                        session.organizationId
-                    );
+            // Procesar puntos y detectar transiciones
+            const events: GeofenceEvent[] = [];
+            for (let i = 0; i < points.length; i++) {
+                const point = points[i];
+                const pointGeofenceIds = geofenceMap.get(i) || [];
+                const pointGeofenceSet = new Set(pointGeofenceIds);
 
-                    // Detectar transiciones
-                    for (let j = 0; j < batch.length; j++) {
-                        const point = batch[j];
-                        const isInside = batchResults[j];
-
-                        // Detectar entrada
-                        if (isInside && !wasInside) {
-                            events.push({
-                                geofenceId: geofence.id,
-                                geofenceName: geofence.name,
-                                type: 'ENTER',
-                                timestamp: point.timestamp,
-                                lat: point.lat,
-                                lon: point.lon
-                            });
-                        }
-
-                        // Detectar salida
-                        if (!isInside && wasInside) {
-                            events.push({
-                                geofenceId: geofence.id,
-                                geofenceName: geofence.name,
-                                type: 'EXIT',
-                                timestamp: point.timestamp,
-                                lat: point.lat,
-                                lon: point.lon
-                            });
-                        }
-
-                        wasInside = isInside;
+                // Detectar entradas (geocercas donde no estaba y ahora sí)
+                for (const geofenceId of pointGeofenceIds) {
+                    const wasInside = stateMap.get(geofenceId) || false;
+                    if (!wasInside) {
+                        stateMap.set(geofenceId, true);
+                        events.push({
+                            geofenceId,
+                            geofenceName: geofenceNameMap.get(geofenceId) || 'Unknown',
+                            type: 'ENTER',
+                            timestamp: point.timestamp,
+                            lat: point.lat,
+                            lon: point.lon
+                        });
                     }
+                }
 
-                    // Persistir estado final para la siguiente tanda
-                    stateMap.set(geofence.id, wasInside);
+                // Detectar salidas (geocercas donde estaba y ahora no)
+                for (const geofence of geofences) {
+                    const wasInside = stateMap.get(geofence.id) || false;
+                    const isInside = pointGeofenceSet.has(geofence.id);
+                    if (wasInside && !isInside) {
+                        stateMap.set(geofence.id, false);
+                        events.push({
+                            geofenceId: geofence.id,
+                            geofenceName: geofence.name,
+                            type: 'EXIT',
+                            timestamp: point.timestamp,
+                            lat: point.lat,
+                            lon: point.lon
+                        });
+                    }
                 }
             }
 
             logger.info(`Detectados ${events.length} eventos de geocerca para sesión ${sessionId}`);
-
             return events;
 
         } catch (error: unknown) {
             logger.error('Error detectando eventos de geocerca:', error);
             return [];
         }
-    }
-
-    /**
-     * ✅ NUEVO: Verificar batch de puntos GPS contra una geocerca usando PostGIS
-     * Optimizado: verifica múltiples puntos en paralelo
-     */
-    private async checkBatchPointsInGeofence(
-        geofenceId: string,
-        points: Array<{ lat: number; lon: number; timestamp: Date }>,
-        organizationId: string
-    ): Promise<boolean[]> {
-        try {
-            // Verificar todos los puntos en paralelo para mejor rendimiento
-            const promises = points.map(point => 
-                prisma.$queryRaw<Array<{ is_inside: boolean }>>`
-                    SELECT ST_Contains(
-                        g.geometry_postgis,
-                        ST_SetSRID(ST_MakePoint(${point.lon}, ${point.lat}), 4326)
-                    ) as is_inside
-                    FROM "Geofence" g
-                    WHERE g.id = ${geofenceId}
-                      AND g."organizationId" = ${organizationId}
-                      AND g.geometry_postgis IS NOT NULL
-                `
-            );
-
-            const results = await Promise.all(promises);
-            
-            // Extraer resultados
-            return results.map(r => r[0]?.is_inside || false);
-
-        } catch (error) {
-            logger.error(`Error verificando batch de puntos para geocerca ${geofenceId}:`, error);
-            // Fallback: verificar punto por punto secuencialmente
-            return await this.checkPointsIndividually(geofenceId, points, organizationId);
-        }
-    }
-
-    /**
-     * ✅ NUEVO: Fallback: verificar puntos individualmente
-     */
-    private async checkPointsIndividually(
-        geofenceId: string,
-        points: Array<{ lat: number; lon: number; timestamp: Date }>,
-        organizationId: string
-    ): Promise<boolean[]> {
-        const results: boolean[] = [];
-        
-        for (const point of points) {
-            try {
-                const result = await prisma.$queryRaw<Array<{ is_inside: boolean }>>`
-                    SELECT ST_Contains(
-                        g.geometry_postgis,
-                        ST_SetSRID(ST_MakePoint(${point.lon}, ${point.lat}), 4326)
-                    ) as is_inside
-                    FROM "Geofence" g
-                    WHERE g.id = ${geofenceId}
-                      AND g."organizationId" = ${organizationId}
-                      AND g.geometry_postgis IS NOT NULL
-                `;
-                
-                results.push(result[0]?.is_inside || false);
-            } catch (error) {
-                logger.error(`Error verificando punto individual:`, error);
-                results.push(false);
-            }
-        }
-        
-        return results;
     }
 }
 

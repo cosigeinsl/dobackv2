@@ -684,25 +684,14 @@ const ReportesUnificadosPage: React.FC = () => {
     return (
         <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 4 } }}>
             {/* Header */}
-            <Box sx={{ mb: { xs: 2, sm: 4 } }}>
-                <Typography variant={isMobile ? "h5" : "h4"} component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <ReportIcon sx={{ mr: { xs: 1, sm: 2 }, fontSize: { xs: 30, sm: 40 } }} />
+            <Box sx={{ mb: { xs: 1, sm: 1 } }}>
+                <Typography variant={isMobile ? "h5" : "h4"} component="h1" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <ReportIcon sx={{ mr: { xs: 1, sm: 2 }, fontSize: { xs: 20, sm: 24 } }} />
                     Centro Unificado de Reportes
                 </Typography>
-                <Typography variant={isMobile ? "body1" : "h6"} color="text.secondary">
+                <Typography variant="body2" color="text.secondary">
                     Sistema completo de reportes manuales y automáticos
                 </Typography>
-                {!isMobile && (
-                    <Box sx={{ mt: 1 }}>
-                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                            Generación manual • Automatización • Plantillas programadas • Historial completo
-                        </Typography>
-                        <Alert severity="info" sx={{ mt: 2 }}>
-                            <strong>🚀 Sistema Unificado:</strong> Esta página combina reportes manuales,
-                            configuración automática, plantillas personalizadas y historial completo en un solo lugar.
-                        </Alert>
-                    </Box>
-                )}
             </Box>
 
             {alert && (

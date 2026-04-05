@@ -29,6 +29,7 @@ import {
     TileLayer,
     useMap
 } from 'react-leaflet';
+import { getTomTomTileUrl } from '../../config/api';
 
 // Configuración de iconos personalizados (no utilizado actualmente)
 // const createCustomIcon = (color: string, type: 'vehicle' | 'speed' | 'critical' | 'warning' | 'normal') => {
@@ -506,7 +507,7 @@ export const EnhancedHeatmapMap: React.FC<EnhancedHeatmapMapProps> = ({
                         ref={mapRef}
                     >
                         <TileLayer
-                            url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                            url={getTomTomTileUrl('basic')}
                             attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                         />
 

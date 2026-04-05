@@ -427,7 +427,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 aria-label="Controles de filtros"
                 data-tour="filters-bar"
                 sx={{
-                    width: 'fit-content',
+                    width: '100%',
                     maxWidth: '100%',
                     minHeight: '26px',
                     height: 'fit-content',
@@ -440,11 +440,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     alignItems: 'center',
                     justifyContent: 'flex-start',
                     padding: '4px 8px',
-                    paddingBottom: 4,
                     boxSizing: 'border-box',
                     gap: '6px',
-                    flexWrap: 'wrap',
-                    overflowX: 'visible',
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                    overflowX: { xs: 'visible', md: 'auto' },
                     overflowY: 'visible',
                     '& .MuiFormControl-root': {
                         margin: 0,
@@ -458,13 +457,13 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '4px',
-                        flexShrink: 0
+                        flexShrink: 1
                     }}>
                         <FormControl
                             size="small"
                             sx={{
-                                minWidth: '118px',
-                                flexShrink: 0,
+                                minWidth: '100px',
+                                flexShrink: 1,
                                 ...commonInputStyles
                             }}
                         >
@@ -546,36 +545,35 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             </Select>
                         </FormControl>
                         <Tooltip title="Guardar filtros actuales como plantilla">
-                            <Button
-                                variant="outlined"
+                            <IconButton
                                 size="small"
                                 onClick={() => setShowSaveDialog(true)}
                                 sx={{
-                                    ...commonButtonStyles,
-                                    minWidth: '52px',
-                                    borderColor: '#10b981',
+                                    width: 28,
+                                    height: 28,
+                                    border: '1px solid #10b981',
                                     color: '#10b981',
                                     '&:hover': {
                                         borderColor: '#059669',
                                         backgroundColor: '#ecfdf5'
                                     }
                                 }}
-                                startIcon={<SaveIcon sx={{ fontSize: '0.875rem' }} />}
                             >
-                                Guardar
-                            </Button>
+                                <SaveIcon sx={{ fontSize: '1rem' }} />
+                            </IconButton>
                         </Tooltip>
                     </Box>
                 )}
 
-                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) - se reordena al redimensionar */}
+                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) */}
                 <Box sx={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
                     flexShrink: 1,
+                    flex: 1,
                     minWidth: 0,
-                    flexWrap: 'wrap'
+                    flexWrap: { xs: 'wrap', md: 'nowrap' }
                 }}>
                     {/* Autocomplete Parque - ancho fijo, mismo estilo que vehículos */}
                     {!hideParks && (
@@ -589,8 +587,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             }
                             size="small"
                             sx={{
-                                minWidth: { xs: '100%', sm: '160px', md: '180px' },
-                                flexShrink: 0,
+                                minWidth: { xs: '100%', sm: '140px', md: '150px' },
+                                flexShrink: 1,
                                 ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
                                     height: { xs: '44px', md: '28px' },
@@ -630,7 +628,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     {!hideVehicles && (
                         <FormControl
                             size="small"
-                            sx={{ minWidth: { xs: '100%', sm: '180px', md: '220px' }, flexShrink: 0 }}
+                            sx={{ minWidth: { xs: '100%', sm: '160px', md: '180px' }, flexShrink: 1 }}
                         >
                             <Autocomplete
                                 className="global-filters-vehicles-autocomplete"
@@ -759,8 +757,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 size: 'small',
                                 sx: {
                                     ...commonInputStyles,
-                                    minWidth: { xs: 'calc(50% - 4px)', sm: '110px', md: '118px' },
-                                    flexShrink: 0
+                                    minWidth: { xs: 'calc(50% - 4px)', sm: '100px', md: '110px' },
+                                    flexShrink: 1
                                 }
                             },
                             popper: {
@@ -951,8 +949,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                         });
                                     }}
                                     sx={{
-                                        width: 36,
-                                        height: 36,
+                                        width: 28,
+                                        height: 28,
                                         border: '1px solid #ef4444',
                                         color: '#ef4444',
                                         '&:hover': { borderColor: '#dc2626', backgroundColor: '#fef2f2' }
@@ -977,8 +975,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                         }}
                                         disabled={isExporting}
                                         sx={{
-                                            width: 36,
-                                            height: 36,
+                                            width: 28,
+                                            height: 28,
                                             border: '1px solid #3b82f6',
                                             color: '#3b82f6',
                                             '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },

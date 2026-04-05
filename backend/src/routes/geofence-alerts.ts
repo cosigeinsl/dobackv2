@@ -21,6 +21,7 @@ router.use(authenticate, requireOrg);
 router.get('/', async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const limit = parseInt(req.query.limit as string) || 50;
         const severity = req.query.severity as string;
 
@@ -53,6 +54,7 @@ router.post('/:id/acknowledge', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const acknowledgedBy = (req as unknown as { user?: { id: string } }).user?.id;
+        if (!acknowledgedBy) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         const success = await geofenceAlertService.acknowledgeAlert(id, acknowledgedBy);
 
@@ -166,6 +168,7 @@ router.post('/check-long-stay', async (req: Request, res: Response) => {
 router.get('/stats', async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const alerts = await geofenceAlertService.getActiveAlerts(organizationId, 1000);
 
         const stats = {

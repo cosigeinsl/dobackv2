@@ -565,10 +565,10 @@ export class ProcessingTrackingService {
             vehicleId: event.vehicleId,
             organizationId: event.organizationId,
             status: event.status as unknown as ProcessingEvent['status'],
-            dataPointsProcessed: event.dataPointsProcessed,
-            processingTime: event.processingTime,
-            errorMessage: event.errorMessage,
-            errorCode: event.errorCode,
+            dataPointsProcessed: event.dataPointsProcessed ?? undefined,
+            processingTime: event.processingTime ?? undefined,
+            errorMessage: event.errorMessage ?? undefined,
+            errorCode: event.errorCode ?? undefined,
             metadata: event.metadata as Record<string, unknown> | undefined,
             timestamp: event.timestamp
         };
@@ -581,7 +581,7 @@ export class ProcessingTrackingService {
                 data: {
                     processingStatus: status,
                     lastProcessedAt: new Date(),
-                    processingErrors: metadata?.processingErrors,
+                    processingErrors: metadata?.processingErrors as string[] | undefined,
                     metadata: metadata as Prisma.InputJsonValue
                 }
             });

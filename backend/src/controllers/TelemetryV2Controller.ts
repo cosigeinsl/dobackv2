@@ -397,7 +397,8 @@ export class TelemetryV2Controller {
                     orgId: session.organizationId,
                     vehicleId: session.vehicleId,
                     startedAt: session.startTime.toISOString(),
-                    endedAt: session.endTime?.toISOString() || null,
+                    // endedAt is optional in TelemetrySessionDTO (string | undefined), not string | null
+                    endedAt: session.endTime?.toISOString() ?? undefined,
                     pointsCount: sessionCounts.GpsMeasurement ?? sessionCounts.gpsMeasurements ?? 0,
                     bbox,
                     route,
@@ -650,7 +651,7 @@ export class TelemetryV2Controller {
             const targetPoints = Math.min(2000, Math.max(500, Math.floor(allPoints.length / 10)));
             const step = Math.max(1, Math.floor(allPoints.length / targetPoints));
             
-            const simplifiedPoints = [];
+            const simplifiedPoints: (typeof allPoints)[number][] = [];
             for (let i = 0; i < allPoints.length; i += step) {
                 simplifiedPoints.push(allPoints[i]);
             }
@@ -1350,7 +1351,9 @@ export class TelemetryV2Controller {
             const prev = points[i - 1];
             const curr = points[i];
 
-            // Filtrar puntos GPS inválidos (coordenadas 0,0 o fuera de España)
+            // Filtrar puntos GPS inválidos (null, coordenadas 0,0 o fuera de España)
+            if (prev.latitude == null || prev.longitude == null) continue;
+            if (curr.latitude == null || curr.longitude == null) continue;
             if (prev.latitude === 0 && prev.longitude === 0) continue;
             if (curr.latitude === 0 && curr.longitude === 0) continue;
             if (prev.latitude < 35 || prev.latitude > 45) continue;
@@ -1409,8 +1412,10 @@ export class TelemetryV2Controller {
             return 0;
         }
 
-        const start = points[0]?.timestamp ? new Date(points[0].timestamp).getTime() : null;
-        const end = points[points.length - 1]?.timestamp ? new Date(points[points.length - 1].timestamp).getTime() : null;
+        const firstTs = points[0]?.timestamp;
+        const lastTs = points[points.length - 1]?.timestamp;
+        const start = firstTs != null ? new Date(firstTs).getTime() : null;
+        const end = lastTs != null ? new Date(lastTs).getTime() : null;
 
         if (!start || !end || end <= start) {
             return 0;

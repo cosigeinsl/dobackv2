@@ -83,12 +83,12 @@ const HeaderSection = styled(Box)(({ theme }) => ({
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(2),
-    padding: theme.spacing(3),
+    padding: theme.spacing(1, 2),
     backgroundColor: theme.palette.background.paper,
     borderRadius: theme.shape.borderRadius,
     boxShadow: theme.shadows[1],
     width: '100%',
-    marginBottom: theme.spacing(2)
+    marginBottom: theme.spacing(1)
 }));
 
 const MetricsGrid = styled(Grid)(({ theme }) => ({
@@ -575,10 +575,10 @@ const UnifiedEstabilidad: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
                         <Assessment color="primary" />
                         <Box>
-                            <Typography variant="h4" gutterBottom>
+                            <Typography variant="h6" sx={{ mb: 0, fontWeight: 700 }}>
                                 Análisis de Estabilidad Unificado
                             </Typography>
-                            <Typography variant="subtitle1" color="text.secondary">
+                            <Typography variant="body2" color="text.secondary">
                                 Análisis avanzado de estabilidad vehicular con IA integrada
                             </Typography>
                         </Box>

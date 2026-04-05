@@ -83,9 +83,10 @@ const AdminComparatorPage = lazy(() => import('./pages/training/admin/AdminCompa
 const CommandCenterPage = lazy(() => import('./pages/CommandCenter/CommandCenterPage'));
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 
-// Admin sub-pages (ingesta, test, ideas)
+// Admin sub-pages (ingesta, test, ideas, operations)
 const AdminTestPage = lazy(() => import('./pages/admin/AdminTestPage'));
 const AdminIdeasPage = lazy(() => import('./pages/admin/AdminIdeasPage'));
+const AdminOperationsPanel = lazy(() => import('./pages/AdminOperationsPanel'));
 
 // Lazy: páginas secundarias (bundle-dynamic-imports)
 const ObservabilityPage = lazy(() => import('./components/observability/ObservabilityPage').then(m => ({ default: m.ObservabilityPage })));
@@ -550,6 +551,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <AdminIdeasPage />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/admin/operations" element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <AdminOperationsPanel />
                         </Suspense>
                     </ProtectedRoute>
                 } />

@@ -128,7 +128,7 @@ export class OrganizationProcessorController {
 
             // Verificar archivos de log recientes
             const logPath = path.join(getBackendRoot(), 'legacy-python', 'complete_processor_flexible.log');
-            let lastRun = null;
+            let lastRun: Date | null = null;
 
             if (fs.existsSync(logPath)) {
                 const stats = fs.statSync(logPath);

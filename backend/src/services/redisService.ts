@@ -463,10 +463,24 @@ class RedisService {
     }
 
     private extractUsedMemory(info: string | null): string | null {
-        if (!info) return null;
-
-        const match = info.match(/used_memory_human:(.+)/);
+        const match = info?.match(/used_memory_human:(.+)/);
         return match ? match[1].trim() : null;
+    }
+
+    /**
+     * ✅ HIGH-07 FIX: Health check para Redis
+     * Devuelve el estado de salud de Redis para MonitoringService
+     */
+    async getHealthStatus(): Promise<{ status: 'HEALTHY' | 'DEGRADED' | 'UNHEALTHY'; message?: string }> {
+        if (!this.isConnected()) {
+            return { status: 'UNHEALTHY', message: 'Redis no conectado' };
+        }
+        try {
+            await this.client!.ping();
+            return { status: 'HEALTHY' };
+        } catch {
+            return { status: 'UNHEALTHY', message: 'Redis ping falló' };
+        }
     }
 }
 
@@ -477,6 +491,17 @@ export const redisService = new RedisService();
 if (process.env.REDIS_ENABLED !== 'false') {
     redisService.connect().catch((error) => {
         logger.warn('No se pudo conectar a Redis al inicio', { error: error.message });
+    });
+}
+
+// ✅ HIGH-07 FIX: Registrar health check con MonitoringService
+if (process.env.NODE_ENV === 'development' || process.env.MONITORING_ENABLED === 'true') {
+    import('./MonitoringService').then(({ monitoringService }) => {
+        monitoringService.registerHealthCheck('redis', async () => {
+            return redisService.getHealthStatus();
+        });
+    }).catch(() => {
+        // MonitoringService no disponible, ignorar
     });
 }
 

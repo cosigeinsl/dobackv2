@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { geofenceAlertService } from './GeofenceAlertService';
+import { PostGISGeometryService } from './PostGISGeometryService';
 
 
 
@@ -294,7 +295,7 @@ export class GeofenceService {
         try {
             logger.info(`[GeofenceService] Obteniendo eventos de geocerca para vehículo: ${vehicleId}`);
 
-            const where: Parameters<typeof prisma.geofenceEvent.findMany>[0]['where'] & { timestamp?: Record<string, Date> } = {
+            const where: Prisma.GeofenceEventWhereInput & { timestamp?: Record<string, Date> } = {
                 vehicleId,
                 organizationId
             };
@@ -324,12 +325,13 @@ export class GeofenceService {
 
     /**
      * Procesar puntos GPS y detectar eventos de geocerca
+     * ✅ OPTIMIZADO: Usa batch geoespacial (1 query) en lugar de N*M queries (N+1)
      */
     async processGPSPoints(vehicleId: string, organizationId: string, gpsPoints: Array<{ latitude: number; longitude: number; timestamp: Date | string; speed?: number; heading?: number }>): Promise<void> {
         try {
             logger.info(`[GeofenceService] Procesando ${gpsPoints.length} puntos GPS para vehículo: ${vehicleId}`);
 
-            // Obtener todas las geocercas habilitadas de la organización
+            // Obtener geocercas habilitadas de la organización (solo metadata, no geometrías)
             const geofences = await this.getGeofencesByOrganization(organizationId);
             const enabledGeofences = geofences.filter(g => g.enabled);
 
@@ -344,20 +346,33 @@ export class GeofenceService {
                 orderBy: { lastUpdate: 'desc' }
             });
 
-            const currentZones = lastState?.currentZones || [];
+            const currentZones = new Set(lastState?.currentZones || []);
 
-            // Procesar cada punto GPS
-            for (const point of gpsPoints) {
+            // ✅ BATCH OPTIMIZATION: Resolver todas las geocercas para todos los puntos en UNA query
+            const postGISService = new PostGISGeometryService();
+            const pointsForBatch = gpsPoints.map(p => ({ lat: Number(p.latitude), lon: Number(p.longitude) }));
+            const geofenceMap = await postGISService.batchFindAllGeofencesForPoints(pointsForBatch, organizationId);
+
+            // Crear mapa de geofenceId -> name para eventos
+            const geofenceNameMap = new Map(enabledGeofences.map(g => [g.id, g.name]));
+
+            // Procesar cada punto usando el resultado del batch
+            for (let i = 0; i < gpsPoints.length; i++) {
+                const point = gpsPoints[i];
                 const { latitude, longitude, timestamp } = point;
+                const pointGeofenceIds = geofenceMap.get(i) || [];
+                const pointGeofenceSet = new Set(pointGeofenceIds);
 
-                for (const geofence of enabledGeofences) {
-                    const isInside = await this.isPointInsideGeofence(geofence.id, latitude, longitude);
-                    const wasInside = currentZones.includes(geofence.id);
+                // Detectar transiciones para cada geocerca
+                for (const geofenceId of pointGeofenceIds) {
+                    const wasInside = currentZones.has(geofenceId);
+                    const isInside = true; // Si está en la lista, está dentro
 
                     // Detectar entrada
                     if (isInside && !wasInside) {
+                        currentZones.add(geofenceId);
                         await this.createGeofenceEvent({
-                            geofenceId: geofence.id,
+                            geofenceId,
                             vehicleId,
                             organizationId,
                             type: 'ENTER',
@@ -366,24 +381,28 @@ export class GeofenceService {
                             longitude,
                             speed: point.speed,
                             heading: point.heading,
-                            data: { geofenceName: geofence.name }
+                            data: { geofenceName: geofenceNameMap.get(geofenceId) || geofenceId }
                         });
 
-                        // Generar alerta de entrada
                         await geofenceAlertService.processGeofenceEvent(
                             vehicleId,
-                            geofence.id,
+                            geofenceId,
                             'ENTER',
                             new Date(timestamp),
                             organizationId
                         );
 
-                        currentZones.push(geofence.id);
-                        logger.info(`[GeofenceService] Vehículo ${vehicleId} entró en geocerca: ${geofence.name}`);
+                        logger.info(`[GeofenceService] Vehículo ${vehicleId} entró en geocerca: ${geofenceNameMap.get(geofenceId)}`);
                     }
+                }
 
-                    // Detectar salida
+                // Detectar salidas (geocercas donde estaba antes pero ya no está)
+                for (const geofence of enabledGeofences) {
+                    const wasInside = currentZones.has(geofence.id);
+                    const isInside = pointGeofenceSet.has(geofence.id);
+
                     if (!isInside && wasInside) {
+                        currentZones.delete(geofence.id);
                         await this.createGeofenceEvent({
                             geofenceId: geofence.id,
                             vehicleId,
@@ -397,7 +416,6 @@ export class GeofenceService {
                             data: { geofenceName: geofence.name }
                         });
 
-                        // Generar alerta de salida
                         await geofenceAlertService.processGeofenceEvent(
                             vehicleId,
                             geofence.id,
@@ -406,10 +424,6 @@ export class GeofenceService {
                             organizationId
                         );
 
-                        const index = currentZones.indexOf(geofence.id);
-                        if (index > -1) {
-                            currentZones.splice(index, 1);
-                        }
                         logger.info(`[GeofenceService] Vehículo ${vehicleId} salió de geocerca: ${geofence.name}`);
                     }
                 }
@@ -419,14 +433,14 @@ export class GeofenceService {
             await prisma.geofenceVehicleState.upsert({
                 where: { vehicleId_organizationId: { vehicleId, organizationId } },
                 update: {
-                    currentZones,
+                    currentZones: Array.from(currentZones),
                     lastUpdate: new Date(),
                     updatedAt: new Date()
                 },
                 create: {
                     vehicleId,
                     Organization: { connect: { id: organizationId } },
-                    currentZones,
+                    currentZones: Array.from(currentZones),
                     lastUpdate: new Date(),
                     updatedAt: new Date()
                 }

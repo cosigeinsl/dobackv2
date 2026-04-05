@@ -51,10 +51,10 @@ export class StabilityAnalysisController {
                 }));
 
             // Guardar las mediciones (schema del controller puede diferir de StabilityMeasurements)
-            await this.measurementRepository.saveBatch(measurements as StabilityMeasurements[]);
+            await this.measurementRepository.saveBatch(measurements as unknown as StabilityMeasurements[]);
 
             // Analizar las mediciones
-            const metrics = await this.stabilityAnalysisService.analyzeStabilityData(measurements as StabilityMeasurements[]);
+            const metrics = await this.stabilityAnalysisService.analyzeStabilityData(measurements as unknown as StabilityMeasurements[]);
 
             res.json({
                 success: true,

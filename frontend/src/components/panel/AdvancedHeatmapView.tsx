@@ -34,6 +34,7 @@ import {
     TileLayer,
     useMap
 } from 'react-leaflet';
+import { getTomTomTileUrl } from '../../config/api';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 // import { VehicleSelector } from './VehicleSelector';
@@ -638,7 +639,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                         style={{ height: '100%', width: '100%' }}
                     >
                         <TileLayer
-                            url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                            url={getTomTomTileUrl('basic')}
                             attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                         />
 

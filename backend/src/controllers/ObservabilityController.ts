@@ -78,36 +78,24 @@ export class ObservabilityController {
             const { id } = req.params;
             const orgId = req.orgId!;
 
-            // Mock log para desarrollo
-            const mockLog = {
-                id,
-                timestamp: '2024-01-15T10:30:00Z',
-                level: 'info',
-                message: 'User login successful',
-                requestId: 'req-123',
-                orgId,
-                userId: 'user-1',
-                route: '/api/auth/login',
-                method: 'POST',
-                statusCode: 200,
-                duration: 150,
-                ipAddress: '192.168.1.100',
-                userAgent: 'Mozilla/5.0...',
-                tags: ['authentication', 'success'],
-                metadata: {
-                    sessionId: 'session-123',
-                    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                    referer: 'https://app.dobacksoft.com/login',
-                    headers: {
-                        'content-type': 'application/json',
-                        'authorization': 'Bearer ***'
-                    }
+            // ✅ FIX: Obtener log real desde BD
+            const log = await prisma.application_logs.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
                 }
-            };
+            });
+
+            if (!log) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Log no encontrado'
+                });
+            }
 
             res.json({
                 success: true,
-                data: mockLog
+                data: log
             });
 
         } catch (error) {
@@ -1189,7 +1177,7 @@ export class ObservabilityController {
             const redisStats = await redisService.getStats();
 
             // Obtener estadísticas de BullMQ
-            let queueStats = null;
+            let queueStats: { waiting: number; active: number; completed: number; failed: number; delayed: number } | null = null;
             try {
                 const { getQueueStats } = await import('../services/ReportQueueService');
                 queueStats = await getQueueStats();

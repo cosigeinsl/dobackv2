@@ -25,9 +25,9 @@ import { UserRole } from '../types/domain';
 import { logger } from '../utils/logger';
 
 // Parsers robustos para métricas detalladas
-import { parseGPSRobust } from '../services/parsers/RobustGPSParser';
-import { parseRotativoRobust } from '../services/parsers/RobustRotativoParser';
-import { parseEstabilidadRobust } from '../services/parsers/RobustStabilityParser';
+import { parseGPSRobust, type GPSParsingResult } from '../services/parsers/RobustGPSParser';
+import { parseRotativoRobust, type RotativoParsingResult } from '../services/parsers/RobustRotativoParser';
+import { parseEstabilidadRobust, type StabilityParsingResult } from '../services/parsers/RobustStabilityParser';
 
 // Detector y correlador
 import { SessionDetectorV2 } from '../services/upload/SessionDetectorV2';
@@ -350,7 +350,7 @@ function normalizarGeocercasShared(raw: Array<{
     const normalized = normalizarGeocercas(raw as Parameters<typeof normalizarGeocercas>[0]);
     return normalized.map((n) => {
         const rawGeo = raw.find(r => r.id === n.id)?.geometry;
-        const ringsFromRaw = toLatLonRings(rawGeo);
+        const ringsFromRaw = toLatLonRings(rawGeo ?? null);
         const ringsFromNormalized = n.polygonCoordinates
             ? [n.polygonCoordinates.map(([lon, lat]) => [lat, lon] as [number, number])]
             : undefined;
@@ -705,6 +705,7 @@ router.post('/daily-analysis', upload.fields([
 
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN
         if (user.role !== 'ADMIN') {
@@ -760,13 +761,9 @@ router.post('/daily-analysis', upload.fields([
 
         // ✅ REFACTORIZADO: Parsear archivos una sola vez y reutilizar resultados
         // ✅ TIPOS: Usar tipos estrictos en lugar de any
-        let gpsResult: {
-            puntos?: GPSPoint[];
-            estadisticas?: { total?: number; validas?: number; sinSenal?: number; coordenadasInvalidas?: number; timestampsCorruptos?: number; saltosGPS?: number };
-            problemas?: Array<{ tipo: string; descripcion: string }>;
-        } | null = null;
-        let estResult: { mediciones?: StabilityMeasurement[]; estadisticas?: { total?: number; validas?: number }; problemas?: Array<{ tipo: string; descripcion: string }> } | null = null;
-        let rotResult: { mediciones?: RotativoMeasurement[]; estadisticas?: { total?: number; validas?: number }; problemas?: Array<{ tipo: string; descripcion: string }> } | null = null;
+        let gpsResult: GPSParsingResult | null = null;
+        let estResult: StabilityParsingResult | null = null;
+        let rotResult: RotativoParsingResult | null = null;
         let gpsPuntos: GPSPoint[] = [];
         let estMediciones: StabilityMeasurement[] = [];
         let rotMediciones: RotativoMeasurement[] = [];
@@ -923,8 +920,9 @@ router.post('/daily-analysis', upload.fields([
             const gpsStart = Date.now();
             try {
                 const gpsBuffer = files.GPS[0].buffer;
-                gpsResult = parseGPSRobust(gpsBuffer, baseDate) as unknown as typeof gpsResult;
-                gpsPuntos = (gpsResult.puntos || []) as GPSPoint[];
+                gpsResult = parseGPSRobust(gpsBuffer, baseDate);
+                if (!gpsResult) throw new Error('GPS parser returned null');
+                gpsPuntos = (gpsResult.puntos || []) as unknown as GPSPoint[];
 
                 debugMetrics.gps.parsing_time_ms = Date.now() - gpsStart;
                 // ✅ CORRECCIÓN: Usar estadisticas.total del parser
@@ -2145,9 +2143,9 @@ router.post('/daily-analysis', upload.fields([
             },
             estabilidad: {
                 totalEventos: debugMetrics.incidenciasEstabilidad.total,
-                graves: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada.GRAVE || 0,
-                moderadas: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada.MODERADA || 0,
-                leves: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada.LEVE || 0,
+                graves: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada?.GRAVE || 0,
+                moderadas: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada?.MODERADA || 0,
+                leves: debugMetrics.incidenciasEstabilidad.porSeveridadAgrupada?.LEVE || 0,
                 top: topEstabilidad
             },
             narrativas: debugMetrics.narrativas.resumenDia || []
@@ -2186,6 +2184,7 @@ router.post('/daily-analysis', upload.fields([
 router.get('/pipeline-status', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
         const orgId = req.orgId;
 
         // Verificar que sea ADMIN
@@ -2225,7 +2224,7 @@ router.get('/pipeline-status', async (req: Request, res: Response) => {
         ]);
 
         // Obtener estadísticas de ingestion jobs si existe la tabla
-        let ingestionStats = null;
+        let ingestionStats: { pending: number; processing: number; completed: number; failed: number } | null = null;
         try {
             const [pending, processing, completed, failed] = await Promise.all([
                 prisma.ingestionJob.count({ where: { organizationId: orgId, status: 'PENDING' } }),
@@ -2618,6 +2617,7 @@ interface TimelinePoint {
 router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
+        if (!organizationId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const dateStr = req.query.date as string; // YYYY-MM-DD
         const vehicleId = req.query.vehicleId as string;
 

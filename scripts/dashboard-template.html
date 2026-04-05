@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DobackSoft V3 — Engineering Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root{--bg:#0d1117;--card:#161b22;--card2:#1c2129;--border:#30363d;--text:#e6edf3;--dim:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922;--purple:#bc8cff;--pink:#f778ba;--cyan:#39d2c0}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;overflow-x:hidden}
+    .topbar{position:sticky;top:0;z-index:100;background:rgba(13,17,23,0.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0.6rem 2rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}
+    .topbar h1{font-size:1.1rem;white-space:nowrap;background:linear-gradient(90deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .topbar .sep{width:1px;height:24px;background:var(--border)}
+    .tabs{display:flex;gap:0.25rem}
+    .tab{padding:0.35rem 1rem;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:500;color:var(--dim);background:none;border:1px solid transparent;transition:all 0.2s}
+    .tab:hover{color:var(--text);background:var(--card)}
+    .tab.active{color:var(--accent);background:rgba(88,166,255,0.1);border-color:rgba(88,166,255,0.3)}
+    .date-nav{display:flex;align-items:center;gap:0.5rem;margin-left:auto}
+    .date-nav button{background:var(--card);border:1px solid var(--border);color:var(--text);padding:0.3rem 0.7rem;border-radius:6px;cursor:pointer;font-size:0.85rem}
+    .date-nav button:hover{border-color:var(--accent);color:var(--accent)}
+    .date-label{font-size:0.95rem;font-weight:600;min-width:200px;text-align:center}
+    .main{padding:1.5rem 2rem;max-width:1500px;margin:0 auto}
+    .kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.7rem;margin-bottom:1.5rem}
+    .kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:0.9rem;text-align:center;transition:transform 0.15s}
+    .kpi:hover{transform:translateY(-2px)}
+    .kpi .v{font-size:1.6rem;font-weight:700;color:var(--accent)}
+    .kpi .l{font-size:0.72rem;color:var(--dim);margin-top:0.1rem}
+    .kpi.g .v{color:var(--green)}.kpi.o .v{color:var(--orange)}.kpi.p .v{color:var(--purple)}.kpi.r .v{color:var(--red)}.kpi.pk .v{color:var(--pink)}.kpi.c .v{color:var(--cyan)}
+    .grid{display:grid;gap:1rem}
+    .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g23{grid-template-columns:2fr 1fr}.g32{grid-template-columns:1fr 2fr}
+    @media(max-width:1000px){.g2,.g3,.g23,.g32{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;overflow:hidden}
+    .card h3{font-size:0.95rem;color:var(--dim);margin-bottom:0.8rem;font-weight:600;display:flex;align-items:center;gap:0.4rem}
+    .chart-box{position:relative;width:100%;height:280px}
+    table{width:100%;border-collapse:collapse;font-size:0.82rem}
+    th,td{padding:0.45rem 0.7rem;text-align:left;border-bottom:1px solid rgba(48,54,61,0.5)}
+    th{color:var(--dim);font-weight:600;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;position:sticky;top:0;background:var(--card)}
+    tr:hover{background:rgba(88,166,255,0.04)}
+    .num{text-align:right;font-variant-numeric:tabular-nums}
+    .badge{display:inline-block;padding:0.1rem 0.45rem;border-radius:10px;font-size:0.68rem;font-weight:600}
+    .b-fix{background:rgba(248,81,73,0.15);color:var(--red)}
+    .b-feat{background:rgba(63,185,80,0.15);color:var(--green)}
+    .b-docs{background:rgba(88,166,255,0.15);color:var(--accent)}
+    .b-test{background:rgba(188,140,255,0.15);color:var(--purple)}
+    .b-chore{background:rgba(139,148,158,0.15);color:var(--dim)}
+    .b-other{background:rgba(57,210,192,0.15);color:var(--cyan)}
+    .b-merged{background:rgba(63,185,80,0.15);color:var(--green)}
+    .b-open{background:rgba(88,166,255,0.15);color:var(--accent)}
+    .b-closed{background:rgba(139,148,158,0.15);color:var(--dim)}
+    .b-high{background:rgba(63,185,80,0.15);color:var(--green)}
+    .b-med{background:rgba(210,153,34,0.15);color:var(--orange)}
+    .b-low{background:rgba(248,81,73,0.15);color:var(--red)}
+    .b-critical{background:rgba(248,81,73,0.25);color:var(--red);font-weight:700}
+    .b-security{background:rgba(248,81,73,0.2);color:#ff7b72}
+    .b-perf{background:rgba(247,120,186,0.15);color:var(--pink)}
+    .scrollable{max-height:400px;overflow-y:auto}
+    .empty{text-align:center;color:var(--dim);padding:3rem 1rem;font-style:italic}
+    .highlight{background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.15);border-radius:8px;padding:0.8rem;margin-top:0.8rem;font-size:0.85rem;color:var(--dim)}
+    .highlight strong{color:var(--text)}
+    .period-list{max-height:500px;overflow-y:auto}
+    .period-item{padding:0.5rem 0.8rem;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;transition:background 0.15s}
+    .period-item:hover{background:rgba(88,166,255,0.08)}
+    .period-item.active{background:rgba(88,166,255,0.12);color:var(--accent)}
+    .period-item .count{font-size:0.75rem;color:var(--dim);background:var(--card2);padding:0.1rem 0.5rem;border-radius:10px}
+    /* Executive banner */
+    .exec-banner{background:linear-gradient(135deg,#1a1e2e 0%,#0d1117 100%);border:1px solid var(--border);border-radius:12px;padding:1.5rem 2rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:2rem;flex-wrap:wrap}
+    .exec-banner .big-stat{text-align:center;min-width:120px}
+    .exec-banner .big-stat .val{font-size:2.2rem;font-weight:800}
+    .exec-banner .big-stat .lbl{font-size:0.75rem;color:var(--dim)}
+    .exec-banner .divider{width:1px;height:60px;background:var(--border)}
+    .exec-banner .context{flex:1;font-size:0.88rem;color:var(--dim);line-height:1.7}
+    .exec-banner .context strong{color:var(--text)}
+    /* Issue cards */
+    .issue-card{border:1px solid var(--border);border-radius:8px;padding:0.8rem 1rem;margin-bottom:0.5rem;background:var(--card2);transition:border-color 0.2s}
+    .issue-card:hover{border-color:rgba(88,166,255,0.3)}
+    .issue-card .ic-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem}
+    .issue-card .ic-title{font-size:0.85rem;font-weight:600}
+    .issue-card .ic-detail{font-size:0.78rem;color:var(--dim);line-height:1.6}
+    .issue-card .ic-scope{font-size:0.72rem;color:var(--accent)}
+    /* Milestone */
+    .milestone{display:flex;gap:1rem;padding:0.8rem 0;border-bottom:1px solid rgba(48,54,61,0.3)}
+    .milestone:last-child{border-bottom:none}
+    .ms-date{min-width:70px;font-size:0.8rem;color:var(--dim);font-weight:600}
+    .ms-dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex-shrink:0}
+    .ms-content{flex:1}
+    .ms-title{font-size:0.88rem;font-weight:600}
+    .ms-detail{font-size:0.78rem;color:var(--dim);margin-top:0.2rem}
+    /* Weekly compliance */
+    .week-bar{display:flex;align-items:center;gap:0.8rem;padding:0.5rem 0;border-bottom:1px solid rgba(48,54,61,0.3)}
+    .week-bar .wb-label{min-width:80px;font-size:0.82rem}
+    .week-bar .wb-bar-bg{flex:1;height:24px;background:var(--card2);border-radius:4px;overflow:hidden;position:relative}
+    .week-bar .wb-bar{height:100%;border-radius:4px;transition:width 0.5s}
+    .week-bar .wb-target{position:absolute;left:0;top:0;height:100%;border-right:2px dashed var(--dim);opacity:0.5}
+    .week-bar .wb-val{min-width:50px;text-align:right;font-size:0.85rem;font-weight:600}
+    @media print{
+      body{background:#fff;color:#1a1a1a}
+      .topbar{position:static;background:#fff;border-bottom:2px solid #000}
+      .card{border-color:#ddd;background:#f9f9f9}
+      .exec-banner{background:#f0f3f6}
+      :root{--bg:#fff;--card:#f6f8fa;--card2:#eef1f5;--border:#d0d7de;--text:#1a1a1a;--dim:#656d76;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--orange:#9a6700;--purple:#8250df;--pink:#bf3989;--cyan:#0e8a7b}
+    }
+  </style>
+</head>
+<body>
+<div class="topbar">
+  <h1>DobackSoft V3 — Engineering Dashboard</h1>
+  <div class="sep"></div>
+  <div class="tabs">
+    <div class="tab active" data-mode="daily" onclick="setMode('daily')">Diario</div>
+    <div class="tab" data-mode="weekly" onclick="setMode('weekly')">Semanal</div>
+    <div class="tab" data-mode="monthly" onclick="setMode('monthly')">Mensual</div>
+    <div class="tab" data-mode="overview" onclick="setMode('overview')">Overview</div>
+  </div>
+  <div class="date-nav">
+    <button onclick="navPrev()" title="Anterior (←)">&larr;</button>
+    <div class="date-label" id="dateLabel">—</div>
+    <button onclick="navNext()" title="Siguiente (→)">&rarr;</button>
+    <button onclick="navToday()" style="margin-left:0.5rem">Hoy</button>
+  </div>
+</div>
+<div class="main">
+  <!-- Executive Banner -->
+  <div id="execBanner" class="exec-banner"></div>
+  <!-- KPIs -->
+  <div class="kpi-strip" id="kpiStrip"></div>
+  <!-- Row 1: Activity + Period list -->
+  <div class="grid g23" style="margin-bottom:1rem">
+    <div class="card"><h3>Actividad</h3><div class="chart-box"><canvas id="activityChart"></canvas></div></div>
+    <div class="card"><h3 id="periodListTitle">Períodos</h3><div class="period-list" id="periodList"></div></div>
+  </div>
+  <!-- Row 2: Weekly Hours Compliance (only in weekly/overview) -->
+  <div class="card" style="margin-bottom:1rem" id="weeklyComplianceCard">
+    <h3>Jornada Semanal — 40h</h3>
+    <div class="grid g23">
+      <div id="weeklyCompliance"></div>
+      <div class="chart-box"><canvas id="weeklyChart"></canvas></div>
+    </div>
+  </div>
+  <!-- Row 3: Verified Hours -->
+  <div class="card" style="margin-bottom:1rem">
+    <h3>Horas Verificadas — 3 Señales Cruzadas</h3>
+    <div id="signalSummary"></div>
+    <div class="grid g23" style="margin-top:0.5rem">
+      <div class="scrollable" id="hoursTable" style="max-height:450px"></div>
+      <div><div class="chart-box"><canvas id="signalsChart"></canvas></div><div id="confidenceInfo" style="margin-top:0.5rem"></div></div>
+    </div>
+  </div>
+  <!-- Row 4: Types + Scopes + Hourly -->
+  <div class="grid g3" style="margin-bottom:1rem">
+    <div class="card"><h3>Por Tipo</h3><div class="chart-box"><canvas id="typesChart"></canvas></div></div>
+    <div class="card"><h3>Por Módulo</h3><div class="chart-box"><canvas id="scopesChart"></canvas></div></div>
+    <div class="card"><h3>Distribución Horaria</h3><div class="chart-box"><canvas id="hourChart"></canvas></div></div>
+  </div>
+  <!-- Row 5: Top Issues Detected + Top Features -->
+  <div class="grid g2" style="margin-bottom:1rem">
+    <div class="card"><h3>Top Problemas Detectados y Resueltos</h3><div class="scrollable" id="topIssues" style="max-height:600px"></div></div>
+    <div class="card"><h3>Top Mejoras y Nuevas Funcionalidades</h3><div class="scrollable" id="topFeatures" style="max-height:600px"></div></div>
+  </div>
+  <!-- Row 6: Key Milestones Timeline -->
+  <div class="card" style="margin-bottom:1rem">
+    <h3>Hitos Clave</h3>
+    <div id="milestones" style="max-height:500px;overflow-y:auto"></div>
+  </div>
+  <!-- Row 7: Claude + What was done -->
+  <div class="grid g2" style="margin-bottom:1rem">
+    <div class="card"><h3>Claude Code — Uso de IA</h3><div class="chart-box"><canvas id="claudeChart"></canvas></div><div id="claudeInfo"></div></div>
+    <div class="card"><h3>Resumen de Actividad</h3><div id="narrativeContent" style="max-height:500px;overflow-y:auto"></div></div>
+  </div>
+  <!-- Row 8: PRs + Commits -->
+  <div class="grid g2" style="margin-bottom:1rem">
+    <div class="card"><h3>Pull Requests</h3><div class="scrollable" id="prTable"></div></div>
+    <div class="card"><h3>Detalle de Commits</h3><div class="scrollable" id="commitTable"></div></div>
+  </div>
+  <div style="text-align:center;padding:1.5rem;color:var(--dim);font-size:0.78rem">
+    DobackSoft V3 Engineering Dashboard · Generado: <span id="genDate"></span> · <code>node scripts/generate-dashboard.mjs --open</code>
+  </div>
+</div>
+
+<script>
+/*__DATA__*/
+
+let currentMode='daily', currentKey=null, charts={};
+const monthNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const dayNames=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const typeColorMap={fix:'#f85149',feat:'#3fb950',docs:'#58a6ff',test:'#bc8cff',chore:'#8b949e',refactor:'#d29922',perf:'#f778ba',other:'#39d2c0',merge:'#d29922'};
+const badgeMap={fix:'b-fix',feat:'b-feat',docs:'b-docs',test:'b-test',chore:'b-chore',refactor:'b-chore',perf:'b-feat',other:'b-other'};
+const confColors={high:'var(--green)',medium:'var(--orange)',low:'var(--red)'};
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function num(n){return typeof n==='number'?n.toLocaleString('es-ES'):n}
+function getKeys(mode){
+  if(mode==='daily')return Object.keys(DATA.daily).sort();
+  if(mode==='weekly')return Object.keys(DATA.weekly).sort();
+  if(mode==='monthly')return Object.keys(DATA.monthly).sort();
+  return['all'];
+}
+function getAgg(mode,key){
+  if(mode==='daily')return DATA.daily[key]||{};
+  if(mode==='weekly')return DATA.weekly[key]||{};
+  if(mode==='monthly')return DATA.monthly[key]||{};
+  const all={commits:0,merges:0,files:0,ins:0,del:0,hours:0,daysActive:0,types:{},scopes:{}};
+  for(const d of Object.values(DATA.daily)){
+    all.commits+=d.commits;all.merges+=d.merges;all.files+=d.files;all.ins+=d.ins;all.del+=d.del;all.hours+=d.hours;
+    for(const[t,v]of Object.entries(d.types||{}))all.types[t]=(all.types[t]||0)+v;
+    for(const[s,v]of Object.entries(d.scopes||{}))all.scopes[s]=(all.scopes[s]||0)+v;
+  }
+  all.daysActive=Object.keys(DATA.daily).length;
+  return all;
+}
+function getCommits(mode,key){
+  if(mode==='overview')return DATA.commits;
+  if(mode==='daily')return DATA.commits.filter(c=>c.d===key);
+  if(mode==='weekly'){const e=endOfWeek(key);return DATA.commits.filter(c=>c.d>=key&&c.d<=e)}
+  if(mode==='monthly')return DATA.commits.filter(c=>c.d.startsWith(key));
+  return[];
+}
+function getPRs(mode,key){
+  if(mode==='overview')return DATA.prs;
+  if(mode==='daily')return DATA.prs.filter(p=>p.date===key);
+  if(mode==='weekly'){const e=endOfWeek(key);return DATA.prs.filter(p=>p.date>=key&&p.date<=e)}
+  if(mode==='monthly')return DATA.prs.filter(p=>p.date.startsWith(key));
+  return[];
+}
+function getClaude(mode,key){
+  if(mode==='overview')return DATA.claude.daily;
+  if(mode==='daily')return DATA.claude.daily.filter(d=>d.date===key);
+  if(mode==='weekly'){const e=endOfWeek(key);return DATA.claude.daily.filter(d=>d.date>=key&&d.date<=e)}
+  if(mode==='monthly')return DATA.claude.daily.filter(d=>d.date.startsWith(key));
+  return[];
+}
+function getDaysInRange(mode,key){
+  const allD=Object.keys(DATA.daily).sort();
+  if(mode==='overview')return allD;
+  if(mode==='daily')return DATA.daily[key]?[key]:[];
+  if(mode==='weekly'){const e=endOfWeek(key);return allD.filter(d=>d>=key&&d<=e)}
+  if(mode==='monthly')return allD.filter(d=>d.startsWith(key));
+  return[];
+}
+function endOfWeek(key){const s=new Date(key+'T12:00:00');s.setDate(s.getDate()+6);return s.toISOString().slice(0,10)}
+function formatKey(mode,key){
+  if(mode==='overview')return'Todo el Período';
+  if(mode==='daily'){const d=new Date(key+'T12:00:00');return`${dayNames[d.getDay()]} ${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`}
+  if(mode==='weekly'){const m=new Date(key+'T12:00:00'),s=new Date(m);s.setDate(m.getDate()+6);return`Semana ${m.getDate()} ${monthNames[m.getMonth()]} — ${s.getDate()} ${monthNames[s.getMonth()]}`}
+  if(mode==='monthly'){const[y,mo]=key.split('-');return`${monthNames[+mo-1]} ${y}`}
+  return key;
+}
+function destroyCharts(){for(const c of Object.values(charts)){if(c&&c.destroy)c.destroy()}charts={}}
+Chart.defaults.color='#8b949e';Chart.defaults.borderColor='#30363d';Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderExecBanner(agg, commits){
+  const el=document.getElementById('execBanner');
+  const totalH=typeof agg.hours==='number'?agg.hours:getDaysInRange(currentMode,currentKey).reduce((s,d)=>s+(DATA.daily[d]?.hours||0),0);
+  const weeks=(totalH/40).toFixed(1);
+  const days=getDaysInRange(currentMode,currentKey).length;
+  const fixes=commits.filter(c=>c.type==='fix').length;
+  const feats=commits.filter(c=>c.type==='feat').length;
+  const securityFixes=commits.filter(c=>c.msg.toLowerCase().includes('security')||c.msg.toLowerCase().includes('audit')).length;
+
+  el.innerHTML=`
+    <div class="big-stat"><div class="val" style="color:var(--green)">${totalH.toFixed?totalH.toFixed(1):totalH}h</div><div class="lbl">Horas Verificadas</div></div>
+    <div class="divider"></div>
+    <div class="big-stat"><div class="val" style="color:var(--accent)">${weeks}</div><div class="lbl">Semanas (a 40h)</div></div>
+    <div class="divider"></div>
+    <div class="big-stat"><div class="val" style="color:var(--purple)">${commits.length}</div><div class="lbl">Commits</div></div>
+    <div class="divider"></div>
+    <div class="context">
+      <strong>${fixes}</strong> problemas detectados y resueltos · <strong>${feats}</strong> features nuevas · <strong>${securityFixes}</strong> fixes de seguridad/auditoría<br>
+      <strong>${num(agg.ins||0)}</strong> líneas agregadas · <strong>${num(agg.del||0)}</strong> líneas eliminadas · <strong>${days}</strong> días activos
+    </div>`;
+}
+
+function renderKPIs(agg, claudeData, filteredPRs){
+  const el=document.getElementById('kpiStrip');
+  const totalH=typeof agg.hours==='number'?agg.hours:getDaysInRange(currentMode,currentKey).reduce((s,d)=>s+(DATA.daily[d]?.hours||0),0);
+  const daysActive=agg.daysActive||(currentMode==='daily'?1:getDaysInRange(currentMode,currentKey).length);
+  const clMsgs=claudeData.reduce((s,d)=>s+d.msgs,0);
+  let html=`
+    <div class="kpi"><div class="v">${num(agg.commits||0)}</div><div class="l">Commits</div></div>
+    <div class="kpi g"><div class="v">${totalH.toFixed?totalH.toFixed(1):totalH}h</div><div class="l">Horas Verificadas</div></div>
+    <div class="kpi o"><div class="v">${daysActive}</div><div class="l">Días Activos</div></div>
+    <div class="kpi p"><div class="v">${num(agg.ins||0)}</div><div class="l">Líneas +</div></div>
+    <div class="kpi r"><div class="v">${num(agg.del||0)}</div><div class="l">Líneas -</div></div>
+    <div class="kpi pk"><div class="v">${num(agg.files||0)}</div><div class="l">Archivos</div></div>`;
+  if(clMsgs>0)html+=`<div class="kpi c"><div class="v">${num(clMsgs)}</div><div class="l">Msgs Claude</div></div>`;
+  if(filteredPRs.length>0)html+=`<div class="kpi"><div class="v">${filteredPRs.length}</div><div class="l">PRs</div></div>`;
+  el.innerHTML=html;
+}
+
+function renderWeeklyCompliance(){
+  const card=document.getElementById('weeklyComplianceCard');
+  const el=document.getElementById('weeklyCompliance');
+  const ctx=document.getElementById('weeklyChart');
+
+  // Show for weekly, monthly, overview
+  if(currentMode==='daily'){card.style.display='none';return}
+  card.style.display='';
+
+  const weekKeys=Object.keys(DATA.weekly).sort();
+  const TARGET=40;
+
+  // Bars
+  let html='';
+  let totalH=0,totalWeeks=weekKeys.length;
+  for(const wk of weekKeys){
+    const w=DATA.weekly[wk];
+    const pct=Math.min(w.hours/TARGET*100,150);
+    const over=w.hours>=TARGET;
+    const color=over?'var(--green)':w.hours>=30?'var(--orange)':'var(--red)';
+    totalH+=w.hours;
+    html+=`<div class="week-bar">
+      <div class="wb-label">${wk.slice(5)}</div>
+      <div class="wb-bar-bg">
+        <div class="wb-bar" style="width:${Math.min(pct,100)}%;background:${color}"></div>
+        <div class="wb-target" style="width:${100/1.5}%"></div>
+      </div>
+      <div class="wb-val" style="color:${color}">${w.hours}h</div>
+    </div>`;
+  }
+  const avgH=totalWeeks>0?(totalH/totalWeeks).toFixed(1):0;
+  html+=`<div class="highlight" style="margin-top:0.8rem">
+    <strong>Promedio: ${avgH}h/semana</strong> · Target: ${TARGET}h · Total: ${totalH.toFixed(1)}h en ${totalWeeks} semanas
+    ${+avgH>=TARGET?`<br><span style="color:var(--green)">Cumplimiento de jornada alcanzado</span>`:''}
+  </div>`;
+  el.innerHTML=html;
+
+  // Chart
+  charts.weekly=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:weekKeys.map(w=>w.slice(5)),
+      datasets:[
+        {label:'Horas',data:weekKeys.map(w=>DATA.weekly[w].hours),backgroundColor:weekKeys.map(w=>DATA.weekly[w].hours>=TARGET?'#3fb95070':'#d2992270'),borderRadius:4},
+        {label:'40h target',data:weekKeys.map(()=>TARGET),type:'line',borderColor:'var(--dim)',borderDash:[5,5],pointRadius:0,borderWidth:1,fill:false}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Horas/Semana vs 40h'}},scales:{y:{beginAtZero:true,max:Math.max(60,...weekKeys.map(w=>DATA.weekly[w].hours))+5}}}
+  });
+}
+
+function renderPeriodList(){
+  const el=document.getElementById('periodList');
+  const title=document.getElementById('periodListTitle');
+  const keys=getKeys(currentMode);
+  if(currentMode==='overview'){title.textContent='Resumen General';el.innerHTML='<div class="empty">Vista completa del período</div>';return}
+  title.textContent={daily:'Días',weekly:'Semanas',monthly:'Meses'}[currentMode]||'Períodos';
+  el.innerHTML=keys.map(k=>{
+    const agg=getAgg(currentMode,k);
+    const label=currentMode==='daily'?k:(currentMode==='weekly'?`Sem ${k}`:formatKey('monthly',k));
+    return`<div class="period-item ${k===currentKey?'active':''}" onclick="selectKey('${k}')"><span>${label}</span><span class="count">${agg.commits||0}c · ${(agg.hours||0).toFixed?agg.hours.toFixed(1):agg.hours}h</span></div>`;
+  }).reverse().join('');
+}
+
+function renderActivityChart(){
+  const ctx=document.getElementById('activityChart');
+  const days=getDaysInRange(currentMode,currentKey);
+  if(currentMode==='daily'||days.length<=1){
+    const commits=getCommits(currentMode,currentKey);
+    const hourly=Array(24).fill(0);for(const c of commits)hourly[c.hr]++;
+    charts.activity=new Chart(ctx,{type:'bar',data:{labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+':00'),datasets:[{label:'Commits',data:hourly,backgroundColor:hourly.map(v=>v>=5?'#f8514990':v>=2?'#d2992290':'#58a6ff60'),borderRadius:3,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Commits por Hora'}},scales:{y:{beginAtZero:true}}}});
+    return;
+  }
+  charts.activity=new Chart(ctx,{type:'bar',data:{labels:days.map(d=>d.slice(5)),datasets:[{label:'Commits',data:days.map(d=>(DATA.daily[d]||{}).commits||0),backgroundColor:'#58a6ff70',borderColor:'#58a6ff',borderWidth:1,yAxisID:'y'},{label:'Horas',data:days.map(d=>(DATA.daily[d]||{}).hours||0),type:'line',borderColor:'#3fb950',backgroundColor:'#3fb95020',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#3fb950',yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{title:{display:true,text:'Actividad Diaria'}},scales:{y:{position:'left',title:{display:true,text:'Commits'},beginAtZero:true},y1:{position:'right',title:{display:true,text:'Horas'},grid:{drawOnChartArea:false},beginAtZero:true}}}});
+}
+
+function renderTypesChart(agg){
+  const ctx=document.getElementById('typesChart');
+  const types=Object.entries(agg.types||{}).sort((a,b)=>b[1]-a[1]);
+  if(!types.length)return;
+  charts.types=new Chart(ctx,{type:'doughnut',data:{labels:types.map(([t,v])=>`${t} (${v})`),datasets:[{data:types.map(([,v])=>v),backgroundColor:types.map(([t])=>typeColorMap[t]||'#484f58'),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}}}}});
+}
+
+function renderScopesChart(agg){
+  const ctx=document.getElementById('scopesChart');
+  const scopes=Object.entries(agg.scopes||{}).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  if(!scopes.length)return;
+  charts.scopes=new Chart(ctx,{type:'bar',data:{labels:scopes.map(([s])=>s),datasets:[{label:'Commits',data:scopes.map(([,v])=>v),backgroundColor:'#58a6ff60',borderWidth:0,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
+}
+
+function renderHourChart(){
+  const ctx=document.getElementById('hourChart');
+  const commits=getCommits(currentMode,currentKey);
+  const hourly=Array(24).fill(0);for(const c of commits)hourly[c.hr]++;
+  charts.hour=new Chart(ctx,{type:'bar',data:{labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+'h'),datasets:[{label:'Commits',data:hourly,backgroundColor:hourly.map(v=>v>=10?'#f8514990':v>=5?'#d2992290':'#58a6ff50'),borderWidth:0,borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+}
+
+function renderHoursTable(){
+  const el=document.getElementById('hoursTable');
+  const summary=document.getElementById('signalSummary');
+  const confInfo=document.getElementById('confidenceInfo');
+  const days=getDaysInRange(currentMode,currentKey);
+  if(!days.length){el.innerHTML='<div class="empty">Sin datos</div>';summary.innerHTML='';confInfo.innerHTML='';return}
+  const ss=DATA.signalSummary||{};
+  if(currentMode==='overview'&&ss.gitPoints){
+    summary.innerHTML=`<div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.85rem;margin-bottom:0.5rem">
+      <div><span style="color:var(--green);font-weight:700">${ss.gitPoints}</span> <span style="color:var(--dim)">Git</span></div>
+      <div><span style="color:var(--accent);font-weight:700">${ss.claudePoints}</span> <span style="color:var(--dim)">Claude</span></div>
+      <div><span style="color:var(--purple);font-weight:700">${ss.snapPoints}</span> <span style="color:var(--dim)">Snapshots</span></div>
+      <div style="margin-left:auto"><span style="color:var(--cyan);font-weight:700">${ss.totalVerifiedHours}h</span> verificadas</div>
+    </div>`;
+  }else{summary.innerHTML=''}
+  const methodLabels={'full-day':'Jornada completa','multi-signal':'Multi-señal','weekday-min':'Mín. laboral','span':'Span','single-signal':'Señal única','unknown':'—'};
+  let totalH=0,totalC=0,totalSig=0,highD=0,medD=0,lowD=0;
+  const rows=days.map(d=>{
+    const dd=DATA.daily[d];if(!dd)return'';
+    totalH+=dd.hours;totalC+=dd.commits;totalSig+=(dd.signals||0);
+    const conf=dd.confidence||'low';
+    if(conf==='high')highD++;else if(conf==='medium')medD++;else lowD++;
+    return`<tr>
+      <td>${d} <span style="color:var(--dim);font-size:0.7rem">${dd.dow||''}</span></td>
+      <td class="num">${dd.firstCommit||'—'}</td><td class="num">${dd.lastCommit||'—'}</td>
+      <td class="num">${dd.commits}</td>
+      <td class="num" style="font-size:0.73rem"><span style="color:var(--green)">${dd.git||0}</span>/<span style="color:var(--accent)">${dd.claude||0}</span>/<span style="color:var(--purple)">${dd.snaps||0}</span></td>
+      <td class="num"><span style="color:${confColors[conf]}">&#9679;</span> <span style="font-size:0.7rem;color:var(--dim)">${methodLabels[dd.method]||''}</span></td>
+      <td class="num" style="font-weight:700">${dd.hours}h</td>
+    </tr>`;
+  }).join('');
+  el.innerHTML=`<table><thead><tr><th>Fecha</th><th class="num">Inicio</th><th class="num">Fin</th><th class="num">Commits</th><th class="num">G/C/S</th><th class="num">Confianza</th><th class="num">Horas</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="border-top:2px solid var(--accent)"><th>TOTAL</th><th></th><th></th><th class="num">${totalC}</th><th class="num">${totalSig}</th><th></th><th class="num" style="font-weight:700;font-size:1rem">${totalH.toFixed(1)}h</th></tr></tfoot></table>`;
+  confInfo.innerHTML=`<div style="font-size:0.78rem;line-height:1.8">
+    <div><span style="color:var(--green)">&#9679;</span> <strong>${highD}</strong> alta · <span style="color:var(--orange)">&#9679;</span> <strong>${medD}</strong> media · <span style="color:var(--red)">&#9675;</span> <strong>${lowD}</strong> baja</div>
+    <div class="highlight" style="font-size:0.75rem">Git commits + Claude messages + Session snapshots. Laboral 08-15+ → mín 7h. 5+ señales 2+ fuentes → mín 6h. Cap 16h.</div>
+  </div>`;
+  // Signals chart
+  const sigCtx=document.getElementById('signalsChart');
+  if(days.length>1){
+    charts.signals=new Chart(sigCtx,{type:'bar',data:{labels:days.map(d=>d.slice(5)),datasets:[
+      {label:'Git',data:days.map(d=>(DATA.daily[d]||{}).git||0),backgroundColor:'#3fb95070',stack:'s'},
+      {label:'Claude',data:days.map(d=>(DATA.daily[d]||{}).claude||0),backgroundColor:'#58a6ff70',stack:'s'},
+      {label:'Snaps',data:days.map(d=>(DATA.daily[d]||{}).snaps||0),backgroundColor:'#bc8cff70',stack:'s'},
+      {label:'Horas',data:days.map(d=>(DATA.daily[d]||{}).hours||0),type:'line',borderColor:'#39d2c0',backgroundColor:'#39d2c020',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#39d2c0',yAxisID:'y1'}
+    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{stacked:true,beginAtZero:true},y1:{position:'right',grid:{drawOnChartArea:false},beginAtZero:true}}}});
+  }
+}
+
+function renderTopIssues(commits){
+  const el=document.getElementById('topIssues');
+  const fixes=commits.filter(c=>c.type==='fix');
+  if(!fixes.length){el.innerHTML='<div class="empty">Sin fixes en este período</div>';return}
+
+  // Categorize fixes
+  const categories=[
+    {key:'security',label:'Seguridad',color:'var(--red)',match:c=>/(security|auth|csrf|injection|secret|password|token|hardcoded)/i.test(c.msg)},
+    {key:'audit',label:'Auditoría',color:'var(--orange)',match:c=>/(audit|finding|critical|sprint|close.*finding)/i.test(c.msg)},
+    {key:'types',label:'Type Safety',color:'var(--purple)',match:c=>/(type|any|strict|typescript|tsc)/i.test(c.msg)},
+    {key:'docker',label:'Docker / CI',color:'var(--cyan)',match:c=>/(docker|ci|build|prisma.*generate|npm|package-lock)/i.test(c.msg)},
+    {key:'perf',label:'Performance',color:'var(--pink)',match:c=>/(N\+1|perf|query|cache|precomputed)/i.test(c.msg)},
+    {key:'data',label:'Integridad de Datos',color:'var(--accent)',match:c=>/(cascade|multi-tenant|orgId|organizationId|data layer)/i.test(c.msg)},
+    {key:'infra',label:'Infraestructura',color:'var(--dim)',match:c=>/(route|mount|deploy|migration|cron|redis|worker)/i.test(c.msg)},
+  ];
+
+  let html='';
+  const used=new Set();
+  for(const cat of categories){
+    const items=fixes.filter(c=>!used.has(c.h)&&cat.match(c));
+    if(!items.length)continue;
+    items.forEach(c=>used.add(c.h));
+    html+=`<div style="margin-bottom:1rem">
+      <div style="font-size:0.82rem;font-weight:600;color:${cat.color};margin-bottom:0.4rem">${cat.label} (${items.length})</div>`;
+    for(const c of items.slice(0,8)){
+      const clean=c.msg.replace(/^[^:]+:\s*/,'');
+      html+=`<div class="issue-card">
+        <div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-fix">RESUELTO</span></div>
+        <div class="ic-detail">${c.d} · <span class="ic-scope">${c.scope||'general'}</span> · +${c.ins} -${c.del}</div>
+      </div>`;
+    }
+    if(items.length>8)html+=`<div style="font-size:0.75rem;color:var(--dim);padding:0.3rem 0">...y ${items.length-8} más</div>`;
+    html+=`</div>`;
+  }
+  // Uncategorized
+  const uncategorized=fixes.filter(c=>!used.has(c.h));
+  if(uncategorized.length){
+    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--dim);margin-bottom:0.4rem">Otros Fixes (${uncategorized.length})</div>`;
+    for(const c of uncategorized.slice(0,5)){
+      const clean=c.msg.replace(/^[^:]+:\s*/,'');
+      html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-fix">RESUELTO</span></div><div class="ic-detail">${c.d} · ${c.scope||'general'}</div></div>`;
+    }
+    if(uncategorized.length>5)html+=`<div style="font-size:0.75rem;color:var(--dim);padding:0.3rem 0">...y ${uncategorized.length-5} más</div>`;
+    html+=`</div>`;
+  }
+  html+=`<div class="highlight"><strong>${fixes.length}</strong> problemas detectados y resueltos en total</div>`;
+  el.innerHTML=html;
+}
+
+function renderTopFeatures(commits){
+  const el=document.getElementById('topFeatures');
+  const feats=commits.filter(c=>c.type==='feat');
+  const tests=commits.filter(c=>c.type==='test');
+  const docs=commits.filter(c=>c.type==='docs');
+  if(!feats.length&&!tests.length&&!docs.length){el.innerHTML='<div class="empty">Sin features en este período</div>';return}
+
+  let html='';
+  if(feats.length){
+    // Group by scope
+    const byScope={};
+    for(const c of feats){const s=c.scope||'general';if(!byScope[s])byScope[s]=[];byScope[s].push(c)}
+    for(const[scope,items]of Object.entries(byScope).sort((a,b)=>b[1].length-a[1].length)){
+      html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--green);margin-bottom:0.4rem">${scope} (${items.length})</div>`;
+      for(const c of items){
+        const clean=c.msg.replace(/^[^:]+:\s*/,'');
+        html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-feat">NUEVO</span></div><div class="ic-detail">${c.d} · +${c.ins} -${c.del} · ${c.f} archivos</div></div>`;
+      }
+      html+=`</div>`;
+    }
+  }
+  if(tests.length){
+    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--purple);margin-bottom:0.4rem">Testing (${tests.length})</div>`;
+    for(const c of tests){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>70?clean.slice(0,67)+'...':clean)}</span><span class="badge b-test">TEST</span></div><div class="ic-detail">${c.d}</div></div>`}
+    html+=`</div>`;
+  }
+  if(docs.length){
+    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--accent);margin-bottom:0.4rem">Documentación (${docs.length})</div>`;
+    for(const c of docs){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>70?clean.slice(0,67)+'...':clean)}</span><span class="badge b-docs">DOC</span></div><div class="ic-detail">${c.d}</div></div>`}
+    html+=`</div>`;
+  }
+  html+=`<div class="highlight"><strong>${feats.length}</strong> features · <strong>${tests.length}</strong> tests · <strong>${docs.length}</strong> docs</div>`;
+  el.innerHTML=html;
+}
+
+function renderMilestones(commits){
+  const el=document.getElementById('milestones');
+  if(!commits.length){el.innerHTML='<div class="empty">Sin actividad</div>';return}
+  // Detect milestones: high-impact commits
+  const milestones=commits.filter(c=>{
+    const m=c.msg.toLowerCase();
+    return m.includes('critical')||m.includes('sprint')||m.includes('close')||m.includes('rewrite')||m.includes('live')||m.includes('command center')||m.includes('audit')||m.includes('dead code')||m.includes('24k')||m.includes('judgment')||m.includes('zero fail')||m.includes('v2 for')||(c.ins+c.del)>2000||m.includes('score')||m.includes('overhaul')||m.includes('foundation');
+  });
+  const colorFor=c=>{
+    const m=c.msg.toLowerCase();
+    if(m.includes('security')||m.includes('critical'))return'var(--red)';
+    if(m.includes('feat')||m.includes('feature')||m.includes('new'))return'var(--green)';
+    if(m.includes('audit'))return'var(--orange)';
+    if(m.includes('test'))return'var(--purple)';
+    return'var(--accent)';
+  };
+  let html='';
+  for(const c of milestones.slice(0,25)){
+    const clean=c.msg.replace(/^[^:]+:\s*/,'');
+    const col=colorFor(c);
+    html+=`<div class="milestone">
+      <div class="ms-date">${c.d.slice(5)}<br>${c.t}</div>
+      <div class="ms-dot" style="background:${col}"></div>
+      <div class="ms-content">
+        <div class="ms-title">${esc(clean)}</div>
+        <div class="ms-detail"><span class="badge ${badgeMap[c.type]||'b-other'}">${c.type}</span> ${c.scope?`<span class="badge b-chore">${c.scope}</span>`:''} +${num(c.ins)} -${num(c.del)}</div>
+      </div>
+    </div>`;
+  }
+  if(!milestones.length) html='<div class="empty">Sin hitos significativos en este período</div>';
+  el.innerHTML=html;
+}
+
+function renderClaudeChart(claudeData){
+  const ctx=document.getElementById('claudeChart');
+  const info=document.getElementById('claudeInfo');
+  if(!claudeData.length){info.innerHTML='<div class="empty" style="padding:1rem">Sin datos de Claude Code</div>';return}
+  const totalMsgs=claudeData.reduce((s,d)=>s+d.msgs,0);
+  const totalTools=claudeData.reduce((s,d)=>s+d.tools,0);
+  const totalSessions=claudeData.reduce((s,d)=>s+d.sessions,0);
+  if(claudeData.length>1){
+    charts.claude=new Chart(ctx,{type:'bar',data:{labels:claudeData.map(d=>d.date.slice(5)),datasets:[{label:'Mensajes',data:claudeData.map(d=>d.msgs),backgroundColor:'#58a6ff60'},{label:'Tool Calls',data:claudeData.map(d=>d.tools),backgroundColor:'#bc8cff60'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+  }
+  info.innerHTML=`<div style="margin-top:1rem">
+    <div class="kpi-strip" style="grid-template-columns:repeat(3,1fr)">
+      <div class="kpi"><div class="v" style="font-size:1.3rem">${num(totalMsgs)}</div><div class="l">Mensajes</div></div>
+      <div class="kpi g"><div class="v" style="font-size:1.3rem">${num(totalSessions)}</div><div class="l">Sesiones</div></div>
+      <div class="kpi p"><div class="v" style="font-size:1.3rem">${num(totalTools)}</div><div class="l">Tool Calls</div></div>
+    </div>
+    <div class="highlight" style="margin-top:0.5rem">Claude Code como copiloto de desarrollo — cada mensaje es una instrucción, cada tool call es una acción verificada (lectura, edición, ejecución).</div>
+  </div>`;
+}
+
+function renderNarrative(commits){
+  const el=document.getElementById('narrativeContent');
+  if(!commits.length){el.innerHTML='<div class="empty">Sin commits</div>';return}
+  const groups={fix:[],feat:[],docs:[],test:[],chore:[],other:[]};
+  for(const c of commits){const b=['fix','feat','docs','test'].includes(c.type)?c.type:(['chore','refactor','perf'].includes(c.type)?'chore':'other');groups[b].push(c)}
+  const sections=[{key:'fix',title:'Bugs Resueltos',color:'var(--red)'},{key:'feat',title:'Features',color:'var(--green)'},{key:'docs',title:'Documentación',color:'var(--accent)'},{key:'test',title:'Testing',color:'var(--purple)'},{key:'chore',title:'Mantenimiento',color:'var(--dim)'},{key:'other',title:'Otros',color:'var(--cyan)'}];
+  let html='';
+  for(const s of sections){
+    const items=groups[s.key];if(!items.length)continue;
+    html+=`<div style="margin-bottom:0.8rem"><strong style="color:${s.color}">${s.title} (${items.length})</strong><ul style="margin:0.2rem 0 0 1.2rem;font-size:0.82rem;line-height:1.8">`;
+    for(const c of items.slice(0,10)){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<li>${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</li>`}
+    if(items.length>10)html+=`<li style="color:var(--dim)">...y ${items.length-10} más</li>`;
+    html+=`</ul></div>`;
+  }
+  el.innerHTML=html;
+}
+
+function renderPRs(prs){
+  const el=document.getElementById('prTable');
+  if(!prs.length){el.innerHTML='<div class="empty">Sin PRs</div>';return}
+  const stateMap={MERGED:'b-merged',OPEN:'b-open',CLOSED:'b-closed'};
+  el.innerHTML=`<table><thead><tr><th>#</th><th>Título</th><th>Estado</th><th class="num">+</th><th class="num">-</th></tr></thead><tbody>${prs.map(p=>`<tr><td>${p.n}</td><td>${esc(p.title.length>50?p.title.slice(0,47)+'...':p.title)}</td><td><span class="badge ${stateMap[p.state]||'b-closed'}">${p.state}</span></td><td class="num" style="color:var(--green)">+${num(p.adds)}</td><td class="num" style="color:var(--red)">-${num(p.dels)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function renderCommits(commits){
+  const el=document.getElementById('commitTable');
+  if(!commits.length){el.innerHTML='<div class="empty">Sin commits</div>';return}
+  el.innerHTML=`<table><thead><tr><th>Hash</th><th>Hora</th><th>Tipo</th><th>Mensaje</th><th class="num">+</th><th class="num">-</th></tr></thead><tbody>${commits.map(c=>`<tr><td><code style="font-size:0.7rem">${c.h}</code></td><td>${c.d} ${c.t}</td><td><span class="badge ${badgeMap[c.type]||'b-other'}">${c.type}</span></td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.msg.length>65?c.msg.slice(0,62)+'...':c.msg)}</td><td class="num" style="color:var(--green)">+${c.ins}</td><td class="num" style="color:var(--red)">-${c.del}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN RENDER
+// ═══════════════════════════════════════════════════════════════════════════════
+function render(){
+  destroyCharts();
+  const agg=getAgg(currentMode,currentKey);
+  const commits=getCommits(currentMode,currentKey);
+  const filteredPRs=getPRs(currentMode,currentKey);
+  const claudeData=getClaude(currentMode,currentKey);
+  document.getElementById('dateLabel').textContent=formatKey(currentMode,currentKey);
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.mode===currentMode));
+  renderExecBanner(agg,commits);
+  renderKPIs(agg,claudeData,filteredPRs);
+  renderPeriodList();
+  renderActivityChart();
+  renderWeeklyCompliance();
+  renderHoursTable();
+  renderTypesChart(agg);
+  renderScopesChart(agg);
+  renderHourChart();
+  renderTopIssues(commits);
+  renderTopFeatures(commits);
+  renderMilestones(commits);
+  renderClaudeChart(claudeData);
+  renderNarrative(commits);
+  renderPRs(filteredPRs);
+  renderCommits(commits);
+}
+
+function setMode(mode){currentMode=mode;const keys=getKeys(mode);currentKey=mode==='overview'?'all':(keys[keys.length-1]||null);render()}
+function selectKey(key){currentKey=key;render()}
+function navPrev(){if(currentMode==='overview')return;const keys=getKeys(currentMode);const idx=keys.indexOf(currentKey);if(idx>0){currentKey=keys[idx-1];render()}}
+function navNext(){if(currentMode==='overview')return;const keys=getKeys(currentMode);const idx=keys.indexOf(currentKey);if(idx<keys.length-1){currentKey=keys[idx+1];render()}}
+function navToday(){
+  const today=new Date().toISOString().slice(0,10);
+  if(currentMode==='daily'){const k=getKeys('daily');currentKey=k.includes(today)?today:k[k.length-1]}
+  else if(currentMode==='weekly'){const d=new Date(),day=d.getDay(),m=new Date(d);m.setDate(d.getDate()-(day===0?6:day-1));const wk=m.toISOString().slice(0,10),k=getKeys('weekly');currentKey=k.includes(wk)?wk:k[k.length-1]}
+  else if(currentMode==='monthly'){const mk=today.slice(0,7),k=getKeys('monthly');currentKey=k.includes(mk)?mk:k[k.length-1]}
+  render();
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')navPrev();else if(e.key==='ArrowRight')navNext();else if(e.key==='1')setMode('daily');else if(e.key==='2')setMode('weekly');else if(e.key==='3')setMode('monthly');else if(e.key==='4')setMode('overview')});
+
+document.getElementById('genDate').textContent=DATA.generated.slice(0,16).replace('T',' ');
+const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
+</script>
+</body>
+</html>

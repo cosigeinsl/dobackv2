@@ -184,7 +184,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
-            const kpiResult = this.calculateAdvancedKPIs(vehicleStates, sessionData.stabilityEvents);
+            const kpiResult = this.calculateAdvancedKPIs(vehicleStates, sessionData.stabilityEvents as unknown as StabilityEventRaw[]);
 
             // 6. Agregar información del rango
             kpiResult.totalTiempo = this.calculateTotalTimeInRange(startDate, endDate, kpiResult.totalTiempo);
@@ -227,10 +227,10 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
-            const kpiResult = this.calculateAdvancedKPIs(vehicleStates, sessionData.stabilityEvents);
+            const kpiResult = this.calculateAdvancedKPIs(vehicleStates, sessionData.stabilityEvents as unknown as StabilityEventRaw[]);
 
             // 6. Calcular estadísticas adicionales para todo el tiempo
-            kpiResult.totalTiempo = this.calculateTotalTimeAllTime(sessions, kpiResult.totalTiempo);
+            kpiResult.totalTiempo = this.calculateTotalTimeAllTime(sessions as unknown as SessionRaw[], kpiResult.totalTiempo);
 
             logger.info(`[AdvancedKPI] KPI avanzado calculado exitosamente para vehículo ${vehicleId} - todo el tiempo`);
             return kpiResult;
@@ -386,7 +386,7 @@ export class AdvancedKPIService {
                 speed,
                 rotativo,
                 zone: zoneLabel,
-                zoneName: zoneResult?.name,
+                zoneName: zoneResult?.name ?? undefined,
                 speedLimit,
                 speedExceeded,
                 speedExceededBy

@@ -387,6 +387,54 @@ export class PostGISGeometryService {
     }
 
     /**
+     * BATCH N+1 FIX: Resuelve TODAS las geocercas que contienen cada punto GPS.
+     * Devuelve un mapa donde cada índice de punto tiene un array de IDs de geocercas que lo contienen.
+     * @returns Map<index, string[]> — array de geofenceIds que contienen el punto
+     */
+    async batchFindAllGeofencesForPoints(
+        points: Array<{ lat: number; lon: number }>,
+        organizationId: string
+    ): Promise<Map<number, string[]>> {
+        const result = new Map<number, string[]>();
+
+        if (points.length === 0) return result;
+
+        const lats = points.map(p => p.lat);
+        const lons = points.map(p => p.lon);
+
+        try {
+            const rows = await this.prisma.$queryRaw<Array<{ ord: number; geofenceId: string }>>`
+                SELECT (pts.ord - 1)::int AS ord, g.id AS "geofenceId"
+                FROM unnest(${lats}::float8[], ${lons}::float8[]) WITH ORDINALITY AS pts(lat, lon, ord)
+                JOIN "Geofence" g
+                  ON g."organizationId" = ${organizationId}
+                 AND g.enabled = true
+                 AND g.geometry_postgis IS NOT NULL
+                 AND ST_Contains(
+                     g.geometry_postgis,
+                     ST_SetSRID(ST_MakePoint(pts.lon, pts.lat), 4326)
+                 )
+            `;
+
+            for (const row of rows) {
+                const existing = result.get(row.ord) || [];
+                existing.push(row.geofenceId);
+                result.set(row.ord, existing);
+            }
+
+            for (let i = 0; i < points.length; i++) {
+                if (!result.has(i)) {
+                    result.set(i, []);
+                }
+            }
+        } catch (error) {
+            logger.error('[PostGIS] Error en batchFindAllGeofencesForPoints:', error);
+        }
+
+        return result;
+    }
+
+    /**
      * Encuentra zonas dentro de un radio de un punto
      */
     async findZonesInRadius(

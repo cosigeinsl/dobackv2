@@ -668,6 +668,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Diagnósticos', path: '/diagnostics', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Observabilidad', path: '/observability', icon: <ObservabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Estado del sistema', path: '/system-status', icon: <SystemStatusIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Panel de Operaciones', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {

@@ -77,7 +77,7 @@ export class GestorDeEventoService {
     }
 
     async listarCondiciones(filtros: Record<string, unknown> = {}) {
-        return prisma.gestorDeEvento.findMany({ where: filtros as Parameters<typeof prisma.gestorDeEvento.findMany>[0]['where'] });
+        return prisma.gestorDeEvento.findMany({ where: filtros as Prisma.GestorDeEventoWhereInput });
     }
 
     async evaluarCondiciones(datos: Record<string, unknown>, vehiculoId: string, sesionId?: string) {
@@ -95,9 +95,10 @@ export class GestorDeEventoService {
         });
 
         for (const condicion of condiciones) {
-            if (this.evaluarCondicion(condicion, datos)) {
-                await this.registrarEjecucion(condicion, datos, vehiculoId, sesionId);
-                await this.ejecutarAcciones(condicion, datos);
+            const condicionRecord = condicion as unknown as EventoRecord;
+            if (this.evaluarCondicion(condicionRecord, datos)) {
+                await this.registrarEjecucion(condicionRecord, datos, vehiculoId, sesionId);
+                await this.ejecutarAcciones(condicionRecord, datos);
             }
         }
     }
@@ -130,15 +131,15 @@ export class GestorDeEventoService {
             for (const evento of eventosAutomaticos) {
                 // Por ahora, simulamos que todos los eventos tienen autoEvaluate=true
                 // En el futuro, verificaremos: if (evento.autoEvaluate)
-
-                if (this.evaluarCondicionesEvento(evento, datos)) {
-                    await this.registrarEjecucionEvento(evento, datos, vehiculoId, sessionId);
-                    await this.ejecutarAccionesEvento(evento, datos);
+                const eventoRecord = evento as unknown as EventoRecord;
+                if (this.evaluarCondicionesEvento(eventoRecord, datos)) {
+                    await this.registrarEjecucionEvento(eventoRecord, datos, vehiculoId, sessionId);
+                    await this.ejecutarAccionesEvento(eventoRecord, datos);
                     eventosTriggerados++;
 
                     logger.info('Evento automático triggerado', {
-                        eventoId: evento.id,
-                        eventoName: evento.name,
+                        eventoId: eventoRecord.id,
+                        eventoName: eventoRecord.name,
                         sessionId,
                         vehiculoId
                     });
@@ -204,25 +205,27 @@ export class GestorDeEventoService {
      * Evalúa una condición individual
      */
     evaluarCondicionIndividual(condicion: CondicionRecord, datos: Record<string, unknown>): boolean {
-        const valor = datos[condicion.variable];
+        const valor = datos[condicion.variable ?? ''];
         if (valor === undefined || valor === null) return false;
 
         const valorNum = valor as number;
+        const val = condicion.value ?? 0;
+        const val2 = condicion.value2 ?? val;
         switch (condicion.operator) {
             case 'GREATER_THAN':
-                return valorNum > condicion.value;
+                return valorNum > val;
             case 'LESS_THAN':
-                return valorNum < condicion.value;
+                return valorNum < val;
             case 'EQUALS':
-                return valorNum === condicion.value;
+                return valorNum === val;
             case 'GREATER_THAN_OR_EQUAL':
-                return valorNum >= condicion.value;
+                return valorNum >= val;
             case 'LESS_THAN_OR_EQUAL':
-                return valorNum <= condicion.value;
+                return valorNum <= val;
             case 'NOT_EQUALS':
-                return valorNum !== condicion.value;
+                return valorNum !== val;
             case 'BETWEEN':
-                return valorNum >= condicion.value && valorNum <= (condicion.value2 || condicion.value);
+                return valorNum >= val && valorNum <= val2;
             default:
                 logger.warn('Operador no reconocido', { operator: condicion.operator });
                 return false;
@@ -335,28 +338,29 @@ export class GestorDeEventoService {
             } else {
                 resultado = evaluacion;
             }
-            ultimaUnion = c.union || null;
+            ultimaUnion = c.union ?? null;
         }
         return resultado;
     }
 
     evaluarExpresion(cond: CondicionRecord, datos: Record<string, unknown>): boolean {
-        const valor = datos[cond.variable];
+        const valor = datos[cond.variable ?? ''];
         if (valor === undefined) return false;
         const valorNum = valor as number;
+        const v = cond.valor ?? 0;
         switch (cond.operador) {
             case '>':
-                return valorNum > cond.valor;
+                return valorNum > v;
             case '<':
-                return valorNum < cond.valor;
+                return valorNum < v;
             case '==':
-                return valorNum === cond.valor;
+                return valorNum === v;
             case '>=':
-                return valorNum >= cond.valor;
+                return valorNum >= v;
             case '<=':
-                return valorNum <= cond.valor;
+                return valorNum <= v;
             case '!=':
-                return valorNum !== cond.valor;
+                return valorNum !== v;
             default:
                 return false;
         }
@@ -448,8 +452,8 @@ export class GestorDeEventoService {
                 isPredefined: eventoData.isPredefined,
                 autoEvaluate: eventoData.autoEvaluate,
                 logicOperator: eventoData.logicOperator,
-                createdById: cleanData.createdById,
-                organizationId: cleanData.organizationId,
+                createdById: cleanData.createdById ?? '',
+                organizationId: cleanData.organizationId ?? '',
                 updatedAt: new Date()
             };
 

@@ -118,7 +118,7 @@ export class ParkKPIController {
                 select: { id: true, name: true }
             });
 
-            const stats = [];
+            const stats: { parkId: string; parkName: string; latestKPI: unknown; totals: { totalClave2: number; totalClave5: number; totalEventsHigh: number; totalEventsModerate: number }; daysWithData: number }[] = [];
 
             for (const park of parks) {
                 const kpis = await prisma.parkKPI.findMany({

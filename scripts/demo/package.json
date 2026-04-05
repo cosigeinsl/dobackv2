@@ -5,7 +5,12 @@
   "main": "automated-demo.js",
   "scripts": {
     "demo": "node automated-demo.js",
-    "demo:headless": "node automated-demo.js --headless"
+    "demo:headless": "node automated-demo.js --headless",
+    "demo:full": "node full-platform-demo.js",
+    "demo:full:headless": "node full-platform-demo.js --headless",
+    "demo:core": "node full-platform-demo.js --section=core",
+    "demo:formacion": "node full-platform-demo.js --section=formacion",
+    "demo:training": "node full-platform-demo.js --section=training"
   },
   "keywords": [
     "demo",

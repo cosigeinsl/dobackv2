@@ -246,7 +246,7 @@ export class WebfleetReportController {
 
             const formattedReports = reports.map((report) => ({
                 id: report.id,
-                fileName: path.basename(report.filePath),
+                fileName: report.filePath ? path.basename(report.filePath) : '',
                 size: report.sizeBytes,
                 status: report.status,
                 createdAt: report.createdAt,
@@ -307,7 +307,7 @@ export class WebfleetReportController {
             }
 
             // Eliminar archivo físico si existe
-            if (fs.existsSync(report.filePath)) {
+            if (report.filePath && fs.existsSync(report.filePath)) {
                 try {
                     fs.unlinkSync(report.filePath);
                     logger.info('Archivo físico de reporte eliminado', {

@@ -363,7 +363,7 @@ export class IngestionController {
                         lastUpdate: lastUpdate.toISOString(),
                         alerts: alerts.map(alert => ({
                             id: alert.id,
-                            severity: alert.severity as IngestionStatus['alerts'][number]['severity'],
+                            severity: alert.severity as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
                             message: `Faltan archivos obligatorios: ${alert.missingFiles.join(', ')}`
                         }))
                     };

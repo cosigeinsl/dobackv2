@@ -169,7 +169,7 @@ export class BulkDataProcessorController {
                         vehicle = await prisma.vehicle.create({
                             data: {
                                 name: vehicleName,
-                                organizationId: req.user!.organizationId ?? undefined,
+                                organizationId: req.user!.organizationId!,
                                 userId: req.user!.id,
                                 model: 'Desconocido',
                                 licensePlate: 'Sin matrícula',

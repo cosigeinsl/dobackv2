@@ -245,7 +245,8 @@ router.get('/', async (req, res) => {
 // Generar nuevo reporte
 router.post('/generate', async (req, res) => {
     try {
-        const { organizationId, id: userId } = req.user!;
+        const { organizationId: rawOrgId, id: userId } = req.user!;
+        const organizationId = rawOrgId ?? undefined;
         const { templateId, parameters } = req.body;
 
         if (!templateId) {
@@ -258,7 +259,7 @@ router.post('/generate', async (req, res) => {
         // Crear registro de reporte
         const report = await prisma.report.create({
             data: {
-                organizationId: organizationId,
+                organizationId: organizationId!,
                 requestedById: userId,
                 params: parameters || {},
                 status: 'PENDING',
@@ -326,7 +327,8 @@ router.post('/generate', async (req, res) => {
 // Descargar reporte
 router.get('/:id/download', async (req, res) => {
     try {
-        const { organizationId } = req.user!;
+        const { organizationId: rawOrgId1 } = req.user!;
+        const organizationId = rawOrgId1 ?? undefined;
         const { id } = req.params;
 
         const report = await prisma.report.findFirst({
@@ -365,7 +367,8 @@ router.get('/:id/download', async (req, res) => {
 // Eliminar reporte
 router.delete('/:id', async (req, res) => {
     try {
-        const { organizationId } = req.user!;
+        const { organizationId: rawOrgId2 } = req.user!;
+        const organizationId = rawOrgId2 ?? undefined;
         const { id } = req.params;
 
         const report = await prisma.report.findFirst({
@@ -405,7 +408,8 @@ router.delete('/:id', async (req, res) => {
 // Obtener estadísticas de reportes
 router.get('/stats', async (req, res) => {
     try {
-        const { organizationId } = req.user!;
+        const { organizationId: rawOrgId3 } = req.user!;
+        const organizationId = rawOrgId3 ?? undefined;
 
         const stats = await prisma.report.groupBy({
             by: ['status'],
@@ -433,7 +437,7 @@ router.get('/stats', async (req, res) => {
                         if (!acc[stat.status]) {
                             acc[stat.status] = 0;
                         }
-                        acc[stat.status] += stat._count.id || 0;
+                        acc[stat.status] += (stat._count as { id?: number } | undefined)?.id ?? 0;
                         return acc;
                     }, {} as Record<string, number>)
                 }

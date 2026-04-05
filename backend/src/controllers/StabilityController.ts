@@ -764,7 +764,7 @@ export class StabilityController {
             const eventChangePercent = firstCritical > 0 ? (eventChange / firstCritical) * 100 : 0;
 
             // Generar hallazgos clave
-            const keyFindings = [];
+            const keyFindings: string[] = [];
             if (stabilityTrend === 'improving') {
                 keyFindings.push(`Mejora del ${scoreDiff.toFixed(1)}% en la puntuación de estabilidad`);
             } else if (stabilityTrend === 'declining') {
@@ -778,7 +778,7 @@ export class StabilityController {
             }
 
             // Generar recomendaciones
-            const recommendations = [];
+            const recommendations: string[] = [];
             if (avgStability < 70) {
                 recommendations.push('Revisar sistema de suspensión y amortiguadores');
                 recommendations.push('Verificar presión y estado de neumáticos');

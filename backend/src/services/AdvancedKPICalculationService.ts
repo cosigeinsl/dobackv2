@@ -143,7 +143,7 @@ export class AdvancedKPICalculationService {
             const vehicleStates = await this.calculateVehicleStates(sessionData, zones);
 
             // 6. Calcular KPIs
-            const kpiData = this.calculateKPIs(vehicleStates, sessionData.stabilityEvents, sessionData.speedViolations);
+            const kpiData = this.calculateKPIs(vehicleStates, sessionData.stabilityEvents, sessionData.speedViolations as Array<{ violationType: string; speed: number; speedLimit: number; excess: number; inPark: boolean; rotativoOn: boolean }>);
 
             // 7. Obtener y aplicar segmentos operacionales reales
             await this.applyOperationalSegments(sessions.map(s => s.id), kpiData);

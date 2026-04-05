@@ -27,6 +27,7 @@
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { generateSecureId } from '../utils/secureId';
 
 // ==================== TIPOS E INTERFACES ====================
 
@@ -251,18 +252,40 @@ export class OpenAIResponsesService {
                 hasPreviousResponse: !!params.previous_response_id
             });
 
-            const response = await client.responses.create({
-                model: params.model || this.defaultModel,
-                input: params.input,
-                instructions: params.instructions,
-                store: params.store === true, // Default false; only true when explicitly requested
-                include: params.include,
-                tools: params.tools,
-                text: params.text,
-                previous_response_id: params.previous_response_id,
-                reasoning_effort: params.reasoning_effort || 'medium',
-                verbosity: params.verbosity || 'medium'
-            } as unknown as Parameters<typeof client.responses.create>[0]);
+            const LLM_TIMEOUT_MS = 30_000;
+            const controller = new AbortController();
+            const timeoutHandle = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+
+            let response: Awaited<ReturnType<typeof client.responses.create>>;
+            try {
+                response = await client.responses.create({
+                    model: params.model || this.defaultModel,
+                    input: params.input,
+                    instructions: params.instructions,
+                    store: params.store === true, // Default false; only true when explicitly requested
+                    include: params.include,
+                    tools: params.tools,
+                    text: params.text,
+                    previous_response_id: params.previous_response_id,
+                    reasoning_effort: params.reasoning_effort || 'medium',
+                    verbosity: params.verbosity || 'medium',
+                    signal: controller.signal as Parameters<typeof client.responses.create>[0]['signal']
+                } as unknown as Parameters<typeof client.responses.create>[0]);
+            } catch (callError: unknown) {
+                const isAbort =
+                    (callError instanceof Error && callError.name === 'AbortError') ||
+                    (callError instanceof Error && callError.message?.toLowerCase().includes('abort'));
+                if (isAbort) {
+                    logger.error('OpenAI LLM call timed out after 30s', {
+                        model: params.model || this.defaultModel,
+                        endpoint: params.endpoint ?? 'unknown'
+                    });
+                    throw new Error('OpenAI LLM call timed out after 30 seconds. Please try again.');
+                }
+                throw callError;
+            } finally {
+                clearTimeout(timeoutHandle);
+            }
 
             // CostGuard: registrar request exitoso
             aiCostGuard.record(orgId, userId);
@@ -823,12 +846,12 @@ Este es un análisis de ejemplo. Para análisis reales con GPT-5, configura tu O
 Consulta la documentación para más información.`;
 
         return {
-            id: `sim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            id: generateSecureId('sim'),
             object: 'response',
             output_text: simulatedText,
             output: [
                 {
-                    id: `msg_sim_${Date.now()}`,
+                    id: generateSecureId('msg_sim'),
                     type: 'message',
                     status: 'completed',
                     content: [{

@@ -236,8 +236,8 @@ export class AIService {
                 }
             });
 
-            const patterns = this.detectPatterns(stabilityEvents);
-            const insights = this.generateInsights(sessions, stabilityEvents);
+            const patterns = this.detectPatterns(stabilityEvents as unknown as StabilityEventBase[]);
+            const insights = this.generateInsights(sessions, stabilityEvents as unknown as StabilityEventBase[]);
             const generalRecommendations = this.generateRecommendations(patterns, insights, organizationId);
             const vehicleSpecificRecommendations = await this.generateVehicleSpecificRecommendations(organizationId);
             const recommendations = [...generalRecommendations, ...vehicleSpecificRecommendations];
@@ -251,7 +251,8 @@ export class AIService {
             );
 
             const eventsBySeverity = stabilityEvents.reduce((acc, event) => {
-                acc[event.severity] = (acc[event.severity] || 0) + 1;
+                const sev = event.severity ?? 'unknown';
+                acc[sev] = (acc[sev] || 0) + 1;
                 return acc;
             }, {} as Record<string, number>);
 
@@ -278,7 +279,7 @@ export class AIService {
                 eventsByType,
                 activeVehicles: activeVehicles.size,
                 vehiclesWithEvents: vehiclesWithEvents.size,
-                riskScore: this.calculateRiskScore(stabilityEvents, sessions.length)
+                riskScore: this.calculateRiskScore(stabilityEvents as unknown as StabilityEventBase[], sessions.length)
             };
 
             const result = {
@@ -369,7 +370,7 @@ export class AIService {
                 },
                 eventsByType,
                 topVehicles,
-                criticalLocations: this.findCriticalLocations(recentEvents)
+                criticalLocations: this.findCriticalLocations(recentEvents as unknown as StabilityEventBase[])
             };
 
         } catch (error) {
@@ -735,7 +736,7 @@ export class AIService {
                 text,
                 data: {
                     vehicleId,
-                    vehicleName: vehicle.name,
+                    vehicleName: vehicle.name ?? '',
                     sessions: sessions.length,
                     totalEvents: events.length,
                     criticalEvents: criticalEvents.length,
@@ -1006,7 +1007,7 @@ export class AIService {
                         ],
                         vehicleSpecific: true,
                         vehicleId: vehicle.id,
-                        vehicleName: vehicle.name,
+                        vehicleName: vehicle.name ?? undefined,
                         steps: [
                             `Programar revisión mecánica completa de ${vehicle.name}`,
                             'Documentar todos los eventos críticos del vehículo',
@@ -1045,7 +1046,7 @@ export class AIService {
                             ],
                             vehicleSpecific: true,
                             vehicleId: vehicle.id,
-                            vehicleName: vehicle.name,
+                            vehicleName: vehicle.name ?? undefined,
                             steps: [
                                 `Organizar sesión de formación específica para el conductor de ${vehicle.name}`,
                                 'Revisar casos específicos de frenadas bruscas del vehículo',
@@ -1079,7 +1080,7 @@ export class AIService {
                         ],
                         vehicleSpecific: true,
                         vehicleId: vehicle.id,
-                        vehicleName: vehicle.name,
+                        vehicleName: vehicle.name ?? undefined,
                         steps: [
                             `Realizar análisis detallado de patrones de conducción de ${vehicle.name}`,
                             'Identificar causas raíz de la alta incidencia de eventos',
@@ -1234,6 +1235,7 @@ export class AIService {
         const threshold = 0.001;
 
         events.forEach(event => {
+            if (event.lat == null || event.lon == null) return;
             const lat = Math.round(event.lat / threshold) * threshold;
             const lon = Math.round(event.lon / threshold) * threshold;
             const key = lat + ',' + lon;
@@ -1358,7 +1360,8 @@ export class AIService {
                     return acc;
                 }, {} as Record<string, number>),
                 eventsBySeverity: analysis.reduce((acc, group) => {
-                    acc[group.severity] = (acc[group.severity] || 0) + group._count.id;
+                    const sev = group.severity ?? 'unknown';
+                    acc[sev] = (acc[sev] || 0) + group._count.id;
                     return acc;
                 }, {} as Record<string, number>)
             };

@@ -734,7 +734,7 @@ export class SessionsUploadController {
             gpsData.sort(
                 (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
             );
-            let prevTime = null;
+            let prevTime: number | null = null;
             let jumpCount = 0;
             for (const point of gpsData) {
                 const ts = new Date(point.timestamp).getTime();

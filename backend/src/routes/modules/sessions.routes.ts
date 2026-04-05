@@ -122,7 +122,7 @@ function clusterEventsSpatialTemporal(events: ClusterEvent[], radiusMeters: numb
             clusters.push(cluster);
         }
     }
-    return clusters.sort((a, b) => b.frequency - a.frequency);
+    return clusters.sort((a, b) => (b.frequency ?? 0) - (a.frequency ?? 0));
 }
 
 // ============================================================================
@@ -328,6 +328,7 @@ router.get('/timeline', authenticate, requireOrg, async (req, res) => {
     try {
         const { sessionIds, minSeverity = 'all' } = req.query;
         const orgId = req.orgId;
+        if (!orgId) return res.status(401).json({ success: false, error: 'Organization context required' });
 
         if (!sessionIds || typeof sessionIds !== 'string') {
             return res.status(400).json({ success: false, error: 'sessionIds es requerido (separados por comas)' });
@@ -542,7 +543,8 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
 
         const radiusMeters = parseInt(clusterRadius as string) || 30;
         const timeWindowSeconds = parseInt(timeWindow as string) || 60;
-        const clusters = clusterEventsSpatialTemporal(normalizedEvents, radiusMeters, timeWindowSeconds);
+        // Filter guarantees lat/lng are non-null numbers — cast is safe
+        const clusters = clusterEventsSpatialTemporal(normalizedEvents as unknown as ClusterEvent[], radiusMeters, timeWindowSeconds);
 
         const stats = {
             grave: normalizedEvents.filter(e => e.severity === 'grave').length,

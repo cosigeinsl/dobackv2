@@ -233,10 +233,10 @@ export class OperationalAlertEngine {
             organizationId,
             type: 'RECURRING_VIOLATION',
             severity: data.count > 10 ? 'HIGH' : 'MEDIUM',
-            message: `${data.vehicle.name} con ${data.count} excesos de velocidad en ${locationText}`,
+            message: `${data.vehicle?.name ?? vehicleId} con ${data.count} excesos de velocidad en ${locationText}`,
             action: 'Formación específica para conductor recomendada',
             vehicleId,
-            vehicleName: data.vehicle.name,
+            vehicleName: data.vehicle?.name ?? vehicleId,
             metrics: {
               violationCount: data.count,
               locations: data.locations.length,

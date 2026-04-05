@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { TokenBlocklistService } from './TokenBlocklistService';
 
 interface LoginResponse {
     success: boolean;
@@ -119,7 +120,7 @@ export class AuthService {
                     email: user.email,
                     name: user.name,
                     role: user.role,
-                    organizationId: user.organizationId,
+                    organizationId: user.organizationId ?? '',
                     status: user.status
                 }
             };
@@ -155,7 +156,7 @@ export class AuthService {
                         email: user.email,
                         name: user.name,
                         role: user.role,
-                        organizationId: user.organizationId
+                        organizationId: user.organizationId ?? ''
                     },
                     token
                 }
@@ -216,8 +217,17 @@ export class AuthService {
         }
     }
 
-    async logout(_token: string): Promise<void> {
-        // Token se invalida en cliente; auditoría opcional
+    async logout(token: string): Promise<void> {
+        try {
+            const decoded = jwt.decode(token) as { jti?: string; exp?: number } | null;
+            if (decoded?.jti && decoded?.exp) {
+                const ttlSeconds = Math.max(0, decoded.exp - Math.floor(Date.now() / 1000));
+                await TokenBlocklistService.block(decoded.jti, ttlSeconds);
+                logger.info('Token bloqueado en logout', { jti: decoded.jti, ttlSeconds });
+            }
+        } catch (error) {
+            logger.error('Error bloqueando token en logout', { error });
+        }
     }
 
     async getCurrentUser(userId: string): Promise<{

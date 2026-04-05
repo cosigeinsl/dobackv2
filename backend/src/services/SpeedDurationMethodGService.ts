@@ -136,7 +136,7 @@ export async function querySpeedDurationMethodG(
                     skipSpatialFetch: true,
                 });
                 for (const ep of episodios) {
-                    const roadType = ep.tipoVia ?? 'unknown';
+                    const roadType: string = ep.tipoVia ?? 'unknown';
                     if (roadType === 'unknown' || (ep.speedLimit ?? 0) <= 0) continue;
                     const key = `${ep.vehicleId}|${ep.violationType}|${roadType}`;
                     const gSec = ep.durationConsecutiveIntervalsSeconds ?? ep.durationSeconds;

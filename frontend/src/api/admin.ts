@@ -284,4 +284,46 @@ export class AdminAPI {
             logger.info('Desuscribiéndose de eventos de administración');
         };
     }
+
+    // Panel de Operaciones (ADMIN only)
+    static async getOrganizationsList(): Promise<OrganizationDTO[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<OrganizationDTO[]>>(
+                '/api/admin/organizations'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error');
+            return (response.data ?? []) as unknown as OrganizationDTO[];
+        } catch (error) {
+            logger.error('Error obteniendo organizaciones', { error });
+            throw error;
+        }
+    }
+
+    static async getOperations(orgId: string, days = 7): Promise<unknown> {
+        try {
+            const response = await apiService.get(
+                `/api/admin/operations/${orgId}`,
+                { params: { days } }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error');
+            return response.data;
+        } catch (error) {
+            logger.error('Error obteniendo operaciones', { error, orgId });
+            throw error;
+        }
+    }
+
+    static async getAuditLog(orgId: string, limit = 100, offset = 0, type?: string): Promise<{ logs: unknown[]; total: number }> {
+        try {
+            const response = await apiService.get(
+                `/api/admin/audit-log/${orgId}`,
+                { params: { limit, offset, type } }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error');
+            return response.data as { logs: unknown[]; total: number };
+        } catch (error) {
+            logger.error('Error obtaining audit log', { error, orgId });
+            throw error;
+        }
+    }
 }

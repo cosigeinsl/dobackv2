@@ -1,5 +1,6 @@
 
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 import { prisma } from '../lib/prisma';
 import { AICacheService } from './AICacheService';
 
@@ -151,7 +152,7 @@ export class AdvancedAIService {
 
             // Crear explicación
             const explanation: AIExplanation = {
-                id: `exp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                id: generateSecureId('exp'),
                 orgId: organizationId,
                 module,
                 context,
@@ -266,7 +267,8 @@ export class AdvancedAIService {
         }, {});
 
         const eventsBySeverity = events.reduce((acc: Record<string, number>, event) => {
-            acc[event.severity] = (acc[event.severity] || 0) + 1;
+            const sev = event.severity ?? 'unknown';
+            acc[sev] = (acc[sev] || 0) + 1;
             return acc;
         }, {});
 
@@ -552,21 +554,21 @@ export class AdvancedAIService {
         switch (module) {
             case 'stability':
                 if (stats.totalEvents === 0) {
-                    return `El análisis de estabilidad muestra un excelente rendimiento operativo. No se han detectado eventos críticos en los últimos 30 días, indicando un manejo seguro y estable de la flota. La tasa de eventos por sesión es de ${stats.avgEventsPerSession.toFixed(2)}, muy por debajo del umbral de riesgo.`;
-                } else if (stats.criticalEventRate > 0.1) {
-                    return `El análisis de estabilidad revela una situación de atención. Se han registrado ${stats.totalEvents} eventos en ${stats.totalSessions} sesiones, con ${stats.criticalEvents} eventos críticos (${(stats.criticalEventRate * 100).toFixed(1)}% del total). Los tipos de eventos más frecuentes son: ${Object.entries(stats.eventsByType).map(([type, count]) => `${type} (${count})`).join(', ')}. Se recomienda revisión inmediata.`;
+                    return `El análisis de estabilidad muestra un excelente rendimiento operativo. No se han detectado eventos críticos en los últimos 30 días, indicando un manejo seguro y estable de la flota. La tasa de eventos por sesión es de ${(stats.avgEventsPerSession ?? 0).toFixed(2)}, muy por debajo del umbral de riesgo.`;
+                } else if ((stats.criticalEventRate ?? 0) > 0.1) {
+                    return `El análisis de estabilidad revela una situación de atención. Se han registrado ${stats.totalEvents} eventos en ${stats.totalSessions} sesiones, con ${stats.criticalEvents} eventos críticos (${((stats.criticalEventRate ?? 0) * 100).toFixed(1)}% del total). Los tipos de eventos más frecuentes son: ${Object.entries(stats.eventsByType ?? {}).map(([type, count]) => `${type} (${count})`).join(', ')}. Se recomienda revisión inmediata.`;
                 } else {
-                    return `El análisis de estabilidad muestra un rendimiento operativo aceptable. Se registraron ${stats.totalEvents} eventos en ${stats.totalSessions} sesiones, con una tasa de ${stats.avgEventsPerSession.toFixed(2)} eventos por sesión. Los eventos críticos representan el ${(stats.criticalEventRate * 100).toFixed(1)}% del total, dentro de parámetros normales.`;
+                    return `El análisis de estabilidad muestra un rendimiento operativo aceptable. Se registraron ${stats.totalEvents} eventos en ${stats.totalSessions} sesiones, con una tasa de ${(stats.avgEventsPerSession ?? 0).toFixed(2)} eventos por sesión. Los eventos críticos representan el ${((stats.criticalEventRate ?? 0) * 100).toFixed(1)}% del total, dentro de parámetros normales.`;
                 }
 
             case 'telemetry':
-                return `El análisis de telemetría indica ${stats.speedViolations} violaciones de velocidad de ${stats.totalGpsMeasurements} mediciones GPS analizadas. La velocidad promedio es de ${stats.avgSpeed.toFixed(1)} km/h. Se detectaron ${stats.aggressiveBraking} casos de frenado agresivo y ${stats.highThrottle} casos de aceleración intensa, sugiriendo patrones de conducción que requieren atención.`;
+                return `El análisis de telemetría indica ${stats.speedViolations} violaciones de velocidad de ${stats.totalGpsMeasurements} mediciones GPS analizadas. La velocidad promedio es de ${(stats.avgSpeed ?? 0).toFixed(1)} km/h. Se detectaron ${stats.aggressiveBraking} casos de frenado agresivo y ${stats.highThrottle} casos de aceleración intensa, sugiriendo patrones de conducción que requieren atención.`;
 
             case 'performance':
-                return `El análisis de rendimiento muestra ${stats.totalSessions} sesiones completadas con una distancia total de ${(stats.totalDistance / 1000).toFixed(1)} km en ${stats.totalDuration.toFixed(1)} horas. La velocidad promedio operativa es de ${stats.avgSpeed.toFixed(1)} km/h. La tasa de finalización de sesiones es del ${(stats.completionRate * 100).toFixed(1)}%.`;
+                return `El análisis de rendimiento muestra ${stats.totalSessions} sesiones completadas con una distancia total de ${((stats.totalDistance ?? 0) / 1000).toFixed(1)} km en ${(stats.totalDuration ?? 0).toFixed(1)} horas. La velocidad promedio operativa es de ${(stats.avgSpeed ?? 0).toFixed(1)} km/h. La tasa de finalización de sesiones es del ${((stats.completionRate ?? 0) * 100).toFixed(1)}%.`;
 
             case 'emergency':
-                return `El análisis de emergencias detecta ${stats.totalEmergencies} eventos críticos en los últimos 30 días, afectando a ${stats.vehiclesInvolved} vehículos. Los tipos de emergencia más frecuentes son: ${Object.entries(stats.emergencyTypes).map(([type, count]) => `${type} (${count})`).join(', ')}. La tasa promedio es de ${stats.avgEmergenciesPerVehicle.toFixed(2)} emergencias por vehículo.`;
+                return `El análisis de emergencias detecta ${stats.totalEmergencies} eventos críticos en los últimos 30 días, afectando a ${stats.vehiclesInvolved} vehículos. Los tipos de emergencia más frecuentes son: ${Object.entries(stats.emergencyTypes ?? {}).map(([type, count]) => `${type} (${count})`).join(', ')}. La tasa promedio es de ${(stats.avgEmergenciesPerVehicle ?? 0).toFixed(2)} emergencias por vehículo.`;
 
             default:
                 return `Análisis general del sistema: ${stats.totalSessions} sesiones activas, ${stats.totalEvents} eventos registrados, ${stats.totalVehicles} vehículos en flota (${stats.activeVehicles} activos). El sistema opera dentro de parámetros normales con indicadores de rendimiento estables.`;
@@ -582,24 +584,24 @@ export class AdvancedAIService {
 
         switch (module) {
             case 'stability':
-                if (stats.criticalEventRate > 0.15) {
+                if ((stats.criticalEventRate ?? 0) > 0.15) {
                     insights.push({
                         id: 'high-critical-rate',
                         type: 'alert',
                         title: 'Alta tasa de eventos críticos',
-                        description: `La tasa de eventos críticos (${(stats.criticalEventRate * 100).toFixed(1)}%) supera el umbral de seguridad recomendado (15%)`,
+                        description: `La tasa de eventos críticos (${((stats.criticalEventRate ?? 0) * 100).toFixed(1)}%) supera el umbral de seguridad recomendado (15%)`,
                         severity: 'critical',
                         confidence: 95,
                         data: { criticalEventRate: stats.criticalEventRate }
                     });
                 }
 
-                if (stats.avgEventsPerSession > 3) {
+                if ((stats.avgEventsPerSession ?? 0) > 3) {
                     insights.push({
                         id: 'high-event-frequency',
                         type: 'warning',
                         title: 'Frecuencia elevada de eventos',
-                        description: `Promedio de ${stats.avgEventsPerSession.toFixed(1)} eventos por sesión, indicando posible deterioro en técnicas de conducción`,
+                        description: `Promedio de ${(stats.avgEventsPerSession ?? 0).toFixed(1)} eventos por sesión, indicando posible deterioro en técnicas de conducción`,
                         severity: 'high',
                         confidence: 90,
                         data: { avgEventsPerSession: stats.avgEventsPerSession }
@@ -608,15 +610,17 @@ export class AdvancedAIService {
                 break;
 
             case 'telemetry':
-                if (stats.speedViolations > stats.totalGpsMeasurements * 0.05) {
+                if ((stats.speedViolations ?? 0) > (stats.totalGpsMeasurements ?? 0) * 0.05) {
+                    const speedViol = stats.speedViolations ?? 0;
+                    const totalGps = stats.totalGpsMeasurements ?? 1;
                     insights.push({
                         id: 'excessive-speed-violations',
                         type: 'alert',
                         title: 'Exceso de violaciones de velocidad',
-                        description: `${stats.speedViolations} violaciones de velocidad detectadas (${(stats.speedViolations / stats.totalGpsMeasurements * 100).toFixed(1)}% de las mediciones)`,
+                        description: `${speedViol} violaciones de velocidad detectadas (${(speedViol / totalGps * 100).toFixed(1)}% de las mediciones)`,
                         severity: 'high',
                         confidence: 92,
-                        data: { speedViolations: stats.speedViolations, violationRate: stats.speedViolations / stats.totalGpsMeasurements }
+                        data: { speedViolations: speedViol, violationRate: speedViol / totalGps }
                     });
                 }
                 break;
@@ -634,7 +638,7 @@ export class AdvancedAIService {
 
         switch (module) {
             case 'stability':
-                if (stats.criticalEventRate > 0.15) {
+                if ((stats.criticalEventRate ?? 0) > 0.15) {
                     recommendations.push({
                         id: 'critical-review',
                         type: 'immediate',
@@ -650,7 +654,7 @@ export class AdvancedAIService {
                     });
                 }
 
-                if (stats.avgEventsPerSession > 3) {
+                if ((stats.avgEventsPerSession ?? 0) > 3) {
                     recommendations.push({
                         id: 'driver-training',
                         type: 'training',
@@ -668,7 +672,7 @@ export class AdvancedAIService {
                 break;
 
             case 'telemetry':
-                if (stats.speedViolations > stats.totalGpsMeasurements * 0.05) {
+                if ((stats.speedViolations ?? 0) > (stats.totalGpsMeasurements ?? 0) * 0.05) {
                     recommendations.push({
                         id: 'speed-monitoring',
                         type: 'operational',
@@ -678,7 +682,7 @@ export class AdvancedAIService {
                         steps: [
                             'Configurar alertas automáticas de velocidad',
                             'Implementar reportes semanales de violaciones',
-                            'Establecer protocolo de seguimiento',
+                            'Establecar protocolo de seguimiento',
                             'Revisar límites de velocidad por zona'
                         ]
                     });
@@ -732,15 +736,15 @@ export class AdvancedAIService {
 
         switch (module) {
             case 'stability':
-                if (stats.criticalEventRate > 0.15) {
+                if ((stats.criticalEventRate ?? 0) > 0.15) {
                     riskLevel = 'critical';
                     riskFactors.push('Alta tasa de eventos críticos');
                     mitigationStrategies.push('Revisión inmediata de protocolos de seguridad');
-                } else if (stats.criticalEventRate > 0.1) {
+                } else if ((stats.criticalEventRate ?? 0) > 0.1) {
                     riskLevel = 'high';
                     riskFactors.push('Tasa elevada de eventos críticos');
                     mitigationStrategies.push('Aumentar supervisión y capacitación');
-                } else if (stats.avgEventsPerSession > 3) {
+                } else if ((stats.avgEventsPerSession ?? 0) > 3) {
                     riskLevel = 'medium';
                     riskFactors.push('Frecuencia elevada de eventos');
                     mitigationStrategies.push('Implementar formación en técnicas de conducción');
@@ -748,7 +752,7 @@ export class AdvancedAIService {
                 break;
 
             case 'telemetry':
-                if (stats.speedViolations > stats.totalGpsMeasurements * 0.05) {
+                if ((stats.speedViolations ?? 0) > (stats.totalGpsMeasurements ?? 0) * 0.05) {
                     riskLevel = 'high';
                     riskFactors.push('Exceso de violaciones de velocidad');
                     mitigationStrategies.push('Reforzar monitoreo de velocidad');
@@ -771,17 +775,17 @@ export class AdvancedAIService {
         let confidence = 70; // Base
 
         // Aumentar confianza con más datos
-        if (stats.dataPoints > 1000) confidence += 15;
-        else if (stats.dataPoints > 500) confidence += 10;
-        else if (stats.dataPoints > 100) confidence += 5;
+        if ((stats.dataPoints ?? 0) > 1000) confidence += 15;
+        else if ((stats.dataPoints ?? 0) > 500) confidence += 10;
+        else if ((stats.dataPoints ?? 0) > 100) confidence += 5;
 
         // Ajustar según el módulo
         switch (module) {
             case 'stability':
-                if (stats.totalEvents > 50) confidence += 10;
+                if ((stats.totalEvents ?? 0) > 50) confidence += 10;
                 break;
             case 'telemetry':
-                if (stats.totalGpsMeasurements > 1000) confidence += 10;
+                if ((stats.totalGpsMeasurements ?? 0) > 1000) confidence += 10;
                 break;
         }
 

@@ -93,6 +93,7 @@ router.get(
     try {
       const { vehicleId } = req.params;
       const organizationId = req.orgId;
+      if (!organizationId) return res.status(401).json({ error: 'Organization context required' });
 
       const alerts = await alertsService.getAlertsForVehicle(vehicleId, organizationId);
 

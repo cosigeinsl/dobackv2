@@ -756,7 +756,7 @@ export class PartialRecoveryService {
             return {
                 timestamp: new Date(),
                 numbers,
-                words,
+                words: words ?? undefined,
                 type: fileType,
                 raw: line
             };

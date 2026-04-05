@@ -1,4 +1,4 @@
-import { MAP_CONFIG } from '../config/api';
+import { API_URL, MAP_CONFIG } from '../config/api';
 import { logger } from '../utils/logger';
 
 /**
@@ -113,10 +113,12 @@ class TomTomService {
     }
 
     /**
-     * Obtiene URL de tiles para diferentes estilos de mapa
+     * Obtiene URL de tiles a través del proxy del backend.
+     * El backend añade la API key — el frontend no expone la clave.
+     * Proxy: GET /api/telemetry/v2/tomtom/tiles/:style/:z/:x/:y
      */
     getTileUrl(style: keyof typeof TOMTOM_CONFIG.mapStyles = 'basic'): string {
-        return `${this.baseUrl}/map/${TOMTOM_CONFIG.version}/tile/${TOMTOM_CONFIG.mapStyles[style]}/{z}/{x}/{y}.png?key=${this.apiKey}`;
+        return `${API_URL}/api/telemetry/v2/tomtom/tiles/${style}/{z}/{x}/{y}`;
     }
 
     /**

@@ -95,15 +95,12 @@ const UnifiedOperations: React.FC = () => {
                 p: { xs: 2, sm: 3, md: 4 }
             }}>
                 {/* Header */}
-                <Box sx={{ mb: 4, textAlign: 'center' }}>
-                    <Typography variant="h4" fontWeight="bold" gutterBottom sx={{ color: 'primary.main' }}>
-                        🛠️ Operaciones
+                <Box sx={{ mb: 1, textAlign: 'center' }}>
+                    <Typography variant="h6" fontWeight="bold" sx={{ color: 'primary.main' }}>
+                        Operaciones
                     </Typography>
                     <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 600, mx: 'auto' }}>
                         Gestión de Eventos, Alertas y Mantenimiento
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                        Estado de Ingesta disponible en el menú lateral
                     </Typography>
                 </Box>
 

@@ -1,0 +1,54 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [
+    {
+      "id": "title",
+      "type": "text",
+      "x": 300,
+      "y": 50,
+      "text": "DOBACKSOFT V3",
+      "fontSize": 28,
+      "fontWeight": "bold",
+      "version": 1,
+      "versionNonce": 1,
+      "isDeleted": false
+    },
+    {
+      "id": "box1",
+      "type": "rectangle",
+      "x": 100,
+      "y": 100,
+      "width": 150,
+      "height": 80,
+      "fillStyle": "solid",
+      "strokeColor": "#000000",
+      "backgroundColor": "#ffffff",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "version": 1,
+      "versionNonce": 2,
+      "isDeleted": false
+    },
+    {
+      "id": "text2",
+      "type": "text",
+      "x": 120,
+      "y": 130,
+      "text": "Frontend",
+      "fontSize": 14,
+      "fontWeight": "bold",
+      "version": 1,
+      "versionNonce": 3,
+      "isDeleted": false
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#ffffff",
+    "gridSize": 20
+  },
+  "files": {}
+}

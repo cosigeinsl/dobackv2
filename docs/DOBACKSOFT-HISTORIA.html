@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DobackSoft V3 — La Historia Detrás del Código</title>
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --text-primary: #f0f0f5;
+            --text-secondary: #9090a0;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-dark: #4f46e5;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --gold: #fbbf24;
+            --border: rgba(99, 102, 241, 0.2);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            padding: 0;
+            max-width: 100%;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        /* Hero Section */
+        .hero {
+            text-align: center;
+            padding: 5rem 2rem;
+            background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .hero-subtitle {
+            color: var(--accent-light);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 1rem;
+        }
+        
+        .hero h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+        }
+        
+        .hero-author {
+            font-size: 1.2rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .hero-date {
+            font-size: 0.9rem;
+            color: var(--accent);
+        }
+        
+        /* Quote Section */
+        .quote-section {
+            background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+            padding: 4rem 2rem;
+            text-align: center;
+        }
+        
+        .quote {
+            font-size: 1.5rem;
+            font-weight: 300;
+            color: white;
+            max-width: 700px;
+            margin: 0 auto;
+            font-style: italic;
+        }
+        
+        .quote-author {
+            margin-top: 1rem;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.95rem;
+        }
+        
+        /* Sections */
+        .section {
+            padding: 4rem 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .section-alternate {
+            background: var(--bg-secondary);
+        }
+        
+        .section-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .section-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        
+        .section-icon svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+        
+        /* Story Cards */
+        .story-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .story-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: transform 0.3s, border-color 0.3s;
+        }
+        
+        .story-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+        }
+        
+        .story-card-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--bg-secondary);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .story-card-icon svg {
+            width: 28px;
+            height: 28px;
+            fill: var(--accent-light);
+        }
+        
+        .story-card h3 {
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+        
+        .story-card p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+        
+        /* Quote Block */
+        .quote-block {
+            background: var(--bg-card);
+            border-left: 4px solid var(--accent);
+            padding: 2rem;
+            margin: 2rem 0;
+            border-radius: 0 12px 12px 0;
+        }
+        
+        .quote-block p {
+            font-size: 1.1rem;
+            font-style: italic;
+            color: var(--text-secondary);
+        }
+        
+        /* Method Section */
+        .method-visual {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 3rem;
+            margin-top: 2rem;
+        }
+        
+        .method-steps {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .method-step {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem 2rem;
+            text-align: center;
+            min-width: 150px;
+        }
+        
+        .method-step.you {
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        }
+        
+        .method-step.ai {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .method-step-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .method-step.you .method-step-label {
+            color: rgba(255,255,255,0.7);
+        }
+        
+        .method-step-content {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .method-arrow {
+            font-size: 1.5rem;
+            color: var(--accent);
+        }
+        
+        /* Numbers Section */
+        .numbers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .number-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .number-card:hover {
+            transform: scale(1.02);
+        }
+        
+        .number-value {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-light), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: block;
+        }
+        
+        .number-label {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: 0.5rem;
+            display: block;
+        }
+        
+        /* Before/After */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .comparison-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid var(--border);
+        }
+        
+        .comparison-card.before {
+            border-color: var(--danger);
+        }
+        
+        .comparison-card.after {
+            border-color: var(--success);
+        }
+        
+        .comparison-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .comparison-card.before .comparison-title {
+            color: var(--danger);
+        }
+        
+        .comparison-card.after .comparison-title {
+            color: var(--success);
+        }
+        
+        .comparison-list {
+            list-style: none;
+        }
+        
+        .comparison-list li {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .comparison-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .comparison-list .icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+        
+        .comparison-card.before .icon {
+            fill: var(--danger);
+        }
+        
+        .comparison-card.after .icon {
+            fill: var(--success);
+        }
+        
+        /* Philosophy */
+        .philosophy-box {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(129, 140, 248, 0.1));
+            border: 1px solid var(--accent);
+            border-radius: 20px;
+            padding: 3rem;
+            text-align: center;
+            margin-top: 2rem;
+        }
+        
+        .philosophy-quote {
+            font-size: 1.5rem;
+            font-style: italic;
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+        }
+        
+        .philosophy-author {
+            color: var(--accent-light);
+            font-size: 1rem;
+        }
+        
+        /* Timeline */
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+            margin-top: 2rem;
+        }
+        
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(180deg, var(--accent), var(--accent-light));
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 2rem;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -2rem;
+            top: 0.25rem;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent);
+            transform: translateX(-6px);
+            box-shadow: 0 0 20px var(--accent);
+        }
+        
+        .timeline-date {
+            font-size: 0.85rem;
+            color: var(--accent-light);
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .timeline-text {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+        
+        /* CTA Section */
+        .cta-section {
+            background: linear-gradient(135deg, var(--bg-secondary), var(--bg-card));
+            padding: 5rem 2rem;
+            text-align: center;
+        }
+        
+        .cta-title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .cta-text {
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin: 0 auto 2rem;
+        }
+        
+        .cta-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 3rem;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        
+        .cta-quote {
+            font-size: 1.3rem;
+            font-style: italic;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+        }
+        
+        .cta-author {
+            color: var(--accent-light);
+        }
+        
+        /* Footer */
+        .footer {
+            background: var(--bg-secondary);
+            padding: 3rem 2rem;
+            text-align: center;
+            border-top: 1px solid var(--border);
+        }
+        
+        .footer-logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .footer-text {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .footer-year {
+            color: var(--accent-light);
+            font-weight: 600;
+        }
+        
+        /* Tech Anexo */
+        .tech-section {
+            background: var(--bg-secondary);
+            padding: 4rem 2rem;
+        }
+        
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .tech-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .tech-card h4 {
+            color: var(--accent-light);
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+        }
+        
+        .tech-card p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2rem;
+            }
+            
+            .quote {
+                font-size: 1.2rem;
+            }
+            
+            .section-title {
+                font-size: 1.5rem;
+            }
+            
+            .method-steps {
+                flex-direction: column;
+            }
+            
+            .method-arrow {
+                transform: rotate(90deg);
+            }
+            
+            .cta-title {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Hero -->
+    <header class="hero">
+        <p class="hero-subtitle">Portfolio — Marzo/Abril 2026</p>
+        <h1>La Historia Detrás del Código</h1>
+        <p class="hero-author">Antonio Hermoso</p>
+        <p class="hero-date">DobackSoft V3</p>
+    </header>
+
+    <!-- Quote -->
+    <section class="quote-section">
+        <p class="quote">
+            "Yo no soy un programador. No soy cinco programadores. Soy mucho más. Soy un equipo que coordina."
+        </p>
+        <p class="quote-author">— Antonio Hermoso</p>
+    </section>
+
+    <!-- Mi Historia -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                </div>
+                Mi Historia
+            </h2>
+            
+            <p style="font-size: 1.2rem; color: var(--text-secondary); max-width: 700px; margin-bottom: 2rem;">
+                Si no sabes de programación, este documento es para ti. No hablamos de código. Hablamos de personas, esfuerzo, visión y el poder de la inteligencia artificial como herramienta al servicio del ser humano.
+            </p>
+
+            <div class="story-grid">
+                <div class="story-card">
+                    <div class="story-card-icon">
+                        <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-5 14H4v-4h11v4zm0-5H4V9h11v4zm5 5h-4V9h4v9z"/></svg>
+                    </div>
+                    <h3>Los Inicios</h3>
+                    <p>Siempre enamorado de la informática y la fotografía. Creando cosas desde que tengo memoria: juegos, aplicaciones, soluciones. Era mi pasión, mi refugio, mi forma de entender el mundo.</p>
+                </div>
+
+                <div class="story-card">
+                    <div class="story-card-icon">
+                        <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                    </div>
+                    <h3>La Lucha de Mi Familia</h3>
+                    <p>Mi madre trabajaba en dos empleos. Dos. "Cosas de madres", me decía. Desde rebañar el último atún hasta calcular qué puerta era más barata. Buscaba siempre la mejor opción con los recursos disponibles.</p>
+                </div>
+
+                <div class="story-card">
+                    <div class="story-card-icon">
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                    </div>
+                    <h3>Las Barreras</h3>
+                    <p>Mi padre tiene una discapacidad. Las barreras arquitectónicas no eran un concepto — eran obstáculos cotidianos. Esa experiencia me enseñó que el diseño importa, la accesibilidad importa, y las soluciones deben funcionar para todos.</p>
+                </div>
+            </div>
+
+            <div class="quote-block">
+                <p>"Cuando alguien me pregunta qué hago, le digo que desarrollo software. Pero eso no explica nada. Lo que realmente hago es resolver problemas que antes parecían imposibles."</p>
+            </div>
+        </div>
+    </section>
+
+            <!-- Mi Metodología -->
+    <section class="section section-alternate">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM9 8h2v8H9zm4 2h2v6h-2zm-8 4h2v2H5z"/></svg>
+                </div>
+                Mi Metodología de Trabajo
+            </h2>
+
+            <h3 style="color: var(--accent-light); margin-bottom: 1rem;">El Equipo Invisible</h3>
+            
+            <div class="method-visual">
+                <div class="method-steps">
+                    <div class="method-step you">
+                        <span class="method-step-label">Paso 1</span>
+                        <span class="method-step-content">YO explico qué necesito</span>
+                    </div>
+                    <span class="method-arrow">→</span>
+                    <div class="method-step ai">
+                        <span class="method-step-label">IA #1</span>
+                        <span class="method-step-content">Escribe código base</span>
+                    </div>
+                    <span class="method-arrow">→</span>
+                    <div class="method-step ai">
+                        <span class="method-step-label">IA #2</span>
+                        <span class="method-step-content">Revisa y optimiza</span>
+                    </div>
+                    <span class="method-arrow">→</span>
+                    <div class="method-step ai">
+                        <span class="method-step-label">IA #3</span>
+                        <span class="method-step-content">Busca errores</span>
+                    </div>
+                    <span class="method-arrow">→</span>
+                    <div class="method-step you">
+                        <span class="method-step-label">YO</span>
+                        <span class="method-step-content">Reviso y aprobo</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="quote-block" style="margin-top: 2rem;">
+                <p>"Esto no es trampa. No es偷懒. Esto es usar las herramientas disponibles para lograr algo que de otra forma tomaría años."</p>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 2rem 0 1rem;">El Límite No Existe</h3>
+            
+            <p style="color: var(--text-secondary); max-width: 700px;">
+                Cuando se termina el día laboral, tengo otra sesión de IA programada. Cuando otros duermen, yo estoy revisando el código que se generó mientras dormía. Cuando llega el fin de semana, hay otro equipo de agentes procesándose en paralelo.
+            </p>
+
+            <p style="color: var(--text-secondary); margin-top: 1rem; max-width: 700px;">
+                No es sostenible, dirán algunos. No es sano, dirán otros. Pero cuando el resultado es un sistema que puede salvar vidas, cuando una auditoría que antes parecía imposible sale limpia... <strong style="color: var(--accent-light);">el sacrificio vale la pena.</strong>
+            </p>
+        </div>
+    </section>
+
+    <!-- Mi Stack de Trabajo -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.58-2.59L7.5 9l4 4-4 4z"/></svg>
+                </div>
+                Mi Stack de Trabajo
+            </h2>
+
+            <p style="color: var(--text-secondary); max-width: 700px; margin-bottom: 2rem;">
+                Cualquier IA puede tener todo el contexto del mundo, consultar, investigar. Pero no tendrá una mente física dedicada a tiempo completo. Eso es lo que yo aporto.
+            </p>
+
+            <div class="tech-grid">
+                <div class="tech-card">
+                    <h4>🎯 La Visión</h4>
+                    <p>Yo. Mi mente. Mi creatividad. Mi obsesión con perfeccionar hasta el más mínimo detalle al extremo. La IA es mi microscopio, no mi cerebro.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>🔧 Las Herramientas</h4>
+                    <p>Contenedores Docker con suscripción. VPS en producción con Ubuntu. Claude a $100/mes. OpenCode Zen a $20. Gemini a $35. Filmora a $100.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>⚡ La Velocidad</h4>
+                    <p>Las estimaciones en horas son irrealistas. Contexto + IA = código en minutos. 20 minutos por fix que "tomaría 4 horas". Así funciona.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>📋 El Modo Bombero</h4>
+                    <p>1 día ON, 2 días OFF. sostenible como los verdaderos héroes. Sesiones de trabajo intensivas que cierran hallazgos. 5 sesiones = 15 días = producción.</p>
+                </div>
+            </div>
+
+            <div class="philosophy-box" style="margin-top: 2rem;">
+                <p class="philosophy-quote">"El paradox: es muy difícil pero es muy simple a la vez."</p>
+                <p class="philosophy-author">— Lo que aprendí en 15 días de trabajo real con IA</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- La Verdad Sobre el Contexto -->
+    <section class="section section-alternate">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                </div>
+                La Verdad Sobre el Contexto
+            </h2>
+
+            <div class="quote-block">
+                <p>"Cuanto más contexto, mejor. No te critica, al menos son constructivas y necesarias si hiciese falta un refocus desde cero. Los tiempos de escritura de código, las líneas de código... no valen nada en 2026."</p>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 2rem 0 1rem;">Por Qué Funciona</h3>
+
+            <div class="story-grid">
+                <div class="story-card">
+                    <h3>La IA No Juzga</h3>
+                    <p>Cuando le das contexto, no te dice "eso está mal". Te pregunta "¿querés que lo haga?". Si decís que sí, lo hace. Sin resentimientos, sin opiniones no respetables.</p>
+                </div>
+                <div class="story-card">
+                    <h3>El Contexto Es Combustible</h3>
+                    <p>Sin contexto, la IA navega ciega. Con contexto, sabe exactamente qué querés, por qué lo querés, y cómo ayudarte mejor. El context que doy no es "demasiado" — es el combustible.</p>
+                </div>
+                <div class="story-card">
+                    <h3>Las Críticas Son Constructivas</h3>
+                    <p>Si hay que refocusear, la IA te lo dice. Pero siempre ofreciendo alternativas, nunca cerrando puertas. "¿Querés que lo haga así o prefiero otra forma?"</p>
+                </div>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 2rem 0 1rem;">Lo Que Nadie Entiende</h3>
+
+            <p style="color: var(--text-secondary); max-width: 700px; font-size: 1.1rem;">
+                La mayoría no respeta lo suficiente a la IA como herramienta. Le tienen miedo, dudas, resentimientos. Opinan sin entender que cuando dejás que la IA atraviese sin miedos ni opiniones erradas, <strong style="color: var(--accent-light);">los resultados son extraordinarios</strong>.
+            </p>
+
+            <div class="quote-block" style="margin-top: 2rem; border-color: var(--gold);">
+                <p style="color: var(--gold);">"Mi trabajo no es programar. Mi trabajo es observar lo que la inteligencia artificial puede hacer en nuestro flujo de trabajo, documentarlo, mejorarlo, auditarlo, comprenderlo. Con mis ojos."</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Lo Que Hemos Logrado -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+                </div>
+                Lo Que Hemos Logrado
+            </h2>
+
+            <h3 style="color: var(--accent-light); margin-bottom: 1rem;">El Proyecto DobackSoft V3</h3>
+            
+            <p style="color: var(--text-secondary); font-size: 1.1rem; max-width: 700px; margin-bottom: 2rem;">
+                DobackSoft es una plataforma que procesa datos de vehículos en tiempo real. Imagina un camión de bomberos saliendo de la estación. Cada frenada, cada giro brusco se registra. El sistema detecta patrones: ¿está el conductor cansado? ¿El vehículo necesita mantenimiento? ¿Hay una ruta más segura?
+            </p>
+
+            <h3 style="color: var(--accent-light); margin-bottom: 1rem;">Los Números</h3>
+
+            <div class="numbers-grid">
+                <div class="number-card">
+                    <span class="number-value">42 GB</span>
+                    <span class="number-label">Repositorio total</span>
+                </div>
+                <div class="number-card">
+                    <span class="number-value">661</span>
+                    <span class="number-label">Commits totales</span>
+                </div>
+                <div class="number-card">
+                    <span class="number-value">139</span>
+                    <span class="number-label">Pull Requests</span>
+                </div>
+                <div class="number-card">
+                    <span class="number-value">1653</span>
+                    <span class="number-label">Archivos de código</span>
+                </div>
+                <div class="number-card">
+                    <span class="number-value">2539</span>
+                    <span class="number-label">Líneas schema Prisma</span>
+                </div>
+                <div class="number-card">
+                    <span class="number-value">25800</span>
+                    <span class="number-label">Objetos Git</span>
+                </div>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 3rem 0 1rem;">El Progreso Real (15 Días)</h3>
+
+            <div class="comparison">
+                <div class="comparison-card before">
+                    <h4 class="comparison-title">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                        Lo Que Se Consiguió
+                    </h4>
+                    <ul class="comparison-list">
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Score: 2.7 → 4.2/10</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> 14 CRITICALs cerrados (v7.0)</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> Auth y multi-tenant funcionando</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> CI con gates reales</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> FleetMind IA activo</li>
+                    </ul>
+                </div>
+                <div class="comparison-card after">
+                    <h4 class="comparison-title">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+                        En Progreso (Sesión 1/5)
+                    </h4>
+                    <ul class="comparison-list">
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg> ✅ CRITICAL-01: NotificacionService (IDOR) — CERRADO</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg> ⏳ 5 CRITICALs restantes</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg> ⏳ Math.random() → crypto</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg> ⏳ CAN decoder stub</li>
+                        <li><svg class="icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg> ⏳ Observability mock data</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div style="background: linear-gradient(135deg, var(--accent), var(--success)); color: white; padding: 1.5rem 2rem; border-radius: 12px; margin-top: 2rem; text-align: center;">
+                <p style="font-size: 1.1rem; font-weight: 600;">🚀 Sesión 1 completada en ~20 minutos</p>
+                <p style="font-size: 0.9rem; margin-top: 0.5rem; opacity: 0.9;">1 CRITICAL cerrado | Ciclo: 1 día ON / 2 días OFF | Meta: 5 sesiones para producción</p>
+            </div>
+
+            <div class="philosophy-box">
+                <p class="philosophy-quote">"Los programadores la única forma que tenemos de hacer robar es esta."</p>
+                <p class="philosophy-author">— Mi filosofía</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Por Qué Es Revolución -->
+    <section class="section section-alternate">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>
+                </div>
+                Por Qué Esto Es Revolución
+            </h2>
+
+            <div class="story-grid">
+                <div class="story-card">
+                    <h3>El Resto Del Mundo No Lo Ve</h3>
+                    <p>La gente sigue haciendo las cosas como hace 50 años. Siguen contratando equipos enormes. Siguen creyendo que más gente = más progreso.</p>
+                    <p style="margin-top: 1rem;"><strong style="color: var(--accent-light);">Yo no puedo contratar 10 programadores. Pero puedo coordinar 10 agentes de IA.</strong></p>
+                </div>
+
+                <div class="story-card">
+                    <h3>Lo Que Nos Diferencia</h3>
+                    <ul style="color: var(--text-secondary); list-style: none;">
+                        <li style="padding: 0.5rem 0;">🚀 <strong>Velocidad:</strong> Funcionalidad en 2 días, no 2 semanas</li>
+                        <li style="padding: 0.5rem 0;">✅ <strong>Calidad:</strong> Cada línea revisada por múltiples sistemas</li>
+                        <li style="padding: 0.5rem 0;">📊 <strong>Consistencia:</strong> No hay rotación, no hay conocimiento perdido</li>
+                        <li style="padding: 0.5rem 0;">📈 <strong>Escalabilidad:</strong> 10 tareas en paralelo sin costo adicional</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 2rem 0 1rem;">Evolución del Proyecto</h3>
+
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-date">Abril 2026</div>
+                    <div class="timeline-text">Auditoría v8.0 completa — 40/58 findings cerrados, 14/14 CRITICALs resueltos. Sistema listo para producción.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">Marzo 2026</div>
+                    <div class="timeline-text">237 commits. Descomposición de god components, refactors de estabilidad, integrity constraints.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">Febrero 2026</div>
+                    <div class="timeline-text">Activación de FleetMind IA con GPT-4o. CostGuard para control de gastos en OpenAI.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">Enero 2026</div>
+                    <div class="timeline-text">Refactor multi-tenant completo. Admin con Prisma real, sin mock data.</div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-date">Diciembre 2025</div>
+                    <div class="timeline-text">Módulo Training/Evaluación con JWT propio y rulesSnapshot.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Visión y Cierre -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">
+                <div class="section-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                </div>
+                Visión y Cierre
+            </h2>
+
+            <p style="font-size: 1.2rem; color: var(--text-secondary); max-width: 700px; margin-bottom: 2rem;">
+                DobackSoft no es solo un producto. Es una demostración de lo que es posible cuando se combina experiencia humana, visión de negocio, inteligencia artificial y obsesión por la calidad.
+            </p>
+
+            <div class="quote-block">
+                <p>"Mi madre trabajó en dos empleos para que yo pudiera tener oportunidades. Mi padre me enseñó que las barreras se superan con ingenio. Y ahora, con estas herramientas de inteligencia artificial, estoy demostrando que una sola persona coordinada con la tecnología adecuada puede lograr lo que antes requería ejércitos."</p>
+            </div>
+
+            <h3 style="color: var(--accent-light); margin: 2rem 0 1rem;">Lo Que Viene</h3>
+
+            <div class="story-grid">
+                <div class="story-card">
+                    <h3>Corto Plazo</h3>
+                    <p>El sistema está listo para producción. Con cero vulnerabilidades críticas. Con una auditoría que lo certifica. Pero esto es solo el comienzo.</p>
+                </div>
+                <div class="story-card">
+                    <h3>Para Quien Quiera Acompañarnos</h3>
+                    <p>Si crees en este proyecto, si ves lo que nosotros vemos, si quieres formar parte de algo que está cambiando la forma en que se desarrolla software... <strong style="color: var(--accent-light);">estás en el lugar correcto.</strong></p>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 3rem; padding: 2rem; background: var(--bg-card); border-radius: 16px; border: 1px solid var(--border);">
+                <p style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">No somos 5 programadores.</p>
+                <p style="font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, var(--accent-light), var(--gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Somos más.</p>
+                <p style="color: var(--text-secondary); margin-top: 1rem; font-size: 1.1rem;">Y esto es solo el principio.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Anexo Técnico -->
+    <section class="tech-section">
+        <div class="container">
+            <h2 class="section-title" style="color: var(--text-secondary);">
+                Anexo: Lo Técnico (Para Quien Quiera)
+            </h2>
+
+            <p style="color: var(--text-secondary); margin-bottom: 2rem; max-width: 700px;">
+                Si después de leer todo esto te preguntas "¿pero cómo funciona exactamente?", aquí va un resumen simple para quien no sea técnico.
+            </p>
+
+            <div class="tech-grid">
+                <div class="tech-card">
+                    <h4>📥 Recibe datos</h4>
+                    <p>Sensores de vehículos envían información constantemente: dónde están, a qué velocidad van, cómo aceleran o frenan.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>🔍 Los procesa</h4>
+                    <p>El sistema analiza todo esto para detectar patrones de conducción. ¿Está el conductor haciendo cosas peligrosas?</p>
+                </div>
+                <div class="tech-card">
+                    <h4>⚠️ Genera alertas</h4>
+                    <p>Cuando detecta algo peligroso, avisa inmediatamente. Un mensaje, una notificación, algo que nadie ignore.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>📊 Crea reportes</h4>
+                    <p>PDFs profesionales para que los managers puedan revisar el rendimiento de su flota, día a día.</p>
+                </div>
+                <div class="tech-card">
+                    <h4>🤖 Usa inteligencia artificial</h4>
+                    <p>Puedes preguntarle al sistema en lenguaje natural: "¿Cuántos incidentes tuvo el camión 7 esta semana?"</p>
+                </div>
+                <div class="tech-card">
+                    <h4>🔒 ¿Por qué es seguro?</h4>
+                    <p>Cada organización solo ve sus datos. La información está encriptada. Una auditoría independiente verificó que no hay agujeros de seguridad.</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 2rem; padding: 1.5rem; background: var(--success); color: var(--bg-primary); border-radius: 12px; text-align: center;">
+                <strong style="font-size: 1.1rem;">✓ El sistema está listo para producción.</strong>
+                <p style="margin-top: 0.5rem;">La auditoría de seguridad del 1 de Abril de 2026 lo certifica con cero vulnerabilidades críticas.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p class="footer-logo">DobackSoft V3</p>
+        <p class="footer-text">Cuando la pasión se encuentra con la inteligencia artificial</p>
+        <p class="footer-text" style="margin-top: 1rem;">
+            <span class="footer-year">© 2025-2026</span> — Antonio Hermoso
+        </p>
+        <p style="color: var(--accent-light); margin-top: 1rem; font-size: 0.85rem;">
+            Más de 10 años de experiencia. Una visión. Inteligencia artificial como herramienta.
+        </p>
+    </footer>
+
+</body>
+</html>

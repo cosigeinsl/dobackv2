@@ -127,7 +127,7 @@ export const MainLayout: React.FC = () => {
                         top: 0,
                         left: 0,
                         zIndex: 999,
-                        width: 'fit-content',
+                        width: '100%',
                         maxWidth: '100%',
                         flexShrink: 0,
                         height: 'fit-content',
@@ -138,7 +138,7 @@ export const MainLayout: React.FC = () => {
                         margin: 0
                     }}
                 >
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', px: 0, py: 0, gap: 0, width: 'fit-content', maxWidth: '100%', flexShrink: 0, padding: 0, margin: 0, minHeight: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', px: 0, py: 0, gap: 0, width: '100%', maxWidth: '100%', flexShrink: 0, padding: 0, margin: 0, minHeight: 0 }}>
                         <GlobalFiltersBar
                                 hideVehicles={false}
                                 hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||

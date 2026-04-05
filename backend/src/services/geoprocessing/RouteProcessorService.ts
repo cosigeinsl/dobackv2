@@ -207,18 +207,18 @@ export class RouteProcessorService {
             });
 
             // 7. Guardar eventos de geocerca
-            for (const event of geofenceEvents) {
-                await prisma.geofenceEvent.create({
-                    data: {
-                        Geofence: { connect: { id: event.geofenceId } },
-                        Vehicle: { connect: { id: session.vehicleId } },
-                        Organization: { connect: { id: session.organizationId } },
+            if (geofenceEvents.length > 0) {
+                await prisma.geofenceEvent.createMany({
+                    data: geofenceEvents.map(event => ({
+                        geofenceId: event.geofenceId,
+                        vehicleId: session.vehicleId,
+                        organizationId: session.organizationId,
                         type: event.type,
                         timestamp: event.timestamp,
                         latitude: event.lat,
                         longitude: event.lon,
                         updatedAt: new Date()
-                    }
+                    }))
                 });
             }
 

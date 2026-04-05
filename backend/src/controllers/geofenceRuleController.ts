@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
 import { GeofenceAction, GeofenceCondition, GeofenceRule, GeofenceRuleEngine } from '../services/GeofenceRuleEngine';
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 
 export class GeofenceRuleController {
     private ruleEngine?: GeofenceRuleEngine;
@@ -56,7 +57,7 @@ export class GeofenceRuleController {
 
             // Crear regla temporal para demostración
             const rule: GeofenceRule = {
-                id: `rule_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                id: generateSecureId('rule'),
                 name,
                 description,
                 organizationId,
@@ -461,11 +462,11 @@ export class GeofenceRuleController {
         }
 
         // Validar tipos específicos
-        if (action.type === 'EMAIL' && !this.isValidEmail(action.target)) {
+        if (action.type === 'EMAIL' && action.target && !this.isValidEmail(action.target)) {
             errors.push(`Acción ${index + 1}: formato de email inválido`);
         }
 
-        if (action.type === 'WEBHOOK' && !this.isValidUrl(action.target)) {
+        if (action.type === 'WEBHOOK' && action.target && !this.isValidUrl(action.target)) {
             errors.push(`Acción ${index + 1}: formato de URL inválido`);
         }
 

@@ -221,7 +221,7 @@ export class KPICalculationService {
                 parkTimeSeconds += lowSpeedMeasurements.length * 1; // 1 segundo por medición
             } else {
                 // Estimación conservadora: 20% del tiempo total
-                const sessionDuration = session.endTime.getTime() - session.startTime.getTime();
+                const sessionDuration = (session.endTime?.getTime() ?? session.startTime.getTime()) - session.startTime.getTime();
                 parkTimeSeconds += Math.floor(sessionDuration * 0.2 / 1000);
             }
         });
@@ -238,7 +238,7 @@ export class KPICalculationService {
         // Buscar sesiones marcadas como mantenimiento o taller
         sessions.forEach(session => {
             // Si la sesión tiene tipo específico o duración muy corta (mantenimiento)
-            const sessionDuration = session.endTime.getTime() - session.startTime.getTime();
+            const sessionDuration = (session.endTime?.getTime() ?? session.startTime.getTime()) - session.startTime.getTime();
             const durationMinutes = sessionDuration / (1000 * 60);
 
             // Sesiones cortas (< 30 min) pueden ser mantenimiento
@@ -277,7 +277,7 @@ export class KPICalculationService {
         let rotativoActiveSeconds = 0;
 
         sessions.forEach(session => {
-            const sessionDuration = session.endTime.getTime() - session.startTime.getTime();
+            const sessionDuration = (session.endTime?.getTime() ?? session.startTime.getTime()) - session.startTime.getTime();
             totalTimeSeconds += Math.floor(sessionDuration / 1000);
 
             if (session.RotativoMeasurement && session.RotativoMeasurement.length > 0) {

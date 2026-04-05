@@ -34,6 +34,7 @@ import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useState } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
+import { getTomTomTileUrl } from '../config/api';
 import { apiService } from '../services/api';
 
 // Tipos
@@ -291,7 +292,7 @@ const RouteAnalysis: React.FC = () => {
                                     style={{ height: '100%', width: '100%' }}
                                 >
                                     <TileLayer
-                                        url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                                        url={getTomTomTileUrl('basic')}
                                         attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                                     />
 

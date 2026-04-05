@@ -182,9 +182,9 @@ export class StabilityExportController {
                     const siTxt = siNear ? siNear.si.toFixed(3) : 'N/A';
                     const rpmTxt = rpmNear ? `${rpmNear.engineRpm.toFixed(0)} rpm` : 'N/A';
                     doc.text(
-                        `${idx + 1}. ${ev.type}  ${ts.toLocaleString('es-ES')}  (${ev.lat.toFixed(
+                        `${idx + 1}. ${ev.type}  ${ts.toLocaleString('es-ES')}  (${(ev.lat ?? 0).toFixed(
                             4
-                        )}, ${ev.lon.toFixed(4)})  Vel:${speedTxt}  SI:${siTxt}  RPM:${rpmTxt}`
+                        )}, ${(ev.lon ?? 0).toFixed(4)})  Vel:${speedTxt}  SI:${siTxt}  RPM:${rpmTxt}`
                     );
                     if ((idx + 1) % maxLinesPerPage === 0 && idx + 1 < events.length) {
                         doc.addPage();

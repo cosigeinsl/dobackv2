@@ -301,28 +301,18 @@ export class KPIService {
      * Guarda el KPI calculado en la base de datos
      */
     private async saveVehicleKPI(vehicleId: string, date: Date, kpiData: KPICalculationResult) {
-        const existingKPI = await prisma.vehicleKPI.findFirst({
-            where: { vehicleId, date }
+        await prisma.vehicleKPI.upsert({
+            where: { uq_VehicleKPI_vehicleId_date: { vehicleId, date } },
+            update: { ...kpiData, updatedAt: new Date() },
+            create: {
+                vehicleId,
+                date,
+                ...kpiData,
+                createdAt: new Date(),
+                updatedAt: new Date()
+            }
         });
-
-        if (existingKPI) {
-            await prisma.vehicleKPI.update({
-                where: { id: existingKPI.id },
-                data: { ...kpiData, updatedAt: new Date() }
-            });
-            logger.info(`[KPI] KPI actualizado para vehículo ${vehicleId}`);
-        } else {
-            await prisma.vehicleKPI.create({
-                data: {
-                    vehicleId,
-                    date,
-                    ...kpiData,
-                    createdAt: new Date(),
-                    updatedAt: new Date()
-                }
-            });
-            logger.info(`[KPI] Nuevo KPI creado para vehículo ${vehicleId}`);
-        }
+        logger.info(`[KPI] KPI guardado para vehículo ${vehicleId}`);
     }
 
     /**
@@ -351,13 +341,21 @@ export class KPIService {
 
         logger.info(`[KPI] Calculando KPIs para ${vehicles.length} vehículos`);
 
-        for (const vehicle of vehicles) {
-            try {
-                await this.calculateVehicleKPI(vehicle.id, date, vehicle.organizationId);
-                logger.info(`✅ KPI calculado para vehículo ${vehicle.name}`);
-            } catch (error) {
-                logger.error(`❌ Error calculando KPI para vehículo ${vehicle.name}:`, error);
-            }
+        // ✅ CRITICAL-03 FIX: Parallel batch processing en lugar de sequentially
+        const BATCH_SIZE = 10;
+        for (let i = 0; i < vehicles.length; i += BATCH_SIZE) {
+            const batch = vehicles.slice(i, i + BATCH_SIZE);
+            await Promise.allSettled(
+                batch.map(async (vehicle) => {
+                    try {
+                        await this.calculateVehicleKPI(vehicle.id, date, vehicle.organizationId);
+                        logger.info(`✅ KPI calculado para vehículo ${vehicle.name}`);
+                    } catch (error) {
+                        logger.error(`❌ Error calculando KPI para vehículo ${vehicle.name}:`, error);
+                    }
+                })
+            );
+            logger.info(`[KPI] Lote ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(vehicles.length / BATCH_SIZE)} completado`);
         }
     }
 }

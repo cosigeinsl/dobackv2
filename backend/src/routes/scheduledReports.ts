@@ -5,13 +5,15 @@
 import { Router } from 'express';
 import { ScheduledReportController } from '../controllers/ScheduledReportController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { requirePermission } from '../middleware/authorization';
 import { Permission } from '../types/permissions';
 
 const router = Router();
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y contexto de organización
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * GET /api/scheduled-reports

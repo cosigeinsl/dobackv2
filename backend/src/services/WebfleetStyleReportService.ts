@@ -606,14 +606,14 @@ export class WebfleetStyleReportService {
                 if (data && data.display_name) {
                     // Extraer partes relevantes de la dirección
                     const address = data.address || {};
-                    const parts = [];
+                    const parts: string[] = [];
 
-                    if (address.road) parts.push(address.road);
-                    if (address.house_number) parts.push(address.house_number);
-                    if (address.suburb || address.neighbourhood)
-                        parts.push(address.suburb || address.neighbourhood);
-                    if (address.city || address.town || address.village)
-                        parts.push(address.city || address.town || address.village);
+                    if (address['road']) parts.push(address['road'] as string);
+                    if (address['house_number']) parts.push(address['house_number'] as string);
+                    const suburbOrNeighbourhood = address['suburb'] ?? address['neighbourhood'];
+                    if (suburbOrNeighbourhood) parts.push(suburbOrNeighbourhood);
+                    const cityOrTown = address['city'] ?? address['town'] ?? address['village'];
+                    if (cityOrTown) parts.push(cityOrTown);
 
                     return parts.length > 0
                         ? parts.join(', ')
@@ -1283,7 +1283,7 @@ export class WebfleetStyleReportService {
      * Formatea el resumen de eventos para la tabla
      */
     private formatEventsSummary(eventsSummary: SessionData['eventsSummary']): string {
-        const parts = [];
+        const parts: string[] = [];
 
         if (eventsSummary.critical > 0) {
             parts.push(`${eventsSummary.critical}C`);

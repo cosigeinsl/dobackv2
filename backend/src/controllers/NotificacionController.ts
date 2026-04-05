@@ -18,7 +18,8 @@ export class NotificacionController {
     async actualizarNotificacion(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const notificacion = await notificacionService.actualizarNotificacion(id, req.body);
+            const userId = req.user?.id ?? '';
+            const notificacion = await notificacionService.actualizarNotificacion(id, userId, req.body);
             res.json(notificacion);
         } catch (error) {
             logger.error('Error actualizando notificación', { error });
@@ -29,7 +30,8 @@ export class NotificacionController {
     async eliminarNotificacion(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            await notificacionService.eliminarNotificacion(id);
+            const userId = req.user?.id ?? '';
+            await notificacionService.eliminarNotificacion(id, userId);
             res.status(204).send();
         } catch (error) {
             logger.error('Error eliminando notificación', { error });
@@ -41,7 +43,7 @@ export class NotificacionController {
         try {
             const { id } = req.params;
             const userId = req.user?.id;
-            const notificacion = await notificacionService.obtenerNotificacion(id);
+            const notificacion = await notificacionService.obtenerNotificacion(id, userId ?? '');
             if (!notificacion) return res.status(404).json({ error: 'Notificación no encontrada' });
             if (userId && notificacion.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
             res.json(notificacion);
@@ -53,9 +55,8 @@ export class NotificacionController {
 
     async listarNotificaciones(req: Request, res: Response) {
         try {
-            const userId = req.user?.id;
-            const query = userId ? { ...req.query, userId } : req.query;
-            const notificaciones = await notificacionService.listarNotificaciones(query);
+            const userId = req.user?.id ?? '';
+            const notificaciones = await notificacionService.listarNotificaciones(userId, req.query);
             res.json(notificaciones);
         } catch (error) {
             logger.error('Error listando notificaciones', { error });
@@ -67,11 +68,11 @@ export class NotificacionController {
     async marcarComoLeida(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const userId = req.user?.id;
-            const notif = await notificacionService.obtenerNotificacion(id);
+            const userId = req.user?.id ?? '';
+            const notif = await notificacionService.obtenerNotificacion(id, userId);
             if (!notif) return res.status(404).json({ error: 'Notificación no encontrada' });
             if (notif.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
-            const updated = await notificacionService.marcarComoLeida(id);
+            const updated = await notificacionService.marcarComoLeida(id, userId);
             res.json(updated);
         } catch (error) {
             logger.error('Error marcando notificación como leída', { error });
@@ -95,7 +96,8 @@ export class NotificacionController {
     async marcarComoEnviada(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const notificacion = await notificacionService.marcarComoEnviada(id);
+            const userId = req.user?.id ?? '';
+            const notificacion = await notificacionService.marcarComoEnviada(id, userId);
             res.json(notificacion);
         } catch (error) {
             logger.error('Error marcando como enviada', { error });
@@ -106,7 +108,8 @@ export class NotificacionController {
     async marcarComoRecibida(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const notificacion = await notificacionService.marcarComoRecibida(id);
+            const userId = req.user?.id ?? '';
+            const notificacion = await notificacionService.marcarComoRecibida(id, userId);
             res.json(notificacion);
         } catch (error) {
             logger.error('Error marcando como recibida', { error });

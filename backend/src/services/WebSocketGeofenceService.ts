@@ -118,7 +118,7 @@ export class WebSocketGeofenceService {
                 id: this.generateClientId(),
                 ws,
                 organizationId: decoded.organizationId,
-                userId: decoded.userId,
+                userId: decoded.userId ?? '',
                 subscriptions: new Set(),
                 isAlive: true
             };
@@ -190,10 +190,10 @@ export class WebSocketGeofenceService {
         try {
             switch (message.type) {
                 case 'SUBSCRIBE':
-                    this.handleSubscribe(client, message.data);
+                    this.handleSubscribe(client, message.data ?? {});
                     break;
                 case 'UNSUBSCRIBE':
-                    this.handleUnsubscribe(client, message.data);
+                    this.handleUnsubscribe(client, message.data ?? {});
                     break;
                 case 'PING':
                     this.sendToClient(client, {

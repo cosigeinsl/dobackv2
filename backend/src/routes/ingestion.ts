@@ -370,11 +370,12 @@ router.get('/jobs', async (req: Request, res: Response) => {
 router.post('/scan', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -448,11 +449,12 @@ router.post('/scan', async (req: Request, res: Response) => {
 router.post('/process', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -552,11 +554,12 @@ router.post('/process', async (req: Request, res: Response) => {
 router.post('/force-rescan', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -680,11 +683,12 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
 router.post('/fix-pending', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -725,11 +729,12 @@ async function handleFullRegenerationStart(
 ): Promise<void> {
     try {
         const user = req.user;
+        if (!user) { res.status(401).json({ success: false, error: 'Authentication required' }); return; }
         const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             res.status(403).json({
@@ -833,11 +838,12 @@ router.post('/regenerate-stability-full', (req: Request, res: Response) => {
 router.post('/regenerate-events', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
         const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -920,10 +926,11 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
 router.post('/backup-db', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -975,12 +982,13 @@ router.post('/backup-db', async (req: Request, res: Response) => {
 router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
         const orgId = req.orgId;
         const { vehicleId } = req.body;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -1046,12 +1054,13 @@ router.get('/dashboard/status', IngestionController.getStatus);
 router.post('/filewatcher/start', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
         const { autoProcess } = req.body;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -1083,11 +1092,12 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
 router.post('/filewatcher/stop', async (req: Request, res: Response) => {
     try {
         const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -1163,9 +1173,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         logger.info('Obteniendo resumen diario de ingesta', { orgId, date: dateStr });
 
         // 1. Obtener resumen del IngestionService (jobs de ingesta automática)
-        let ingestionJobs = [];
+        type IngestionJobWithVehicle = Awaited<ReturnType<typeof prisma.ingestionJob.findMany>>[number] & { Vehicle?: { id: string; name: string; identifier: string } | null };
+        let ingestionJobs: IngestionJobWithVehicle[] = [];
         try {
-            ingestionJobs = await prisma.ingestionJob.findMany({
+            ingestionJobs = (await prisma.ingestionJob.findMany({
                 where: {
                     organizationId: orgId,
                     detectedAt: { gte: startOfDay, lt: endOfDay }
@@ -1180,7 +1191,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                     }
                 },
                 orderBy: { detectedAt: 'desc' }
-            });
+            })) as unknown as IngestionJobWithVehicle[];
         } catch (error) {
             logger.warn('Error obteniendo jobs de ingestion (posiblemente tabla no existe)', error.message);
         }
@@ -1229,9 +1240,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         });
 
         // ✅ Obtener sesiones con manejo de errores (puede fallar si hay desincronización de schema)
-        let sessions = [];
+        type SessionWithVehicle = Awaited<ReturnType<typeof prisma.session.findMany>>[number] & { Vehicle?: { id: string; name: string; identifier: string } | null };
+        let sessions: SessionWithVehicle[] = [];
         try {
-            sessions = await prisma.session.findMany({
+            sessions = (await prisma.session.findMany({
                 where: {
                     organizationId: orgId,
                     createdAt: { gte: startOfDay, lt: endOfDay }
@@ -1246,7 +1258,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                     }
                 },
                 orderBy: { createdAt: 'desc' }
-            });
+            })) as unknown as SessionWithVehicle[];
         } catch (sessionError) {
             logger.error('Error obteniendo sesiones (posible desincronización de schema)', {
                 error: sessionError.message,
@@ -1284,7 +1296,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
 
         // Procesar archivos subidos
         uploadedFiles.forEach(file => {
-            const vehicleId = file.vehiculoId;
+            const vehicleId = file.vehiculoId ?? 'UNKNOWN';
             const key = vehicleId;
 
             if (!vehicleSummary.has(key)) {
@@ -1304,8 +1316,8 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
 
             const vehicle = vehicleSummary.get(key)!;
             vehicle.uploadedFiles.push({
-                type: file.tipo,
-                filename: file.nombre,
+                type: file.tipo ?? '',
+                filename: file.nombre ?? '',
                 uploadedAt: file.fechaSubida.toISOString()
             });
             if (file.fechaSubida.toISOString() > vehicle.lastActivity) {
@@ -1456,11 +1468,11 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         const vehiclesWithIssues = summary.filter(v => v.failedUploads > 0 || v.missingFiles.length > 0).length;
 
         // Si no hay datos para la fecha específica, buscar información de fechas recientes
-        let recentActivityMessage = null;
+        let recentActivityMessage: string | null = null;
         if (totalVehicles === 0) {
             try {
                 // Buscar la fecha más reciente con actividad
-                let recentSession = null;
+                let recentSession: { createdAt: Date } | null = null;
                 try {
                     recentSession = await prisma.session.findFirst({
                         where: { organizationId: orgId },

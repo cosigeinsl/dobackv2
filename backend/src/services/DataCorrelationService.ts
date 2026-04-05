@@ -260,7 +260,7 @@ export class DataCorrelationService {
 
                 // ✅ Calcular confianza: porcentaje de deltas dentro de ±30s del offset mediano
                 const toleranceMs = 30 * 1000; // 30 segundos de tolerancia
-                const closeDeltas = deltas.filter(d => Math.abs(d - estimatedOffsetMsMedian) <= toleranceMs).length;
+                const closeDeltas = deltas.filter(d => Math.abs(d - (estimatedOffsetMsMedian ?? 0)) <= toleranceMs).length;
                 offsetConfidence = deltas.length > 0 ? closeDeltas / deltas.length : 0;
 
                 // ✅ DECISIÓN: Aplicar offset solo si es severo y confiable
@@ -941,7 +941,8 @@ export class DataCorrelationService {
         if (!best) {
             best = cand2;
         } else if (cand2) {
-            const d1 = Math.abs(cand1.timestamp.getTime() - t);
+            // cand1 is non-null here because `best = cand1` was truthy (i.e., !best was false)
+            const d1 = Math.abs(cand1!.timestamp.getTime() - t);
             const d2 = Math.abs(cand2.timestamp.getTime() - t);
             best = d2 < d1 ? cand2 : cand1;
         }

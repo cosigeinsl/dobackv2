@@ -97,7 +97,7 @@ async function geocodeFromNominatim(lat: number, lng: number): Promise<{ address
         throw new Error(`Nominatim API error: ${response.status} ${response.statusText}`);
     }
 
-    const data: NominatimResponse = await response.json();
+    const data = await response.json() as NominatimResponse;
 
     // Procesar la respuesta de Nominatim
     let address = '';

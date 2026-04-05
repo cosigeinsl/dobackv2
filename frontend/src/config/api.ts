@@ -447,12 +447,13 @@ export const MAP_CONFIG = {
     GOOGLE_MAPS_KEY: (env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 } as const;
 
+/**
+ * Devuelve la URL de tiles de TomTom a través del proxy del backend.
+ * El backend añade la API key — el frontend NO expone la clave.
+ * Proxy: GET /api/telemetry/v2/tomtom/tiles/:style/:z/:x/:y
+ */
 export const getTomTomTileUrl = (style = 'basic'): string => {
-    if (!MAP_CONFIG.TOMTOM_KEY) {
-        logger.warn('[MAP_CONFIG] VITE_TOMTOM_API_KEY no está configurado');
-        return '';
-    }
-    return `https://api.tomtom.com/map/1/tile/${style}/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`;
+    return `${API_BASE_URL}/api/telemetry/v2/tomtom/tiles/${style}/{z}/{x}/{y}`;
 };
 
 // Configuración de Google Maps APIs

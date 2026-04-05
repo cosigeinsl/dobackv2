@@ -249,36 +249,6 @@ export const generateAuthTokens = (user: TokenPayload) => {
     };
 };
 
-/**
- * @deprecated Use requireOrg middleware instead. checkOrganization depends on
- * req.orgId being set by requireOrg first, making it redundant.
- */
-export const checkOrganization = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
-
-        const { organizacionId } = req.params;
-
-        if (req.user.role === 'GLOBAL_ADMIN' || req.user.role === 'ADMIN') {
-            return next();
-        }
-
-        // Use user's organizationId from JWT token directly instead of req.orgId
-        // which may not be set if requireOrg hasn't run yet
-        const userOrgId = req.orgId ?? req.user.organizationId;
-        if (userOrgId !== organizacionId) {
-            return res.status(403).json({ error: 'Forbidden' });
-        }
-
-        next();
-    } catch (error) {
-        logger.error('Organization check error', { error });
-        return res.status(500).json({ error: 'Internal server error' });
-    }
-};
-
 // Middleware para permitir solo a ADMIN
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
     const user = req.user;

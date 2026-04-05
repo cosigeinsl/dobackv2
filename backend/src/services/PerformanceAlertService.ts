@@ -284,16 +284,17 @@ export class PerformanceAlertService {
                         }
                     });
 
-                    for (const admin of admins) {
-                        await prisma.notification.create({
-                            data: {
+                    if (admins.length > 0) {
+                        const now = new Date();
+                        await prisma.notification.createMany({
+                            data: admins.map(admin => ({
                                 userId: admin.id,
-                                type: 'ALERT',
-                                channel: 'IN_APP',
+                                type: 'ALERT' as const,
+                                channel: 'IN_APP' as const,
                                 message: `Alerta de Performance: ${alert.type} - ${alert.message}`,
-                                status: 'PENDING',
-                                updatedAt: new Date()
-                            }
+                                status: 'PENDING' as const,
+                                updatedAt: now
+                            }))
                         });
                     }
                 }

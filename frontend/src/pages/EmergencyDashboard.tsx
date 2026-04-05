@@ -56,6 +56,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useEmergencyDashboard } from '../hooks/useEmergencyDashboard';
 import type { DashboardStats as _DashboardStats, VehicleStatus } from '../hooks/useEmergencyDashboard';
+import { getTomTomTileUrl } from '../config/api';
 import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
@@ -533,7 +534,7 @@ const EmergencyDashboard: React.FC = () => {
                                             style={{ height: '100%', width: '100%' }}
                                         >
                                             <TileLayer
-                                                url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                                                url={getTomTomTileUrl('basic')}
                                                 attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                                             />
 
@@ -705,7 +706,7 @@ const EmergencyDashboard: React.FC = () => {
                                     style={{ height: '100%', width: '100%' }}
                                 >
                                     <TileLayer
-                                        url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
+                                        url={getTomTomTileUrl('basic')}
                                         attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                                     />
 

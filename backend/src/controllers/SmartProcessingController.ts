@@ -164,8 +164,8 @@ export class SmartProcessingController {
             const targetDate = date || new Date().toISOString().split('T')[0].replace(/-/g, '');
             const baseDataPath = basePath || path.join(process.cwd(), 'backend/data/datosDoback/CMadrid');
 
-            const results = [];
-            const errors = [];
+            const results: Awaited<ReturnType<SmartDataProcessor['processSmartData']>>[] = [];
+            const errors: { vehicleId: string; vehicleName: string; error: string }[] = [];
 
             // Procesar cada vehículo de forma inteligente
             for (const vehicle of vehicles) {
@@ -532,6 +532,10 @@ export class SmartProcessingController {
             }
 
             // Solo administradores pueden limpiar archivos
+            if (!req.user) {
+                res.status(401).json({ error: 'Usuario no autenticado' });
+                return;
+            }
             if (req.user.role !== 'ADMIN') {
                 res.status(403).json({ error: 'Solo administradores pueden limpiar archivos antiguos' });
                 return;

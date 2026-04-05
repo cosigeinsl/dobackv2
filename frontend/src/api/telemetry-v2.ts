@@ -464,7 +464,7 @@ export class TelemetryAPI {
      */
     static async getTomTomTiles(x: number, y: number, z: number, style = 'basic-main'): Promise<Blob> {
         try {
-            const response = await fetch(`/api/tomtom/tiles/${style}/${z}/${x}/${y}`);
+            const response = await fetch(`/api/telemetry/v2/tomtom/tiles/${style}/${z}/${x}/${y}`);
 
             if (!response.ok) {
                 throw new Error(`Error obteniendo tile: ${response.status}`);

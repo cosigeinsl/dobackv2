@@ -81,7 +81,7 @@ export class DataController {
             await writeFile(filePath, req.file.buffer);
 
             // Process file
-            await dataProcessor.processFile(filePath, req.user.id);
+            await dataProcessor.processFile(filePath, req.user?.id ?? '');
 
             res.status(200).json({
                 message: 'File uploaded and processed successfully',

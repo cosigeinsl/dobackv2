@@ -134,6 +134,10 @@ test-login-screenshots/
 backups/
 *.bak
 *.backup
+*.dump
+
+# Personal/private docs
+docs/.personal/
 
 # Instance and config files (sensitive)
 instance/

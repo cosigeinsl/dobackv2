@@ -56,6 +56,11 @@ export class DailyProcessingController {
                 return;
             }
 
+            if (!req.user) {
+                res.status(401).json({ error: 'Usuario no autenticado' });
+                return;
+            }
+
             // Solo administradores pueden ejecutar procesamiento manual
             if (req.user.role !== 'ADMIN') {
                 res.status(403).json({ error: 'Solo administradores pueden ejecutar procesamiento manual' });

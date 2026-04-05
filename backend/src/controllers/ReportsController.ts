@@ -2027,7 +2027,7 @@ export class ReportsController {
             const vehicleId = session.vehicleId;
             if (!acc[vehicleId]) {
                 acc[vehicleId] = {
-                    vehicle: session.Vehicle,
+                    vehicle: session.Vehicle ?? null,
                     sessions: [],
                     totalDistance: 0,
                     totalDuration: 0,
@@ -2107,7 +2107,7 @@ export class ReportsController {
                             <td>${new Date(event.timestamp).toLocaleString('es-ES')}</td>
                             <td>${escapeHtml((session as { Vehicle?: { licensePlate?: string } } | undefined)?.Vehicle?.licensePlate || 'N/A')}</td>
                             <td>${escapeHtml(event.type)}</td>
-                            <td>${event.latitude ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : 'N/A'}</td>
+                            <td>${event.latitude != null && event.longitude != null ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : 'N/A'}</td>
                             <td>${escapeHtml(JSON.stringify(event.data || {}))}</td>
                         </tr>
                     `;

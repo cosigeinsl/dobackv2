@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DobackSoft V3 — Portfolio Técnico</title>
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a24;
+            --text-primary: #f0f0f5;
+            --text-secondary: #9090a0;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: rgba(99, 102, 241, 0.2);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 3rem 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 3rem;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .logo-icon {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .logo-icon svg {
+            width: 36px;
+            height: 36px;
+            fill: white;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .tagline {
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            margin-top: 0.5rem;
+        }
+        
+        .badge-row {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        .badge {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        
+        .badge.success {
+            border-color: var(--success);
+            color: var(--success);
+        }
+        
+        .section {
+            margin-bottom: 3rem;
+        }
+        
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        h2 svg {
+            width: 24px;
+            height: 24px;
+            fill: var(--accent);
+        }
+        
+        .intro-text {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 900px;
+            line-height: 1.8;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent-light);
+            display: block;
+        }
+        
+        .metric-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+        
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+        
+        .module-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            transition: border-color 0.2s;
+        }
+        
+        .module-card:hover {
+            border-color: var(--accent);
+        }
+        
+        .module-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        
+        .module-name {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .module-status {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 10px;
+            background: var(--success);
+            color: var(--bg-primary);
+            font-weight: 600;
+        }
+        
+        .module-status.development {
+            background: var(--warning);
+        }
+        
+        .module-desc {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .stack-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+        
+        .stack-category {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .stack-category h3 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: var(--accent-light);
+        }
+        
+        .stack-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .stack-item:last-child {
+            border-bottom: none;
+        }
+        
+        .stack-tech {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        
+        .stack-lib {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .audit-summary {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary));
+            border: 1px solid var(--accent);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+        
+        .audit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .audit-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+        
+        .audit-version {
+            background: var(--accent);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+        }
+        
+        .audit-scores {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .score-item {
+            text-align: center;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+        }
+        
+        .score-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        
+        .score-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+        }
+        
+        .score-value.high { color: var(--success); }
+        .score-value.medium { color: var(--warning); }
+        
+        .fixes-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 0.75rem;
+        }
+        
+        .fix-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .fix-item svg {
+            width: 18px;
+            height: 18px;
+            fill: var(--success);
+            flex-shrink: 0;
+        }
+        
+        .timeline {
+            position: relative;
+            padding-left: 2rem;
+        }
+        
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--border);
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 1.5rem;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -2rem;
+            top: 0.25rem;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            transform: translateX(-5px);
+        }
+        
+        .timeline-date {
+            font-size: 0.85rem;
+            color: var(--accent-light);
+            margin-bottom: 0.25rem;
+        }
+        
+        .timeline-text {
+            color: var(--text-secondary);
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+        
+        .feature-icon svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+        
+        .feature-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .feature-desc {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .quick-start {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            font-size: 0.9rem;
+            overflow-x: auto;
+        }
+        
+        .quick-start .comment {
+            color: var(--text-secondary);
+        }
+        
+        .quick-start .command {
+            color: var(--success);
+        }
+        
+        .quick-start .path {
+            color: var(--accent-light);
+        }
+        
+        .quick-start .variable {
+            color: var(--warning);
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 2rem 0;
+            border-top: 1px solid var(--border);
+            margin-top: 3rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .audit-scores {
+                grid-template-columns: 1fr;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            </div>
+            <h1>DobackSoft V3</h1>
+        </div>
+        <p class="tagline">Plataforma SaaS multi-tenant de análisis de estabilidad y telemetría vehicular</p>
+        <div class="badge-row">
+            <span class="badge success">● En Producción</span>
+            <span class="badge">Node.js 20</span>
+            <span class="badge">TypeScript 5.8</span>
+            <span class="badge">PostgreSQL 17</span>
+            <span class="badge">React 18</span>
+        </div>
+    </header>
+
+    <!-- Introducción -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+            ¿Qué es?
+        </h2>
+        <p class="intro-text">
+            DobackSoft procesa datos de sensores vehiculares (GPS, CAN bus, estabilidad, rotativo) y los transforma en información actionable para flotas profesionales. El sistema ingiere archivos, detecta eventos críticos de conducción, calcula KPIs de seguridad, gestiona geofences con alertas en tiempo real, y genera reportes PDF profesionales. Destinado a<b> bomberos</b>, <b>operadores de flotas</b> y <b>empresas de transporte</b>.
+        </p>
+    </section>
+
+    <!-- Métricas -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            Métricas del Codebase
+        </h2>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <span class="metric-value">872</span>
+                <span class="metric-label">Archivos Backend</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">767</span>
+                <span class="metric-label">Archivos Frontend</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">92</span>
+                <span class="metric-label">Modelos Prisma</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">150+</span>
+                <span class="metric-label">Servicios</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">57+</span>
+                <span class="metric-label">Controladores</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">237+</span>
+                <span class="metric-label">Commits (2026)</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Módulos -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+            Módulos del Sistema
+        </h2>
+        <div class="modules-grid">
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Ingesta/Upload</span>
+                    <span class="module-status">Funcional</span>
+                </div>
+                <p class="module-desc">Pipeline automático: file watcher, grouping, parsing GPS/stability/rotativo</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Eventos de Estabilidad</span>
+                    <span class="module-status">4/5</span>
+                </div>
+                <p class="module-desc">Anomaly detection calibrado en 332K samples, SI reconstruction</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Speed Analysis</span>
+                    <span class="module-status">4/5</span>
+                </div>
+                <p class="module-desc">Viterbi HMM, Valhalla map-matching, límites por tipo de vehículo</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">KPIs</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">Cálculo avanzado por vehículo/día, 30+ métricas</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Geocercas</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">CRUD PostGIS, detección real-time, alertas entrada/salida</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Alertas</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">Missing files, operacional, predictivo (OpenAI), WebSocket</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Command Center</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">GPS real-time via Redis pub/sub + WebSocket</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Reportes/PDF</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">Professional reports por sesión, pdfkit + puppeteer</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Training/Evaluación</span>
+                    <span class="module-status">3/5</span>
+                </div>
+                <p class="module-desc">Módulo kiosk separado, JWT propio, rulesSnapshot</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">AI/FleetMind</span>
+                    <span class="module-status development">2/5</span>
+                </div>
+                <p class="module-desc">RAG pipeline completo, worker activo con GPT-4o</p>
+            </div>
+            <div class="module-card">
+                <div class="module-header">
+                    <span class="module-name">Admin/Usuarios</span>
+                    <span class="module-status development">1/5</span>
+                </div>
+                <p class="module-desc">CRUD con Prisma real (bcrypt, role guards, multi-tenant)</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stack Tecnológico -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></svg>
+            Stack Tecnológico
+        </h2>
+        <div class="stack-section">
+            <div class="stack-category">
+                <h3>Backend</h3>
+                <div class="stack-item">
+                    <span class="stack-tech">Runtime</span>
+                    <span class="stack-lib">Node.js 20 + Express 4</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">ORM/DB</span>
+                    <span class="stack-lib">Prisma 6 + PostgreSQL 17 + PostGIS</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Cache/Colas</span>
+                    <span class="stack-lib">Redis 7 (ioredis) + BullMQ 5</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Auth</span>
+                    <span class="stack-lib">JWT + CSRF + Passport OAuth</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Mapas</span>
+                    <span class="stack-lib">Valhalla HMM, TomTom API, OSM</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">IA</span>
+                    <span class="stack-lib">OpenAI API (FleetMind RAG)</span>
+                </div>
+            </div>
+            <div class="stack-category">
+                <h3>Frontend</h3>
+                <div class="stack-item">
+                    <span class="stack-tech">Framework</span>
+                    <span class="stack-lib">React 18 + TypeScript 5.8</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Build</span>
+                    <span class="stack-lib">Vite 6</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Estilos</span>
+                    <span class="stack-lib">Tailwind CSS 4 + MUI 5 + AntD 5</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Estado</span>
+                    <span class="stack-lib">Zustand 5 + TanStack Query</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Gráficas</span>
+                    <span class="stack-lib">Recharts + Chart.js + D3</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">i18n</span>
+                    <span class="stack-lib">i18next (es/en/fr)</span>
+                </div>
+            </div>
+            <div class="stack-category">
+                <h3>Infraestructura</h3>
+                <div class="stack-item">
+                    <span class="stack-tech">Contenedores</span>
+                    <span class="stack-lib">Docker + Docker Compose</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">CI/CD</span>
+                    <span class="stack-lib">GitHub Actions</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Backend</span>
+                    <span class="stack-lib">Puerto 9998</span>
+                </div>
+                <div class="stack-item">
+                    <span class="stack-tech">Frontend</span>
+                    <span class="stack-lib">Puerto 5174</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Auditoría de Calidad -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+            Auditoría de Calidad v8.0
+        </h2>
+        <div class="audit-summary">
+            <div class="audit-header">
+                <span class="audit-title">Estado Post-Auditoría (Abril 2026)</span>
+                <span class="audit-version">v8.0-STRATEGIC</span>
+            </div>
+            <div class="audit-scores">
+                <div class="score-item">
+                    <span class="score-label">CRITICALs</span>
+                    <span class="score-value high">14/14 ✓</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">Score Técnico</span>
+                    <span class="score-value medium">7.5/10</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">Findings</span>
+                    <span class="score-value">58 (40 cerrados)</span>
+                </div>
+            </div>
+            <h4 style="margin-bottom: 1rem; color: var(--accent-light);">Lo que se arregló:</h4>
+            <div class="fixes-list">
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Zero vulnerabilidades críticas activas
+                </div>
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Multi-tenant sin bypass posible
+                </div>
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Datos sin corrupción silenciosa
+                </div>
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    CI bloquea código roto
+                </div>
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Admin con Prisma real
+                </div>
+                <div class="fix-item">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    FleetMind IA activado (GPT-4o)
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Clave -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+            Features Clave
+        </h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                </div>
+                <h3 class="feature-title">Multi-Tenant Seguro</h3>
+                <p class="feature-desc">Aislamiento total por organización. ADMIN con auditoría de accesos cross-org. JWT con httpOnly cookies.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+                </div>
+                <h3 class="feature-title">Procesamiento en Tiempo Real</h3>
+                <p class="feature-desc">Pipeline automático de ingesta, BullMQ para jobs, WebSocket para alertas y command center.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+                </div>
+                <h3 class="feature-title">KPIs Avanzados</h3>
+                <p class="feature-desc">30+ métricas por vehículo/día. Anomaly detection calibrado en 332K samples.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zm-10-7h9v6h-9z"/></svg>
+                </div>
+                <h3 class="feature-title">Map-Matching HMM</h3>
+                <p class="feature-desc">Algoritmo Viterbi para corrección de rutas GPS. Valhalla para límites de velocidad por tipo de vehículo.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/></svg>
+                </div>
+                <h3 class="feature-title">IA Conversacional</h3>
+                <p class="feature-desc">FleetMind con RAG pipeline. Chat sobre datos de flota. CostGuard para control de gastos.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+                </div>
+                <h3 class="feature-title">Reportes PDF</h3>
+                <p class="feature-desc">Generación profesional con pdfkit y puppeteer. Reportes por sesión, vehículo o flota completa.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Inicio Rápido -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+            Inicio Rápido
+        </h2>
+        <div class="quick-start">
+<span class="comment"># 1. Levantar infraestructura</span>
+<span class="command">docker compose -f docker-compose.dev.yml up -d</span>
+
+<span class="comment"># 2. Instalar dependencias</span>
+<span class="command">cd backend && npm install</span>
+<span class="command">cd ../frontend && npm install</span>
+
+<span class="comment"># 3. Generar Prisma y migrar</span>
+<span class="command">cd backend && npx prisma generate --schema=../prisma/schema.prisma</span>
+<span class="command">npx prisma migrate dev --schema=../prisma/schema.prisma</span>
+
+<span class="comment"># 4. Iniciar (Linux/macOS)</span>
+<span class="command">./iniciar.sh</span>
+
+<span class="comment"># 4b. Iniciar (Windows)</span>
+<span class="command">.\iniciar.ps1</span>
+
+<span class="comment"># Verificar</span>
+<span class="command">curl http://localhost:9998/health</span>
+        </div>
+    </section>
+
+    <!-- Timeline -->
+    <section class="section">
+        <h2>
+            <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+            Evolución del Proyecto
+        </h2>
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="timeline-date">Marzo 2026</div>
+                <div class="timeline-text">237+ commits. Auditoría forense v7.0 completa — 40/58 findings cerrados.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">Febrero 2026</div>
+                <div class="timeline-text">Activación de FleetMind IA con GPT-4o. CostGuard para control de gastos.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">Enero 2026</div>
+                <div class="timeline-text">Refactor multi-tenant completo. Admin con Prisma real (sin mock data).</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">Diciembre 2025</div>
+                <div class="timeline-text">Módulo Training/Evaluación con JWT propio y rulesSnapshot.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">Noviembre 2025</div>
+                <div class="timeline-text">Viterbi HMM para Speed Analysis con map-matching Valhalla.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-date">Octubre 2025</div>
+                <div class="timeline-text">PostGIS con geography type. Error de distancia reducido de ~30% a &lt;1%.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p><strong>DobackSoft V3</strong> — Plataforma SaaS multi-tenant de telemetría vehicular</p>
+        <p style="margin-top: 0.5rem;">© 2025-2026 | Stack: Node.js 20 + TypeScript 5.8 + PostgreSQL 17 + React 18</p>
+        <p style="margin-top: 0.5rem; color: var(--accent-light);">Repositorio: github.com/hermoso92/dobackv2</p>
+    </footer>
+</body>
+</html>

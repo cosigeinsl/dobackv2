@@ -61,6 +61,7 @@ router.get('/download/:fileName', async (req: Request, res: Response) => {
 router.post('/generate', async (req: Request, res: Response) => {
     try {
         const orgId = req.orgId;
+        if (!orgId) return res.status(401).json({ success: false, error: 'Organization context required' });
         const { type, sessionIds, format, options } = req.body;
 
         // Validar parámetros

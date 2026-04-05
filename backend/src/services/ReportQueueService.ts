@@ -237,7 +237,7 @@ export async function getReportJobStatus(jobId: string): Promise<{
                 return {
                     exists: true,
                     state: 'scheduled',
-                    nextRun: new Date(repeatableJob.next)
+                    nextRun: repeatableJob.next != null ? new Date(repeatableJob.next) : undefined
                 };
             }
             

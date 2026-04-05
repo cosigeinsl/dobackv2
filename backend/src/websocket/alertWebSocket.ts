@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/env';
 import { AlertService } from '../services/AlertService';
 import { logger } from '../utils/logger';
+import { generateSecureId } from '../utils/secureId';
 
 interface AuthenticatedAlertClient extends WebSocket {
     organizationId?: string;
@@ -313,7 +314,7 @@ export class AlertWebSocket {
 
     // Generar ID único para el cliente
     private static generateClientId(): string {
-        return `client-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+        return generateSecureId('client');
     }
 
     // Obtener estadísticas del WebSocket

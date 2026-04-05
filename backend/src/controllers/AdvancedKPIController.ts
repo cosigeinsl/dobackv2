@@ -13,6 +13,10 @@ export class AdvancedKPIController {
             const { date } = req.query;
             const organizationId = req.orgId;
 
+            if (!organizationId) {
+                return res.status(401).json({ error: 'Organization required' });
+            }
+
             if (!vehicleId) {
                 return res.status(400).json({ error: 'ID de vehículo requerido' });
             }
@@ -50,6 +54,10 @@ export class AdvancedKPIController {
         try {
             const { vehicleId, vehicleIds, allVehicles, date, startDate, endDate, dateRange } = req.query;
             const organizationId = req.orgId;
+
+            if (!organizationId) {
+                return res.status(401).json({ error: 'Organization required' });
+            }
 
             // Validar que se proporcione al menos un vehículo
             if (!vehicleId && !vehicleIds && !allVehicles) {
@@ -338,6 +346,10 @@ export class AdvancedKPIController {
         try {
             const { vehicleId, date1, date2 } = req.query;
             const organizationId = req.orgId;
+
+            if (!organizationId) {
+                return res.status(401).json({ error: 'Organization required' });
+            }
 
             if (!vehicleId || !date1 || !date2) {
                 return res.status(400).json({ error: 'ID de vehículo y ambas fechas requeridas' });

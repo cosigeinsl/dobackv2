@@ -98,7 +98,9 @@ export default defineConfig({
       }
     },
     // SPA fallback: servir index.html para todas las rutas que no sean archivos
-    historyApiFallback: true
+    fs: {
+      allow: ['..']
+    }
   },
   build: {
     outDir: 'dist',

@@ -75,6 +75,10 @@ router.post('/generate', authenticate, requireOrg, async (req, res) => {
             return res.status(400).json({ error: 'Organización no determinada' });
         }
 
+        if (!user) {
+            return res.status(401).json({ error: 'Authentication required' });
+        }
+
         // Configuración del reporte
         const config: WordReportConfig = {
             title,

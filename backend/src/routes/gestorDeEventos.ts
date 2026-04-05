@@ -170,12 +170,12 @@ router.post('/evaluate-historical', authenticate, requireOrg, async (req, res) =
                 let timestampEvento = new Date(sesion.startTime);
 
                 // Si hay mediciones GPS, usar el timestamp más reciente
-                if (sesion.gpsMeasurements?.length > 0) {
+                if (sesion.gpsMeasurements && sesion.gpsMeasurements.length > 0) {
                     const gpsTimestamps = sesion.gpsMeasurements.map((g) => new Date(g.timestamp));
                     timestampEvento = new Date(Math.max(...gpsTimestamps.map((d) => d.getTime())));
                 }
                 // Si no hay GPS pero hay mediciones de estabilidad, usar esas
-                else if (sesion.StabilityMeasurement?.length > 0) {
+                else if (sesion.StabilityMeasurement && sesion.StabilityMeasurement.length > 0) {
                     const stabilityTimestamps = sesion.StabilityMeasurement.map(
                         (s) => new Date(s.timestamp)
                     );
@@ -184,7 +184,7 @@ router.post('/evaluate-historical', authenticate, requireOrg, async (req, res) =
                     );
                 }
                 // Si no hay estabilidad pero hay CAN, usar esas
-                else if (sesion.CanMeasurement?.length > 0) {
+                else if (sesion.CanMeasurement && sesion.CanMeasurement.length > 0) {
                     const canTimestamps = sesion.CanMeasurement.map((c) => new Date(c.timestamp));
                     timestampEvento = new Date(Math.max(...canTimestamps.map((d) => d.getTime())));
                 }
@@ -196,37 +196,37 @@ router.post('/evaluate-historical', authenticate, requireOrg, async (req, res) =
                     timestamp: timestampEvento.toISOString(),
                     // Datos GPS
                     speed:
-                        sesion.gpsMeasurements?.length > 0
+                        sesion.gpsMeasurements && sesion.gpsMeasurements.length > 0
                             ? Math.max(...sesion.gpsMeasurements.map((g) => g.speed || 0))
                             : 0,
                     latitude: sesion.gpsMeasurements?.[0]?.latitude || 0,
                     longitude: sesion.gpsMeasurements?.[0]?.longitude || 0,
                     // Datos de estabilidad
                     roll:
-                        sesion.StabilityMeasurement?.length > 0
+                        sesion.StabilityMeasurement && sesion.StabilityMeasurement.length > 0
                             ? Math.max(
                                   ...sesion.StabilityMeasurement.map((s) => Math.abs(s.roll || 0))
                               )
                             : 0,
                     pitch:
-                        sesion.StabilityMeasurement?.length > 0
+                        sesion.StabilityMeasurement && sesion.StabilityMeasurement.length > 0
                             ? Math.max(
                                   ...sesion.StabilityMeasurement.map((s) => Math.abs(s.pitch || 0))
                               )
                             : 0,
                     yaw:
-                        sesion.StabilityMeasurement?.length > 0
+                        sesion.StabilityMeasurement && sesion.StabilityMeasurement.length > 0
                             ? Math.max(
                                   ...sesion.StabilityMeasurement.map((s) => Math.abs(s.yaw || 0))
                               )
                             : 0,
                     // Datos CAN (corregir nombres de campos)
                     rpm:
-                        sesion.CanMeasurement?.length > 0
+                        sesion.CanMeasurement && sesion.CanMeasurement.length > 0
                             ? Math.max(...sesion.CanMeasurement.map((c) => c.engineRpm || 0))
                             : 0,
                     engineTemp:
-                        sesion.CanMeasurement?.length > 0
+                        sesion.CanMeasurement && sesion.CanMeasurement.length > 0
                             ? Math.max(...sesion.CanMeasurement.map((c) => c.temperature || 0))
                             : 0
                 };

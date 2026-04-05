@@ -9,6 +9,7 @@
 
 import { unifiedCache } from './UnifiedCacheService';
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
 
 interface CacheEntry {
     id: string;

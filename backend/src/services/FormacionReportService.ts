@@ -289,7 +289,7 @@ export class FormacionReportService {
             sessions.push({
                 sessionId: session.id,
                 vehicleId: session.vehicleId,
-                vehicleName: session.Vehicle.name,
+                vehicleName: session.Vehicle.name ?? '',
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime?.toISOString() || null,
                 date: sessionDate
@@ -490,7 +490,7 @@ export class FormacionReportService {
                 stabilityEvents: stabilityEvents.map(e => ({
                     timestamp: e.timestamp.toISOString(),
                     tipo: e.type,
-                    severidad: e.severity,
+                    severidad: e.severity ?? '',
                     si: ((e.details as Record<string, unknown>)?.['si'] as number | undefined) || 0,
                     lat: e.lat || 0,
                     lon: e.lon || 0,
@@ -866,7 +866,7 @@ export class FormacionReportService {
         metricsA: FormacionReportData['metrics'][0],
         metricsB: FormacionReportData['metrics'][0]
     ): FormacionReportData['comparison'] {
-        const differences: FormacionReportData['comparison']['differences'] = [];
+        const differences: NonNullable<FormacionReportData['comparison']>['differences'] = [];
         const recommendations: string[] = [];
 
         // Comparar distancia
@@ -1435,10 +1435,10 @@ export class FormacionReportService {
                 doc.text(`Vehículo: ${sessionB.vehicleName}`, rightX, yPosition + 16);
                 doc.text(`Fecha: ${new Date(sessionA.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`, leftX, yPosition + 22);
                 doc.text(`Fecha: ${new Date(sessionB.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`, rightX, yPosition + 22);
-                doc.text(`Horario: ${formatSessionTime(sessionA)}`, leftX, yPosition + 28);
-                doc.text(`Horario: ${formatSessionTime(sessionB)}`, rightX, yPosition + 28);
-                doc.text(`Duración: ${this.formatDuration(durationSec(sessionA))}`, leftX, yPosition + 34);
-                doc.text(`Duración: ${this.formatDuration(durationSec(sessionB))}`, rightX, yPosition + 34);
+                doc.text(`Horario: ${formatSessionTime({ startTime: sessionA.startTime, endTime: sessionA.endTime ?? undefined })}`, leftX, yPosition + 28);
+                doc.text(`Horario: ${formatSessionTime({ startTime: sessionB.startTime, endTime: sessionB.endTime ?? undefined })}`, rightX, yPosition + 28);
+                doc.text(`Duración: ${this.formatDuration(durationSec({ startTime: sessionA.startTime, endTime: sessionA.endTime ?? undefined }))}`, leftX, yPosition + 34);
+                doc.text(`Duración: ${this.formatDuration(durationSec({ startTime: sessionB.startTime, endTime: sessionB.endTime ?? undefined }))}`, rightX, yPosition + 34);
                 doc.text(`ID: ${sessionA.sessionId.substring(0, 8)}...`, leftX, yPosition + 40);
                 doc.text(`ID: ${sessionB.sessionId.substring(0, 8)}...`, rightX, yPosition + 40);
 

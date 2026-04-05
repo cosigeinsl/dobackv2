@@ -1,28 +1,28 @@
-/* CSS Global para TV Wall - LAYOUT FIXED OPTIMIZADO */
+/* 
+  DOBACKSOFT - Global Styles
+  Sistema de diseño: Command-center profesional
+  Versión: 3.0
+*/
+
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
-/* Scroll SOLO en .main-content: html/body/#root no scrollean. Así la barra sticky no se mueve. */
+/* Scroll SOLO en .main-content */
 html,
 body,
 #root {
     height: 100%;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    -webkit-overflow-scrolling: touch;
-}
-
-html {
-    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
 }
 
 body {
     min-height: 100%;
-    background: #fff;
+    background: #f8fafc;
 }
 
 #root {
@@ -31,21 +31,14 @@ body {
     min-height: 100%;
 }
 
-/* Training: sin scroll en body/html para evitar doble scroll */
-body.training-no-scroll,
-html.training-no-scroll {
-    overflow: hidden !important;
-    height: 100% !important;
-}
-
-/* Layout: 100vh, columna flex. Solo .main-content tiene scroll. */
+/* Layout principal */
 .app-layout {
     display: flex;
     flex-direction: column;
     height: 100vh;
     width: 100%;
     overflow: hidden;
-    background: #fff;
+    background: #f8fafc;
 }
 
 .navigation-container {
@@ -53,127 +46,58 @@ html.training-no-scroll {
     top: 0;
     left: 0;
     right: 0;
-    width: 100%;
-    height: 60px;
+    height: 56px;
     z-index: 1000;
     flex-shrink: 0;
 }
 
-/* ÚNICO scroll: .main-content. Barra sticky dentro; padding-top reserva espacio para nav. */
 .main-content {
     flex: 1;
     min-height: 0;
     width: 100%;
     overflow-x: hidden;
     overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    background: #fff;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-    padding-bottom: 0 !important;
+    background: #f8fafc;
+    padding: 56px 0 0 0;
 }
 
-/* Contenido de páginas: sin espacio superior extra; sin espacio inferior */
-.main-content>* {
-    padding-top: 0 !important;
-    margin-top: 0 !important;
-    padding-bottom: 0 !important;
-    margin-bottom: 0 !important;
+/* Contenido de páginas sin espacio extra */
+.main-content > * {
+    padding-top: 0;
+    margin-top: 0;
 }
 
-/* Barra de filtros global - compacta, solo ancho del contenido */
+/* Barra de filtros */
 .filter-bar-section {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    margin-bottom: 0 !important;
-    padding: 0 !important;
-    padding-bottom: 0 !important;
-    border-radius: 0 !important;
-    height: fit-content !important;
-}
-
-.filter-bar-section .global-filters-bar,
-.global-filters-bar {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    margin: 0 !important;
-    padding: 4px 8px !important;
-    padding-bottom: 4px !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-    min-height: 26px !important;
-    height: fit-content !important;
-}
-
-/* Eliminar espacio entre barra de filtros y contenido de la página */
-.main-content > .filter-bar-section + *,
-.main-content > .filter-bar-section ~ * {
-    padding-top: 0 !important;
-    margin-top: 0 !important;
-}
-
-/* Dashboard y páginas filtradas: sin espacio superior */
-.main-content .filtered-page-content,
-.main-content .filtered-page-content > * {
-    padding-top: 0 !important;
-    margin-top: 0 !important;
-}
-
-/* .filters-container - DEPRECADO: La barra ahora está en MainLayout */
-
-/* Pestañas del dashboard */
-.tabs-container {
-    position: fixed;
-    top: 112px;
-    /* Ajustado: 60px navigation + 52px filters */
-    left: 0;
-    right: 0;
-    width: 100vw;
-    height: 50px;
-    z-index: 1100;
-    flex-shrink: 0;
-    overflow: visible;
-}
-
-/* Layout del dashboard completo */
-.dashboard-layout {
-    position: relative;
-    margin-top: 60px;
+    background: #ffffff;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     width: 100%;
-    min-height: calc(100vh - 60px);
-    display: flex;
-    flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
 }
 
-/* Contenido del dashboard */
-.dashboard-content {
-    position: relative;
-    margin-top: 172px;
-    /* Ajustado: 60px navigation + 52px filters + 50px tabs + 10px separación */
-    width: 100%;
-    min-height: calc(100vh - 172px);
-    overflow-x: hidden;
-    overflow-y: auto;
-    z-index: 1;
-    padding-bottom: 0;
-}
-
-/* MUI Components - Sin conflictos */
+/* MUI overrides mínimos */
 .MuiAppBar-root {
-    width: 100vw;
-    height: 60px;
-    position: static;
+    height: 56px;
 }
 
 .MuiToolbar-root {
-    width: 100%;
-    height: 60px;
-    min-height: 60px;
-    padding: 0;
-    margin: 0;
+    height: 56px;
+    min-height: 56px;
+}
+
+/* Skip link para accesibilidad */
+.skip-link {
+    position: fixed;
+    left: -9999px;
+    top: 16px;
+    z-index: 10001;
+    padding: 8px 16px;
+    background: #1e3a8a;
+    color: #fff;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 0.875rem;
+}
+
+.skip-link:focus {
+    left: 16px;
 }

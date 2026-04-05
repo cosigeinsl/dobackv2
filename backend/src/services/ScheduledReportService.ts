@@ -337,7 +337,7 @@ export class ScheduledReportService {
         try {
             const report = await prisma.scheduledReport.update({
                 where: { id: reportId },
-                data
+                data: data as unknown as Prisma.ScheduledReportUpdateInput
             });
 
             // Re-programar si está activo

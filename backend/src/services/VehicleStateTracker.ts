@@ -1,7 +1,11 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { redisPubSub } from './RedisPubSubService';
+import { redisService } from './redisService';
 import { CC_REDIS_CHANNELS, VehiclePosition } from '../types/commandCenter';
+
+const VEHICLE_STATE_CACHE_PREFIX = 'vehicle:state:';
+const CACHE_TTL_SECONDS = 3600; // 1 hora
 
 export interface VehicleStatePosition {
     latitude: number;
@@ -50,12 +54,19 @@ class VehicleStateTrackerService {
             return { ...DEFAULT_STATE, vehicleId: 'unknown' };
         }
 
-        if (!options.forceReload && this.cache.has(vehicleId)) {
-            return this.cache.get(vehicleId)!;
+        // ✅ HIGH-02 FIX: Usar Redis como cache compartido entre instancias
+        const cacheKey = `${VEHICLE_STATE_CACHE_PREFIX}${vehicleId}`;
+        
+        if (!options.forceReload) {
+            const cached = await redisService.get<VehicleState>(cacheKey);
+            if (cached) {
+                logger.debug(`[VehicleStateTracker] Cache hit for ${vehicleId}`);
+                return cached;
+            }
         }
 
         const loaded = await this.loadStateFromDatabase(vehicleId);
-        this.cache.set(vehicleId, loaded);
+        await redisService.set(cacheKey, loaded, { ttl: CACHE_TTL_SECONDS });
         return loaded;
     }
 
@@ -249,10 +260,11 @@ class VehicleStateTrackerService {
             inferred: true
         };
 
-        // 1. Update in-memory cache
-        this.cache.set(vehicleId, newState);
+        // ✅ HIGH-02 FIX: Actualizar cache Redis compartido entre instancias
+        const cacheKey = `${VEHICLE_STATE_CACHE_PREFIX}${vehicleId}`;
+        await redisService.set(cacheKey, newState, { ttl: CACHE_TTL_SECONDS });
 
-        // 2. Publish state change to Redis PubSub (scoped to org)
+        // Publish state change to Redis PubSub (scoped to org)
         try {
             await redisPubSub.publish(
                 CC_REDIS_CHANNELS.vehicleState(position.organizationId),

@@ -15,6 +15,9 @@ import type { DetectionResult } from './EventDetectorFactory';
 
 const logger = createLogger('EventDetectorWithGPS');
 
+/** Safely coerce nullable number to number (default 0) for sensor comparisons */
+const n = (v: number | null | undefined): number => v ?? 0;
+
 interface StabilityMeasurementLike {
     timestamp: Date;
     si?: number | null;
@@ -191,9 +194,9 @@ export function applySISmoothing(measurements: StabilityMeasurementLike[], windo
     if (window <= 1 || measurements.length === 0) return measurements;
     const alpha = 2 / (window + 1);
     const result = new Array(measurements.length);
-    let ema = measurements[0].si;
+    let ema = n(measurements[0].si);
     for (let i = 0; i < measurements.length; i++) {
-        ema = alpha * measurements[i].si + (1 - alpha) * ema;
+        ema = alpha * n(measurements[i].si) + (1 - alpha) * ema;
         result[i] = { ...measurements[i], si: ema };
     }
     return result;
@@ -209,11 +212,11 @@ function classifySeverityWithLens(si: number, lensConfig: LensConfigShape): stri
         leve: 0.50
     };
     
-    if (si <= thresholds.grave) {
+    if (si <= (thresholds.grave ?? 0.20)) {
         return 'GRAVE';
-    } else if (si <= thresholds.moderada) {
+    } else if (si <= (thresholds.moderada ?? 0.35)) {
         return 'MODERADA';
-    } else if (si <= thresholds.leve) {
+    } else if (si <= (thresholds.leve ?? 0.50)) {
         return 'LEVE';
     } else {
         return null; // Sin evento
@@ -393,23 +396,27 @@ function detectarTiposEvento(
     descriptiveClassification?: { type: string; description: string; confidence: number }
 ): string[] {
     const tipos: string[] = [];
+    // Extract nullable sensor values with safe defaults for comparisons
+    const si = n(muestra.si), sif = n(muestra.sif), ax = n(muestra.ax);
+    const ay = n(muestra.ay), gx = n(muestra.gx), gz = n(muestra.gz);
+    const roll = n(muestra.roll);
 
     // ✅ CATEGORIZACIÓN PRINCIPAL SEGÚN FIRMWARE
     if (muestra.sif !== null && muestra.sif !== undefined) {
         // Prioridad 1: Vuelco frontal (SI > SIF)
-        if (muestra.si > muestra.sif) {
+        if (si > sif) {
             tipos.push('VUELCO_FRONTAL');
             // Si SIF < 0.17, es crítico (según firmware línea 1955)
-            if (isFrontalRolloverRisk(muestra.sif)) {
+            if (isFrontalRolloverRisk(sif)) {
                 tipos.push('VUELCO_FRONTAL_CRITICO');
             }
         }
         // Prioridad 2: Vuelco lateral (SI < SIF)
-        else if (muestra.si < muestra.sif) {
+        else if (si < sif) {
             // Dirección según signo de ax (firmware líneas 1980, 2258)
-            if (muestra.ax > 0) {
+            if (ax > 0) {
                 tipos.push('VUELCO_LATERAL_DERECHA');
-            } else if (muestra.ax < 0) {
+            } else if (ax < 0) {
                 tipos.push('VUELCO_LATERAL_IZQUIERDA');
             } else {
                 tipos.push('VUELCO_LATERAL');
@@ -417,9 +424,9 @@ function detectarTiposEvento(
         }
     } else {
         // Si no hay SIF, usar solo SI y ax para determinar dirección
-        if (muestra.ax > 0) {
+        if (ax > 0) {
             tipos.push('VUELCO_LATERAL_DERECHA');
-        } else if (muestra.ax < 0) {
+        } else if (ax < 0) {
             tipos.push('VUELCO_LATERAL_IZQUIERDA');
         } else {
             tipos.push('VUELCO_LATERAL');
@@ -428,19 +435,19 @@ function detectarTiposEvento(
 
     // ✅ UMBRALES CRÍTICOS DEL FIRMWARE
     // SI < 0.17 → Crítico (activa señales de voz, firmware línea 1955)
-    if (muestra.si < 0.17) {
+    if (si < 0.17) {
         tipos.push('VUELCO_CRITICO');
     }
 
     // ✅ DETECCIÓN DE VUELCO INMINENTE
     // Basado en SI muy bajo y alta velocidad angular o inclinación extrema
-    if (muestra.si < 0.10 && (Math.abs(muestra.roll) > 10 || Math.abs(muestra.gx) > 30)) {
+    if (si < 0.10 && (Math.abs(roll) > 10 || Math.abs(gx) > 30)) {
         tipos.push('VUELCO_INMINENTE');
     }
 
     // ✅ DERIVA PELIGROSA (alta velocidad angular lateral)
     // Del firmware: gx alto indica deriva peligrosa
-    if (Math.abs(muestra.gx) > 45) {
+    if (Math.abs(gx) > 45) {
         if (turnDirection === 'derecha') {
             tipos.push('DERIVA_PELIGROSA_DERECHA');
         } else if (turnDirection === 'izquierda') {
@@ -454,26 +461,26 @@ function detectarTiposEvento(
     // Del firmware: ay en mg (ya convertido a m/s² por parser)
     // ay < -3.0 m/s² (≈ -300 mg) → FRENADA
     // ay > 3.0 m/s² (≈ 300 mg) → ACELERACIÓN
-    if (muestra.ay < -3.0) {
-        const severidadFrenada = muestra.ay < -5.0 ? 'SEVERA' : 'BRUSCA';
+    if (ay < -3.0) {
+        const severidadFrenada = ay < -5.0 ? 'SEVERA' : 'BRUSCA';
         tipos.push(`FRENADA_${severidadFrenada}`);
-    } else if (muestra.ay > 3.0) {
-        const severidadAcel = muestra.ay > 5.0 ? 'SEVERA' : 'FUERTE';
+    } else if (ay > 3.0) {
+        const severidadAcel = ay > 5.0 ? 'SEVERA' : 'FUERTE';
         tipos.push(`ACELERACION_${severidadAcel}`);
-    } else if (Math.abs(muestra.ay) > 300) {
+    } else if (Math.abs(ay) > 300) {
         // Fallback para valores en mg no convertidos (compatibilidad)
         tipos.push('MANIOBRA_BRUSCA');
     }
 
     // ✅ RIESGO DE VUELCO GENERAL (SI < 0.30)
-    if (muestra.si < 0.30) {
+    if (si < 0.30) {
         tipos.push('RIESGO_VUELCO');
     }
 
     // ✅ ZONA INESTABLE (alta variación/velocidad angular en gz)
     // Umbral corregido: gz en °/s (parser divide por 100). Legacy eventDetector usa maxVariacionGz > 50 °/s.
     // |gz| > 50 °/s indica rotación rápida en yaw (terreno irregular, vibraciones).
-    if (Math.abs(muestra.gz) > 50) {
+    if (Math.abs(gz) > 50) {
         tipos.push('ZONA_INESTABLE');
     }
 
@@ -992,19 +999,19 @@ export class EventDetectorWithGPS {
                 }
 
                 // ✅ Calcular dirección y métricas adicionales de la muestra representativa
-                const turnDirection = calcularDireccionManiobra(muestra.ax, muestra.roll, muestra.ay);
+                const turnDirection = calcularDireccionManiobra(n(muestra.ax), n(muestra.roll), n(muestra.ay));
                 const angularVelocity = Math.sqrt(
-                    Math.pow(muestra.gx, 2) + 
-                    Math.pow(muestra.gy, 2) + 
-                    Math.pow(muestra.gz, 2)
+                    Math.pow(n(muestra.gx), 2) +
+                    Math.pow(n(muestra.gy), 2) +
+                    Math.pow(n(muestra.gz), 2)
                 );
 
                 // Clasificación descriptiva basada en ventana de datos del episodio
                 const window = episodio.samples.map(s => s.muestra);
-                
+
                 const descriptiveClassification = classifyEventDescriptively({
-                    ay: window.map(m => m.ay),
-                    gz: window.map(m => m.gz),
+                    ay: window.map(m => n(m.ay)),
+                    gz: window.map(m => n(m.gz)),
                     roll: window.map(m => m.roll || 0),
                     duration: window.length
                 });
@@ -1015,7 +1022,7 @@ export class EventDetectorWithGPS {
                 
                 for (const sample of episodio.samples) {
                     const m = sample.muestra;
-                    const dir = calcularDireccionManiobra(m.ax, m.roll, m.ay);
+                    const dir = calcularDireccionManiobra(n(m.ax), n(m.roll), n(m.ay));
                     const tiposMuestra = detectarTiposEvento(m, dir, descriptiveClassification);
                     todosLosTipos.push(...tiposMuestra);
                     
@@ -1114,10 +1121,10 @@ export class EventDetectorWithGPS {
                     timestamp: episodio.startTs,
                     tipo: tipoFinal,
                     severidad,
-                    lat: muestra.lat,
-                    lon: muestra.lon,
-                    speed: muestra.speed,
-                    interpolatedGPS: muestra.interpolatedGPS,
+                    lat: muestra.lat ?? null,
+                    lon: muestra.lon ?? null,
+                    speed: muestra.speed ?? null,
+                    interpolatedGPS: muestra.interpolatedGPS ?? false,
                     dedupeKey: dedupeKey, // ✅ Campo para constraint único
                     confidence: eventConfidence, // ✅ PLASMA: Confianza calculada
                     lensId: lens.id, // ✅ PLASMA: Lente usado para detección
@@ -1156,23 +1163,23 @@ export class EventDetectorWithGPS {
                     })(),
                     // ✅ NUEVOS CAMPOS
                     turnDirection,
-                    lateralAccel: muestra.ax,
-                    longitudinalAccel: muestra.ay,
-                    verticalAccel: muestra.az,
+                    lateralAccel: n(muestra.ax),
+                    longitudinalAccel: n(muestra.ay),
+                    verticalAccel: n(muestra.az),
                     angularVelocity,
                     valores: {
                         // ✅ FASE 0: Incluir SI validado
                         ...formatSIForStorage(siValidation),
-                        ax: muestra.ax,
-                        ay: muestra.ay,
-                        az: muestra.az,
-                        gx: muestra.gx,
-                        gy: muestra.gy,
-                        gz: muestra.gz,
-                        roll: muestra.roll,
-                        pitch: muestra.pitch,
-                        yaw: muestra.yaw,
-                        accmag: muestra.accmag as number
+                        ax: n(muestra.ax),
+                        ay: n(muestra.ay),
+                        az: n(muestra.az),
+                        gx: n(muestra.gx),
+                        gy: n(muestra.gy),
+                        gz: n(muestra.gz),
+                        roll: n(muestra.roll),
+                        pitch: n(muestra.pitch),
+                        yaw: n(muestra.yaw),
+                        accmag: n(muestra.accmag as number | null | undefined)
                     },
                     // ✅ MEJORADO: Clasificación descriptiva en details (JSON) con información específica por tipo
                     details: {
@@ -1227,8 +1234,8 @@ export class EventDetectorWithGPS {
                                     pitch: muestra.pitch, // Inclinación frontal
                                     longitudinal_accel: muestra.ay, // Aceleración longitudinal
                                     vertical_accel: muestra.az, // Aceleración vertical
-                                    diferencia_si_sif: muestra.sif !== null ? muestra.si - muestra.sif : null,
-                                    riesgo: muestra.sif !== null && muestra.sif < 0.17 ? 'critico' : 'alto',
+                                    diferencia_si_sif: muestra.sif != null ? n(muestra.si) - n(muestra.sif) : null,
+                                    riesgo: muestra.sif != null && n(muestra.sif) < 0.17 ? 'critico' : 'alto',
                                     prioridad: 'frontal', // SI > SIF → frontal prioritario
                                     tipo_leds: 'centrales' // LEDs centrales según firmware
                                 };
@@ -1245,7 +1252,7 @@ export class EventDetectorWithGPS {
                                     gy: muestra.gy, // Velocidad angular de roll
                                     lateral_accel: muestra.ax,
                                     angular_velocity: angularVelocity,
-                                    diferencia_si_sif: muestra.sif !== null ? muestra.si - muestra.sif : null,
+                                    diferencia_si_sif: muestra.sif != null ? n(muestra.si) - n(muestra.sif) : null,
                                     tipo_leds: 'izquierda_derecha', // LEDs 0→10 según firmware
                                     lado_riesgo: 'derecha' // Riesgo de vuelco a la derecha
                                 };
@@ -1262,7 +1269,7 @@ export class EventDetectorWithGPS {
                                     gy: muestra.gy, // Velocidad angular de roll
                                     lateral_accel: muestra.ax,
                                     angular_velocity: angularVelocity,
-                                    diferencia_si_sif: muestra.sif !== null ? muestra.si - muestra.sif : null,
+                                    diferencia_si_sif: muestra.sif != null ? n(muestra.si) - n(muestra.sif) : null,
                                     tipo_leds: 'derecha_izquierda', // LEDs 10→0 según firmware
                                     lado_riesgo: 'izquierda' // Riesgo de vuelco a la izquierda
                                 };
@@ -1276,9 +1283,9 @@ export class EventDetectorWithGPS {
                                     gz: muestra.gz, // Velocidad angular vertical
                                     roll: muestra.roll, // Inclinación lateral
                                     angular_velocity: angularVelocity, // Velocidad angular total
-                                    magnitud: Math.abs(muestra.gx) > 60 ? 'extrema' : 
-                                             Math.abs(muestra.gx) > 50 ? 'severa' : 'moderada',
-                                    direccion: muestra.ax > 0 ? 'derecha' : muestra.ax < 0 ? 'izquierda' : 'indeterminada'
+                                    magnitud: Math.abs(n(muestra.gx)) > 60 ? 'extrema' :
+                                             Math.abs(n(muestra.gx)) > 50 ? 'severa' : 'moderada',
+                                    direccion: n(muestra.ax) > 0 ? 'derecha' : n(muestra.ax) < 0 ? 'izquierda' : 'indeterminada'
                                 };
                             }
 
@@ -1290,7 +1297,7 @@ export class EventDetectorWithGPS {
                                     vertical_accel: muestra.az,
                                     pitch: muestra.pitch, // Inclinación hacia atrás en aceleración
                                     magnitud: esSevera ? 'severa' : 'fuerte',
-                                    umbral_superado: Math.abs(muestra.ay) - 3.0 // Cuánto supera el umbral
+                                    umbral_superado: Math.abs(n(muestra.ay)) - 3.0 // Cuánto supera el umbral
                                 };
                             }
 
@@ -1301,7 +1308,7 @@ export class EventDetectorWithGPS {
                                     vertical_accel: muestra.az,
                                     pitch: muestra.pitch, // Inclinación hacia adelante en frenada
                                     magnitud: esSevera ? 'severa' : 'brusca',
-                                    umbral_superado: Math.abs(muestra.ay) - 3.0, // Cuánto supera el umbral
+                                    umbral_superado: Math.abs(n(muestra.ay)) - 3.0, // Cuánto supera el umbral
                                     con_emergencia: rotativoMap.get(muestra.timestamp.getTime()) || false
                                 };
                             }
@@ -1314,9 +1321,9 @@ export class EventDetectorWithGPS {
                                     roll: muestra.roll,
                                     pitch: muestra.pitch,
                                     variacion_total: Math.sqrt(
-                                        Math.pow(muestra.gx, 2) + 
-                                        Math.pow(muestra.gy, 2) + 
-                                        Math.pow(muestra.gz, 2)
+                                        Math.pow(n(muestra.gx), 2) +
+                                        Math.pow(n(muestra.gy), 2) +
+                                        Math.pow(n(muestra.gz), 2)
                                     )
                                 };
                             }
@@ -1330,8 +1337,8 @@ export class EventDetectorWithGPS {
                                     gy: muestra.gy,
                                     lateral_accel: muestra.ax,
                                     angular_velocity: angularVelocity,
-                                    inclinacion: Math.abs(muestra.roll) > 15 ? 'extrema' : 
-                                                Math.abs(muestra.roll) > 10 ? 'alta' : 'moderada'
+                                    inclinacion: Math.abs(n(muestra.roll)) > 15 ? 'extrema' :
+                                                Math.abs(n(muestra.roll)) > 10 ? 'alta' : 'moderada'
                                 };
                             }
 
@@ -1343,7 +1350,7 @@ export class EventDetectorWithGPS {
                                     gx: muestra.gx,
                                     lateral_accel: muestra.ax,
                                     angular_velocity: angularVelocity,
-                                    critico: muestra.si < 0.05 ? 'extremo' : 'alto'
+                                    critico: n(muestra.si) < 0.05 ? 'extremo' : 'alto'
                                 };
                             }
 
@@ -1388,19 +1395,19 @@ export class EventDetectorWithGPS {
                 }
 
                 // ✅ Calcular dirección y métricas adicionales
-                const turnDirection = calcularDireccionManiobra(muestra.ax, muestra.roll, muestra.ay);
+                const turnDirection = calcularDireccionManiobra(n(muestra.ax), n(muestra.roll), n(muestra.ay));
                 const angularVelocity = Math.sqrt(
-                    Math.pow(muestra.gx, 2) + 
-                    Math.pow(muestra.gy, 2) + 
-                    Math.pow(muestra.gz, 2)
+                    Math.pow(n(muestra.gx), 2) +
+                    Math.pow(n(muestra.gy), 2) +
+                    Math.pow(n(muestra.gz), 2)
                 );
 
                 // Clasificación descriptiva basada en ventana de datos del episodio
                 const window = episodio.samples.map(s => s.muestra);
-                
+
                 const descriptiveClassification = classifyEventDescriptively({
-                    ay: window.map(m => m.ay),
-                    gz: window.map(m => m.gz),
+                    ay: window.map(m => n(m.ay)),
+                    gz: window.map(m => n(m.gz)),
                     roll: window.map(m => m.roll || 0),
                     duration: window.length
                 });
@@ -1411,7 +1418,7 @@ export class EventDetectorWithGPS {
                 
                 for (const sample of episodio.samples) {
                     const m = sample.muestra;
-                    const dir = calcularDireccionManiobra(m.ax, m.roll, m.ay);
+                    const dir = calcularDireccionManiobra(n(m.ax), n(m.roll), n(m.ay));
                     const tiposMuestra = detectarTiposEvento(m, dir, descriptiveClassification);
                     todosLosTipos.push(...tiposMuestra);
                     
@@ -1499,22 +1506,22 @@ export class EventDetectorWithGPS {
                         return closestRotativoState;
                     })(),
                     turnDirection,
-                    lateralAccel: muestra.ax,
-                    longitudinalAccel: muestra.ay,
-                    verticalAccel: muestra.az,
+                    lateralAccel: n(muestra.ax),
+                    longitudinalAccel: n(muestra.ay),
+                    verticalAccel: n(muestra.az),
                     angularVelocity,
                     valores: {
                         ...formatSIForStorage(siValidation),
-                        ax: muestra.ax,
-                        ay: muestra.ay,
-                        az: muestra.az,
-                        gx: muestra.gx,
-                        gy: muestra.gy,
-                        gz: muestra.gz,
-                        roll: muestra.roll,
-                        pitch: muestra.pitch,
-                        yaw: muestra.yaw,
-                        accmag: muestra.accmag as number
+                        ax: n(muestra.ax),
+                        ay: n(muestra.ay),
+                        az: n(muestra.az),
+                        gx: n(muestra.gx),
+                        gy: n(muestra.gy),
+                        gz: n(muestra.gz),
+                        roll: n(muestra.roll),
+                        pitch: n(muestra.pitch),
+                        yaw: n(muestra.yaw),
+                        accmag: n(muestra.accmag as number | null | undefined)
                     },
                     details: {
                         ...formatSIForStorage(siValidation),

@@ -12,7 +12,7 @@ export interface GPSPoint {
 export interface MatchedRoute {
     distance: number;
     duration: number;
-    geometry: Record<string, unknown>;
+    geometry: Record<string, unknown> | null;
     confidence: number;
 }
 
@@ -117,7 +117,7 @@ export class OSRMService {
         return {
             distance: segments.reduce((sum, s) => sum + s.distance, 0),
             duration: segments.reduce((sum, s) => sum + s.duration, 0),
-            geometry: null,
+            geometry: {},
             confidence: segments.reduce((sum, s) => sum + s.confidence, 0) / segments.length
         };
     }

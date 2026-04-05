@@ -186,7 +186,7 @@ export async function calcularTiemposPorClave(
         // Importar prisma dinámicamente
 
         // ✅ MANDAMIENTO M2: Usar segmentos persistidos en lugar de calcular en tiempo real
-        const segmentosWhere: Parameters<typeof prisma.operationalStateSegment.findMany>[0]['where'] & { startTime?: Record<string, Date> } = { sessionId: { in: sessionIds } };
+        const segmentosWhere: Prisma.OperationalStateSegmentWhereInput & { startTime?: Record<string, Date> } = { sessionId: { in: sessionIds } };
         if (dateFrom && dateTo) {
             segmentosWhere.startTime = { gte: dateFrom, lte: dateTo };
         }
@@ -621,7 +621,7 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
             // Detectar geocerca actual
             let enParque = false;
             let enTaller = false;
-            let nombreGeocerca = null;
+            let nombreGeocerca: string | null = null;
 
             for (const parque of geocercas.parques) {
                 if (puntoEnGeocerca(gps.latitude, gps.longitude, parque)) {
