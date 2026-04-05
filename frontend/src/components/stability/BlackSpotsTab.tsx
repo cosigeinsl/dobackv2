@@ -4,8 +4,7 @@ import {
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useResponsive } from '../../hooks/useResponsive';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
@@ -163,8 +162,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     onDataLoaded,
     tvWallMode = false
 }) => {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();

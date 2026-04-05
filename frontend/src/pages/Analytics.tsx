@@ -74,7 +74,7 @@ const Analytics: React.FC = () => {
   }, [data]);
 
   return (
-    <div>
+    <div className="w-full px-2 sm:px-4 lg:px-6">
       <h1 className="text-2xl font-bold mb-6">{t('analisis_de_estabilidad_1')}</h1>
 
       {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded">{error}</div>}

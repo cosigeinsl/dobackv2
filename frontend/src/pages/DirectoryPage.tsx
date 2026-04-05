@@ -317,7 +317,7 @@ const DirectoryPage: React.FC = () => {
             <Box sx={{
                 background: 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)',
                 color: 'white',
-                px: 4,
+                px: { xs: 2, sm: 4 },
                 py: 3,
                 mb: 3
             }}>
@@ -333,7 +333,7 @@ const DirectoryPage: React.FC = () => {
             </Box>
 
             {/* Grid de categorias */}
-            <Box sx={{ px: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <Box sx={{ px: { xs: 1.5, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {DIRECTORY.map((category) => (
                     <Box
                         key={category.title}

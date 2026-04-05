@@ -209,8 +209,8 @@ const Events = () => {
                                 }}
                             >
                                 <CardContent sx={{ p: '8px 16px', '&:last-child': { pb: '8px' } }}>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <Typography variant="body1" sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 200 }}>
+                                    <Box sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1 }}>
+                                        <Typography variant="body1" sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: { xs: 'auto', sm: 200 } }}>
                                             {eventType.icon} {eventType.name}
                                         </Typography>
 
@@ -230,7 +230,7 @@ const Events = () => {
                                             })()
                                         }
 
-                                        <Typography variant="caption" color="text.secondary" sx={{ minWidth: 100 }}>
+                                        <Typography variant="caption" color="text.secondary" sx={{ minWidth: { xs: 'auto', sm: 100 }, whiteSpace: 'nowrap' }}>
                                             {formatDate(event.timestamp)}
                                         </Typography>
 

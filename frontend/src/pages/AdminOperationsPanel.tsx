@@ -25,11 +25,10 @@ import {
     Tabs,
     TextField,
     Typography,
-    useMediaQuery,
-    useTheme
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { AdminAPI } from '../api/admin';
+import { useResponsive } from '../hooks/useResponsive';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 
 interface Organization {
@@ -170,8 +169,7 @@ function StatCard({ label, value, color }: { label: string; value: string | numb
 }
 
 export default function AdminOperationsPanel() {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const { isMobile } = useResponsive();
 
     const [organizations, setOrganizations] = useState<Organization[]>([]);
     const [selectedOrg, setSelectedOrg] = useState<string>('');

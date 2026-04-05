@@ -463,7 +463,7 @@ const MaintenanceManager: React.FC = () => {
 
                 <Paper elevation={2}>
                     <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                        <Tabs value={activeTab} onChange={handleTabChange} aria-label="maintenance tabs">
+                        <Tabs value={activeTab} onChange={handleTabChange} aria-label="maintenance tabs" variant="scrollable" scrollButtons="auto">
                             <Tab
                                 icon={<AssignmentIcon />}
                                 label="Tareas de Mantenimiento"
@@ -484,11 +484,11 @@ const MaintenanceManager: React.FC = () => {
 
                     {/* Pestaña: Tareas de Mantenimiento */}
                     <TabPanel value={activeTab} index={0}>
-                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} sx={{ mb: 3 }} gap={2}>
                             <Typography variant="h6">
                                 Lista de Tareas de Mantenimiento
                             </Typography>
-                            <Stack direction="row" spacing={2}>
+                            <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
                                 <TextField
                                     size="small"
                                     placeholder="Buscar tareas..."
@@ -553,7 +553,7 @@ const MaintenanceManager: React.FC = () => {
                             </Stack>
                         </Stack>
 
-                        <TableContainer>
+                        <TableContainer sx={{ overflowX: 'auto' }}>
                             <Table>
                                 <TableHead>
                                     <TableRow>

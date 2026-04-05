@@ -25,7 +25,6 @@ import Select, { SelectChangeEvent } from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -41,6 +40,7 @@ import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useResponsive } from '../../hooks/useResponsive';
 import '../../styles/global-filters-override.css';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 import type { FilterFireStationOption, FilterVehicleOption } from '../../types/filters';
@@ -149,7 +149,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const [showAdvancedExportModal, setShowAdvancedExportModal] = useState(false);
 
     const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const [filtersExpanded, setFiltersExpanded] = useState(!isMobile);
 
     useEffect(() => {

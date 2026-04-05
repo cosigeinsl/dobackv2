@@ -2,6 +2,15 @@ import { createTheme } from '@mui/material/styles';
 import { palette, shadows, borderRadius } from './theme/designTokens';
 
 const theme = createTheme({
+    breakpoints: {
+        values: {
+            xs: 0,
+            sm: 640,
+            md: 768,
+            lg: 1024,
+            xl: 1280,
+        },
+    },
     palette: {
         mode: 'light',
         primary: palette.primary,
@@ -87,7 +96,7 @@ const theme = createTheme({
         },
     },
     typography: {
-        fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+        fontFamily: '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
         h6: {
             fontWeight: 600,
         },

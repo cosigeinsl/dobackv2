@@ -36,7 +36,6 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
-import { useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -48,12 +47,12 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { isAxiosError } from 'axios';
 import React, { memo, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { API_CONFIG, REPORTS_ENDPOINTS } from '../config/api';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
+import { useResponsive } from '../hooks/useResponsive';
 import { api, apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -178,10 +177,9 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const ReportesUnificadosPage: React.FC = () => {
-    const theme = useTheme();
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const location = useLocation();
     const navigate = useNavigate();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const pathTab = REPORTS_PATH_TO_TAB[location.pathname] ?? 0;
     const [activeTab, setActiveTab] = useState(pathTab);
 

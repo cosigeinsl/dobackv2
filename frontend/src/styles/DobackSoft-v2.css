@@ -245,23 +245,6 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
     max-width: 66.666667% !important;
 }
 
-@media (max-width: 960px) {
-
-    div[class*=MuiGrid-root][class*="MuiGrid-grid-md-4"],
-    div[class*=MuiGrid-root][class*="MuiGrid-grid-md-6"],
-    div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
-        flex-basis: 100% !important;
-        max-width: 100% !important;
-    }
-}
-
-@media (max-width: 600px) {
-    div[class*=MuiGrid-root][class*="MuiGrid-grid-sm-4"] {
-        flex-basis: 100% !important;
-        max-width: 100% !important;
-    }
-}
-
 /* Layout Containers - densidad 8px */
 .MuiContainer-root,
 .MuiBox-root:not(.timeline-compact-box):not(.filter-bar-section):not(.global-filters-bar),
@@ -710,35 +693,3 @@ section:has(h2:contains("Módulos Principales")) {
     color: white !important;
 }
 
-/******************************************
- * RESPONSIVE ADJUSTMENTS
- ******************************************/
-@media (max-width: 768px) {
-    :root {
-        /* Ajustes móvil manteniendo proporción */
-        --font-size-xs: 0.7rem;
-        --font-size-sm: 0.8125rem;
-        --font-size-md: 0.875rem;
-        --font-size-lg: 1rem;
-        --font-size-xl: 1.125rem;
-        --font-size-2xl: 1.375rem;
-
-        --spacing-xs: 4px;
-        --spacing-sm: 8px;
-        --spacing-md: 12px;
-        --spacing-lg: 20px;
-        --spacing-xl: 24px;
-    }
-
-    /* Single column layout on mobile */
-    .telemetry-metrics,
-    .data-metrics,
-    .metrics-grid {
-        grid-template-columns: repeat(2, 1fr) !important;
-    }
-
-    /* Reduce chart heights on mobile */
-    .telemetry-chart-container {
-        height: 200px !important;
-    }
-}

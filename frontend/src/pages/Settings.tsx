@@ -177,6 +177,8 @@ const Settings = () => {
                 <Tabs
                     value={tabValue}
                     onChange={handleTabChange}
+                    variant="scrollable"
+                    scrollButtons="auto"
                     sx={{ borderBottom: 1, borderColor: 'divider' }}
                 >
                     <Tab label="General" />

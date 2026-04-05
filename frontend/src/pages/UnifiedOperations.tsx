@@ -4,16 +4,15 @@ import EventsIcon from '@mui/icons-material/Event';
 import AlertsIcon from '@mui/icons-material/Notifications';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import { useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../hooks/useAuth';
+import { useResponsive } from '../hooks/useResponsive';
 import { logger } from '../utils/logger';
 
 // Lazy loading de componentes
@@ -65,10 +64,9 @@ const OPERATIONS_PATH_TO_TAB: Record<string, number> = {
  * Según estructura V3: Un solo módulo con pestañas internas
  */
 const UnifiedOperations: React.FC = () => {
-    const theme = useTheme();
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const location = useLocation();
     const navigate = useNavigate();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const pathTab = OPERATIONS_PATH_TO_TAB[location.pathname] ?? 0;
     const [currentTab, setCurrentTab] = useState(pathTab);
     const { user } = useAuth();
@@ -121,7 +119,7 @@ const UnifiedOperations: React.FC = () => {
                                 textTransform: 'none',
                                 fontWeight: 500,
                                 fontSize: isMobile ? '0.85rem' : '1rem',
-                                padding: theme.spacing(1.5, 2.5),
+                                padding: '12px 20px',
                                 minWidth: isMobile ? 100 : 120
                             },
                             '& .MuiTabs-indicator': {

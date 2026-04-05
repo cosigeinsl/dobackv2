@@ -43,6 +43,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import VehicleSelector from '../components/VehicleSelector';
 import { useAuth } from '../contexts/AuthContext';
 import { useExport } from '../hooks/useExport';
+import { useResponsive } from '../hooks/useResponsive';
 import { useReplay } from '../hooks/useReplay';
 import { useTelemetryData } from '../hooks/useTelemetryData';
 import { useSessionsData } from '../hooks/useUnifiedDataLoader';
@@ -140,6 +141,7 @@ interface TelemetryMetrics {
 const UnifiedTelemetria: React.FC = () => {
     const navigate = useNavigate();
     const { t: _translate } = useTranslation();
+    const { isMobileOrTablet } = useResponsive();
     const { isAuthenticated } = useAuth();
     const queryClient = useQueryClient();
 
@@ -756,7 +758,7 @@ const UnifiedTelemetria: React.FC = () => {
                 {/* Pestañas principales */}
                 <Card sx={{ flex: 1 }}>
                     <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="telemetria tabs">
+                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="telemetria tabs" variant={isMobileOrTablet ? 'scrollable' : 'standard'} scrollButtons="auto">
                             <Tab
                                 icon={<Speed />}
                                 label="Datos en Tiempo Real"

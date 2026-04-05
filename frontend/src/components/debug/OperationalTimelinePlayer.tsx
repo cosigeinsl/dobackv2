@@ -37,9 +37,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
-import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useResponsive } from '../../hooks/useResponsive';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import '../../styles/timeline-compact.css';
@@ -296,9 +295,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     }), [timeline.length, currentIdx]);
 
     // ✅ MEJORA: Detectar dispositivos móviles
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const _isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     // Vista activa en móvil: 'list' | 'map'
     const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 

@@ -362,7 +362,7 @@ interface ApiGeofenceEvent {
         <Container maxWidth="xl" sx={{ pt: 10, pb: 2 }}>
             <Paper elevation={2}>
                 <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                    <Tabs value={activeTab} onChange={handleTabChange} aria-label="geofences tabs">
+                    <Tabs value={activeTab} onChange={handleTabChange} aria-label="geofences tabs" variant="scrollable" scrollButtons="auto">
                         <Tab
                             icon={<MapIcon />}
                             label="Gestión de Geofences"

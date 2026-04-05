@@ -1,7 +1,5 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
@@ -11,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useVisorOperativo } from '../contexts/VisorOperativoContext';
 import { useOptimizedDashboard } from '../hooks/useOptimizedDashboard';
 import { usePermissions } from '../hooks/usePermissions';
+import { useResponsive } from '../hooks/useResponsive';
 import { Permission } from '../types/permissions';
 import { logger } from '../utils/logger';
 
@@ -77,8 +76,7 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedDashboard: React.FC = () => {
-    const theme = useTheme();
-    const _isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { isMobileOrTablet: _isMobileOrTablet } = useResponsive();
     const { user: _user, isAuthenticated } = useAuth();
     const { isAdmin, isManager, hasPermission } = usePermissions();
     const location = useLocation();

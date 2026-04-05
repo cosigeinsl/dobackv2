@@ -29,32 +29,23 @@
 
   html {
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    min-height: 100%;
-    overflow-x: hidden;
-    /* ✅ CRÍTICO: overflow-y debe ser visible para que position: fixed funcione correctamente */
-    /* El scroll debe ocurrir en el viewport (window), no en html */
-    overflow-y: visible !important;
+    height: 100%;
+    overflow: hidden;
   }
 
   body {
     margin: 0;
-    min-height: 100%;
-    /* Cambiar de height: 100% a min-height: 100% para permitir scroll */
+    height: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: #ffffff;
     color: #1e293b;
-    overflow-x: hidden;
-    /* ✅ CRÍTICO: overflow-y debe ser visible para que position: fixed funcione correctamente */
-    /* El scroll debe ocurrir en el viewport (window), no en body */
-    overflow-y: visible !important;
+    overflow: hidden;
   }
 
   #root {
-    min-height: 100%;
-    /* Cambiar de height: 100% a min-height: 100% para permitir scroll */
-    /* display: flex; - Comentado para evitar conflictos con login */
-    /* flex-direction: column; - Comentado para evitar conflictos con login */
+    height: 100%;
+    overflow: hidden;
   }
 
   * {

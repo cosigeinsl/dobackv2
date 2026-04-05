@@ -49,6 +49,7 @@ import { RealAIExplanation } from '../components/ai/RealAIExplanation';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { AI_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useResponsive } from '../hooks/useResponsive';
 import { apiService } from '../services/api';
 import type { AIChatMessage, AIExplanationDTO, AIPattern, AIRecommendation } from '../types/ai';
 import { logger } from '../utils/logger';
@@ -166,6 +167,7 @@ const UnifiedAI: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { t: _translate } = useTranslation();
+    const { isMobileOrTablet } = useResponsive();
     const { isAuthenticated } = useAuth();
 
     // Estados principales - tab sincronizado con URL
@@ -689,7 +691,7 @@ const UnifiedAI: React.FC = () => {
                 {/* Pestañas principales */}
                 <Card sx={{ flex: 1 }}>
                     <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="ai tabs">
+                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="ai tabs" variant={isMobileOrTablet ? 'scrollable' : 'standard'} scrollButtons="auto">
                             <Tab
                                 icon={<Insights />}
                                 label="Explicaciones"

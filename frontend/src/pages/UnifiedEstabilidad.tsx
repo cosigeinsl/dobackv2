@@ -40,6 +40,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import VehicleSelector from '../components/VehicleSelector';
 import { useAuth } from '../contexts/AuthContext';
 import { useMemoizedGPSData } from '../hooks/useMemoizedGPSData';
+import { useResponsive } from '../hooks/useResponsive';
 import { useStabilityData } from '../hooks/useStabilityData';
 import { apiService } from '../services/api';
 import { StabilityDataPoint, StabilitySession, VariableGroup } from '../types/stability';
@@ -183,6 +184,7 @@ const variableGroups: VariableGroup[] = [
 
 const UnifiedEstabilidad: React.FC = () => {
     const navigate = useNavigate();
+    const { isMobileOrTablet } = useResponsive();
     const { isAuthenticated } = useAuth();
 
     // Estados principales
@@ -746,7 +748,7 @@ const UnifiedEstabilidad: React.FC = () => {
                 {/* Pestañas principales */}
                 <Card sx={{ flex: 1 }}>
                     <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="estabilidad tabs">
+                        <Tabs value={currentTab} onChange={handleTabChange} aria-label="estabilidad tabs" variant={isMobileOrTablet ? 'scrollable' : 'standard'} scrollButtons="auto">
                             <Tab
                                 icon={<Analytics />}
                                 label="Análisis Principal"

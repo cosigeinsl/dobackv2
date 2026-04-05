@@ -130,20 +130,7 @@
     background: rgba(0, 0, 0, 0.6) !important;
 }
 
-/* CRÍTICO: overflow-y:visible en html/body/#root para que position:fixed funcione.
-   Si tienen overflow-y:auto, el scroll ocurre en ellos y position:fixed se mueve con el scroll. */
-html,
-html:root,
-:root,
-body,
-#root {
-    overflow-y: visible !important;
-    overflow-x: hidden !important;
-}
-
-#root {
-    min-height: 100vh !important;
-}
+/* Scroll contenido: solo .main-content scrollea. html/body/#root son overflow:hidden (global.css) */
 
 /* Ocultar scrollbar solo en Panel de Control */
 #kpis-tab-content {

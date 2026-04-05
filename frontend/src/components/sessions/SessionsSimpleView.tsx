@@ -13,8 +13,7 @@ import { MapIcon } from '@heroicons/react/24/outline';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useResponsive } from '../../hooks/useResponsive';
 import { useQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -152,8 +151,7 @@ interface SessionsSimpleViewProps {
 }
 
 export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMode = false }) => {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
     const { user: _user } = useAuth();
     const { filters, vehicles: _rawVehicles } = useGlobalFilters();

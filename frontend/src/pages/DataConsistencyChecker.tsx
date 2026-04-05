@@ -440,6 +440,7 @@ export const DataConsistencyChecker: React.FC = () => {
                         </CardContent>
                     </Card>
 
+                    <Box sx={{ overflowX: 'auto' }}>
                     <TableContainer component={Paper}>
                         <Table>
                             <TableHead>
@@ -498,6 +499,7 @@ export const DataConsistencyChecker: React.FC = () => {
                             </TableBody>
                         </Table>
                     </TableContainer>
+                    </Box>
 
                     {/* Datos Raw (Debug) */}
                     <Card sx={{ mt: 3 }}>

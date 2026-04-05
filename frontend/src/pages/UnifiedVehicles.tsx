@@ -34,13 +34,13 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { keyframes, useTheme } from '@mui/material/styles';
+import { keyframes } from '@mui/material/styles';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAuth } from '../contexts/AuthContext';
+import { useResponsive } from '../hooks/useResponsive';
 import { t } from "../i18n";
 import { authService } from '../services/auth';
 import { Session, sessionService } from '../services/sessions';
@@ -116,8 +116,7 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedVehicles = () => {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const { user: _user } = useAuth();
     const _navigate = useNavigate();
 

@@ -1,7 +1,5 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
@@ -10,6 +8,7 @@ import { FormacionProvider } from '../../contexts/FormacionContext';
 import { MaintenanceModeProvider } from '../../contexts/MaintenanceModeContext';
 import { useTVWallMode } from '../../contexts/TVWallModeContext';
 import { VisorOperativoProvider } from '../../contexts/VisorOperativoContext';
+import { useResponsive } from '../../hooks/useResponsive';
 import { useShouldShowFiltersBar } from '../../hooks/useShouldShowFiltersBar';
 import { MaintenanceGate } from '../MaintenanceGate';
 import Navigation from '../Navigation';
@@ -23,8 +22,7 @@ export const MainLayout: React.FC = () => {
     const location = useLocation();
     const [isI18nReady, setIsI18nReady] = useState(false);
     const [outletKey, setOutletKey] = useState(location.pathname);
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { isMobileOrTablet: isMobile } = useResponsive();
     const [isNavigationOpen, setIsNavigationOpen] = useState(false);
     const shouldShowFiltersBar = useShouldShowFiltersBar();
 
@@ -109,7 +107,6 @@ export const MainLayout: React.FC = () => {
                 className="main-content"
                 tabIndex={-1}
                 style={{
-                    padding: '60px 0 0 0',
                     width: '100%',
                     backgroundColor: '#ffffff'
                 }}

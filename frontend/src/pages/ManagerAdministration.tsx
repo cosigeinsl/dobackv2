@@ -349,7 +349,7 @@ const ManagerAdministration: React.FC = () => {
                     </Typography>
 
                     <Card>
-                        <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
+                        <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)} variant="scrollable" scrollButtons="auto">
                             <Tab icon={<PersonIcon />} label="Mi Perfil" iconPosition="start" />
                             <Tab icon={<BusinessIcon />} label="Parques/Talleres" iconPosition="start" />
                             <Tab icon={<DirectionsCar />} label="Vehículos" iconPosition="start" />
@@ -438,7 +438,7 @@ const ManagerAdministration: React.FC = () => {
                                 </Button>
                             </Box>
 
-                            <TableContainer>
+                            <TableContainer sx={{ overflowX: 'auto' }}>
                                 <Table>
                                     <TableHead>
                                         <TableRow>
@@ -518,7 +518,7 @@ const ManagerAdministration: React.FC = () => {
                                 </Button>
                             </Box>
 
-                            <TableContainer>
+                            <TableContainer sx={{ overflowX: 'auto' }}>
                                 <Table>
                                     <TableHead>
                                         <TableRow>

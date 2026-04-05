@@ -21,10 +21,9 @@ import FormControl from '@mui/material/FormControl';
 import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import { useTheme as useMuiTheme } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import React from 'react';
+import { useResponsive } from '../../hooks/useResponsive';
 
 interface TimelineControlsProps {
     isPlaying: boolean;
@@ -59,8 +58,7 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
     onHighlightModeChange: _onHighlightModeChange,
     onJumpToNextEvent
 }) => {
-    const muiTheme = useMuiTheme();
-    const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'));
+    const { isMobile } = useResponsive();
 
     // Tamaños adaptativos para móvil
     const controlSizes = isMobile ? {
