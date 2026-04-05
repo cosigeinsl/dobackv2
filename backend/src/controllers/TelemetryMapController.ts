@@ -1,7 +1,6 @@
-import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
-import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
+import { telemetryMapService } from '../services/TelemetryMapService';
 
 interface TelemetrySessionSummary {
     totalPoints: number;
@@ -119,33 +118,13 @@ const loadSessionTelemetry = async (
     sessionId: string,
     organizationId: string
 ): Promise<LoadedSessionTelemetry | null> => {
-    const sessionRecord = await prisma.session.findFirst({
-        where: {
-            id: sessionId,
-            organizationId
-        },
-        include: {
-            Vehicle: {
-                select: {
-                    name: true,
-                    licensePlate: true
-                }
-            }
-        }
-    });
+    const sessionRecord = await telemetryMapService.getSessionWithVehicle(sessionId, organizationId);
 
     if (!sessionRecord) {
         return null;
     }
 
-    const measurements = await prisma.gpsMeasurement.findMany({
-        where: {
-            sessionId: sessionRecord.id
-        },
-        orderBy: {
-            timestamp: 'asc'
-        }
-    });
+    const measurements = await telemetryMapService.getGpsMeasurements(sessionRecord.id);
 
     const points = measurements.map((measurement, index) => {
         const speedValue = toNumber(measurement.speed);
@@ -280,50 +259,9 @@ export class TelemetryMapController {
             }
 
             const [vehicles, parks, zones] = await Promise.all([
-                prisma.vehicle.findMany({
-                    where: {
-                        organizationId,
-                        active: true
-                    },
-                    select: {
-                        id: true,
-                        name: true,
-                        licensePlate: true,
-                        status: true,
-                        parkId: true
-                    },
-                    orderBy: {
-                        name: 'asc'
-                    }
-                }),
-                prisma.park.findMany({
-                    where: {
-                        organizationId
-                    },
-                    select: {
-                        id: true,
-                        name: true,
-                        geometry: true
-                    },
-                    orderBy: {
-                        name: 'asc'
-                    }
-                }),
-                prisma.zone.findMany({
-                    where: {
-                        organizationId
-                    },
-                    select: {
-                        id: true,
-                        name: true,
-                        type: true,
-                        geometry: true,
-                        parkId: true
-                    },
-                    orderBy: {
-                        name: 'asc'
-                    }
-                })
+                telemetryMapService.getActiveVehicles(organizationId),
+                telemetryMapService.getParks(organizationId),
+                telemetryMapService.getZones(organizationId)
             ]);
 
             return res.json({
@@ -356,32 +294,10 @@ export class TelemetryMapController {
             const { vehicleId, limit } = req.query;
             const parsedLimit = Math.min(Math.max(parseInt(String(limit ?? '20'), 10) || 20, 1), 100);
 
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId,
-                    ...(vehicleId
-                        ? {
-                            vehicleId: String(vehicleId)
-                        }
-                        : {})
-                },
-                include: {
-                    Vehicle: {
-                        select: {
-                            name: true,
-                            licensePlate: true
-                        }
-                    },
-                    _count: {
-                        select: {
-                            GpsMeasurement: true
-                        }
-                    }
-                },
-                orderBy: {
-                    startTime: 'desc'
-                },
-                take: parsedLimit
+            const sessions = await telemetryMapService.getRecentSessions({
+                organizationId,
+                vehicleId: vehicleId ? String(vehicleId) : undefined,
+                limit: parsedLimit
             });
 
             const data = sessions.map((session) => ({

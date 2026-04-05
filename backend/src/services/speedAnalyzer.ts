@@ -782,6 +782,7 @@ export async function detectarExcesosSesion(
         smoothingWindowSeconds?: number;
         /** Si true, omite consultas OSM espaciales (solo wayIds). Puntos sin wayId → NO_EVIDENCE. Útil para scripts de regeneración masiva. */
         skipSpatialFetch?: boolean;
+        organizationId?: string;
     }
 ): Promise<{ excesos: ExcesoVelocidad[]; noEvidencePoints: NoEvidencePoint[]; valhallaFailed?: boolean; sessionDiagnostics?: SessionDiagnostics }> {
 
@@ -791,14 +792,20 @@ export async function detectarExcesosSesion(
         applySmoothing = true,
         smoothingMethod = 'mean',
         smoothingWindowSeconds = 1.0,
-        skipSpatialFetch = false
+        skipSpatialFetch = false,
+        organizationId
     } = options || {};
 
     // ✅ Evitar prisma.session / gpsMeasurement / rotativoMeasurement (cliente puede tener columna 'existe' desincronizada).
     // Cargar sesión y mediciones por SQL raw con solo columnas que existen en la BD.
-    const sessionRow = await prisma.$queryRaw<Array<{ id: string; vehicleId: string }>>`
-        SELECT id, "vehicleId" FROM "Session" WHERE id = ${sessionId} LIMIT 1
-    `.then(rows => rows[0] ?? null);
+    const sessionRows = organizationId
+        ? await prisma.$queryRaw<Array<{ id: string; vehicleId: string }>>`
+            SELECT id, "vehicleId" FROM "Session" WHERE id = ${sessionId} AND "organizationId" = ${organizationId} LIMIT 1
+          `
+        : await prisma.$queryRaw<Array<{ id: string; vehicleId: string }>>`
+            SELECT id, "vehicleId" FROM "Session" WHERE id = ${sessionId} LIMIT 1
+          `;
+    const sessionRow = sessionRows[0] ?? null;
     if (!sessionRow) return { excesos: [], noEvidencePoints: [], sessionDiagnostics: undefined };
 
     type GpsRow = {
@@ -824,7 +831,17 @@ export async function detectarExcesosSesion(
         gpsConditions.push('"timestamp" <= $' + (gpsParams.length + 1));
         gpsParams.push(dateTo);
     }
+    if (organizationId) {
+        gpsConditions.push(`EXISTS (SELECT 1 FROM "Session" s WHERE s.id = "GpsMeasurement"."sessionId" AND s."organizationId" = $${gpsParams.length + 1})`);
+        gpsParams.push(organizationId);
+    }
     const gpsWhereClause = gpsConditions.join(' AND ');
+
+    const rotativoParams: string[] = [sessionId];
+    const rotativoOrgCondition = organizationId
+        ? ` AND EXISTS (SELECT 1 FROM "Session" s WHERE s.id = "RotativoMeasurement"."sessionId" AND s."organizationId" = $2)`
+        : '';
+    if (organizationId) rotativoParams.push(organizationId);
 
     const [gpsRows, rotativoRows] = await Promise.all([
         prisma.$queryRawUnsafe<GpsRow[]>(
@@ -832,8 +849,8 @@ export async function detectarExcesosSesion(
             ...gpsParams
         ),
         prisma.$queryRawUnsafe<RotativoRow[]>(
-            'SELECT id, "sessionId", timestamp, state FROM "RotativoMeasurement" WHERE "sessionId" = $1 ORDER BY "timestamp" ASC',
-            sessionId
+            `SELECT id, "sessionId", timestamp, state FROM "RotativoMeasurement" WHERE "sessionId" = $1${rotativoOrgCondition} ORDER BY "timestamp" ASC`,
+            ...rotativoParams
         )
     ]);
 

@@ -50,6 +50,7 @@ export async function getGpsTrack(req: Request, res: Response) {
                         ROW_NUMBER() OVER (ORDER BY timestamp ASC) as rn
                     FROM "GpsMeasurement"
                     WHERE "sessionId" = ${id}
+                    AND EXISTS (SELECT 1 FROM "Session" s WHERE s.id = "GpsMeasurement"."sessionId" AND s."organizationId" = ${orgId})
                 ) sub
                 WHERE rn = 1 OR (rn - 1) % ${sampleRate} = 0
                 ORDER BY timestamp ASC

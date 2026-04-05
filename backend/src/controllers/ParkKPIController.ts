@@ -1,5 +1,4 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { parkKpiService } from '../services/ParkKPIService';
 import { logger } from '../utils/logger';
 
@@ -112,50 +111,11 @@ export class ParkKPIController {
             const startDate = dateFrom ? new Date(dateFrom as string) : new Date();
             const endDate = dateTo ? new Date(dateTo as string) : new Date();
 
-            // Obtener todos los parques de la organización
-            const parks = await prisma.park.findMany({
-                where: { organizationId: organizationId as string },
-                select: { id: true, name: true }
-            });
-
-            const stats: { parkId: string; parkName: string; latestKPI: unknown; totals: { totalClave2: number; totalClave5: number; totalEventsHigh: number; totalEventsModerate: number }; daysWithData: number }[] = [];
-
-            for (const park of parks) {
-                const kpis = await prisma.parkKPI.findMany({
-                    where: {
-                        parkId: park.id,
-                        date: { gte: startDate, lte: endDate }
-                    },
-                    orderBy: { date: 'desc' }
-                });
-
-                if (kpis.length > 0) {
-                    const latestKPI = kpis[0];
-                    const totalClave2 = kpis.reduce((sum: number, kpi) => sum + (kpi.totalClave2 || 0), 0);
-                    const totalClave5 = kpis.reduce((sum: number, kpi) => sum + (kpi.totalClave5 || 0), 0);
-                    const totalEventsHigh = kpis.reduce((sum: number, kpi) => sum + (kpi.totalEventsHigh || 0), 0);
-                    const totalEventsModerate = kpis.reduce((sum: number, kpi) => sum + (kpi.totalEventsModerate || 0), 0);
-
-                    stats.push({
-                        parkId: park.id,
-                        parkName: park.name,
-                        latestKPI,
-                        totals: {
-                            totalClave2,
-                            totalClave5,
-                            totalEventsHigh,
-                            totalEventsModerate
-                        },
-                        daysWithData: kpis.length
-                    });
-                }
-            }
-
-            await prisma.$disconnect();
+            const stats = await parkKpiService.getParkKPIStats(organizationId, startDate, endDate);
 
             res.json({
                 success: true,
-                data: stats
+                data: stats,
             });
 
         } catch (error) {

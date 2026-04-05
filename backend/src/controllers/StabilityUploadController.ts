@@ -1,6 +1,5 @@
 
 import { randomUUID } from 'crypto';
-import { prisma } from '../lib/prisma';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { StabilityMeasurementRepository } from '../repositories/StabilityMeasurementRepository';
@@ -9,6 +8,8 @@ import { StabilityAnalysisService } from '../services/StabilityAnalysisService';
 import { VehicleValidationService } from '../services/VehicleValidationService';
 import { StabilityMeasurements } from '../types/stability';
 import { logger } from '../utils/logger';
+import { vehicleService } from '../services/VehicleService';
+import { sessionService } from '../services/SessionService';
 
 
 
@@ -85,13 +86,7 @@ export class StabilityUploadController {
             const vehicleId = rawVehicleId.trim() as string;
 
             try {
-                // Verificar si el vehículo existe
-                const vehicle = await prisma.vehicle.findFirst({
-                    where: {
-                        name: vehicleId,
-                        organizationId: authUser.organizationId ?? undefined
-                    }
-                });
+                const vehicle = await vehicleService.findVehicleByNameAndOrg(vehicleId, authUser.organizationId ?? '');
 
                 if (!vehicle) {
                     logger.warn('Vehículo no encontrado en la base de datos', { vehicleId });
@@ -134,11 +129,7 @@ export class StabilityUploadController {
                     measurements
                 });
 
-                // Get the latest session number for this vehicle
-                const latestSession = await prisma.session.findFirst({
-                    where: { vehicleId: validatedVehicle.id },
-                    orderBy: { sessionNumber: 'desc' }
-                });
+                const latestSession = await sessionService.getLatestSessionByVehicle(validatedVehicle.id);
 
                 const sessionNumber = latestSession ? latestSession.sessionNumber + 1 : 1;
 

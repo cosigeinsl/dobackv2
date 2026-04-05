@@ -1,11 +1,13 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { BulkProcessingService } from '../services/BulkProcessingService';
+import { BulkDataService } from '../services/BulkDataService';
 import { CabeceraScannerService } from '../services/CabeceraScannerService';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import { parseStabilityFile } from '../utils/sessionParsers';
+
+const bulkDataService = new BulkDataService();
 
 
 const bulkProcessingService = new BulkProcessingService();
@@ -37,15 +39,10 @@ export class BulkDataProcessorController {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
-            // Obtener el name de la organización
-            const org = await prisma.organization.findUnique({
-                where: { id: req.orgId },
-                select: { name: true }
-            });
-            if (!org) {
+            const orgName = await bulkDataService.getOrganizationName(req.orgId);
+            if (!orgName) {
                 return res.status(404).json({ error: 'Organización no encontrada' });
             }
-            const orgName = org.name;
 
             // Escanear la carpeta de datos
             const dataOverview = await bulkProcessingService.scanDataFolder();
@@ -111,15 +108,10 @@ export class BulkDataProcessorController {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
-            // Obtener el name de la organización
-            const org = await prisma.organization.findUnique({
-                where: { id: req.orgId },
-                select: { name: true }
-            });
-            if (!org) {
+            const orgName = await bulkDataService.getOrganizationName(req.orgId);
+            if (!orgName) {
                 return res.status(404).json({ error: 'Organización no encontrada' });
             }
-            const orgName = org.name;
 
             // Escanear la carpeta de datos
             const dataOverview = await bulkProcessingService.scanDataFolder();
@@ -155,29 +147,14 @@ export class BulkDataProcessorController {
 
                 results.totalVehicles++;
 
-                // Verificar si el vehículo ya existe en la organización
-                let vehicle = await prisma.vehicle.findFirst({
-                    where: {
-                        name: vehicleName,
-                        organizationId: req.user!.organizationId ?? undefined
-                    }
-                });
+                let vehicle = await bulkDataService.findVehicleByName(vehicleName, req.user!.organizationId ?? '');
 
                 if (!vehicle) {
-                    // Crear el vehículo
                     try {
-                        vehicle = await prisma.vehicle.create({
-                            data: {
-                                name: vehicleName,
-                                organizationId: req.user!.organizationId!,
-                                userId: req.user!.id,
-                                model: 'Desconocido',
-                                licensePlate: 'Sin matrícula',
-                                identifier: vehicleName,
-                                type: 'TRUCK',
-                                createdAt: new Date(),
-                                updatedAt: new Date()
-                            }
+                        vehicle = await bulkDataService.createVehicle({
+                            name: vehicleName,
+                            organizationId: req.user!.organizationId!,
+                            userId: req.user!.id
                         });
                         results.vehiclesCreated++;
                         logger.info(`✅ Vehículo creado: ${vehicleName} (${vehicle.id})`);
@@ -301,15 +278,10 @@ export class BulkDataProcessorController {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
-            // Obtener el name de la organización
-            const org = await prisma.organization.findUnique({
-                where: { id: req.orgId },
-                select: { name: true }
-            });
-            if (!org) {
+            const orgName = await bulkDataService.getOrganizationName(req.orgId);
+            if (!orgName) {
                 return res.status(404).json({ error: 'Organización no encontrada' });
             }
-            const orgName = org.name;
 
             // Escanear la carpeta de datos
             const dataOverview = await bulkProcessingService.scanDataFolder();
@@ -398,20 +370,7 @@ export class BulkDataProcessorController {
             const startTime = new Date(Math.min(...timestamps));
             const endTime = new Date(Math.max(...timestamps));
 
-            // Buscar sesiones existentes en el mismo rango temporal
-            const existingSession = await prisma.session.findFirst({
-                where: {
-                    vehicleId,
-                    startTime: {
-                        gte: new Date(startTime.getTime() - 5 * 60 * 1000), // 5 minutos antes
-                        lte: new Date(startTime.getTime() + 5 * 60 * 1000)  // 5 minutos después
-                    },
-                    endTime: {
-                        gte: new Date(endTime.getTime() - 5 * 60 * 1000),   // 5 minutos antes
-                        lte: new Date(endTime.getTime() + 5 * 60 * 1000)    // 5 minutos después
-                    }
-                }
-            });
+            const existingSession = await bulkDataService.findSessionByTimeRange(vehicleId, startTime, endTime);
 
             return !!existingSession;
 

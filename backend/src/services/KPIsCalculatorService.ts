@@ -1,9 +1,20 @@
 /**
- * 📊 SERVICIO DE CÁLCULO DE KPIs
- * 
- * Servicio centralizado para cálculos de KPIs del dashboard.
- * Extraído de kpis.ts para mejorar mantenibilidad.
- * 
+ * KPIs CALCULATOR SERVICE — Shared Types, Constants & Pure Utilities
+ *
+ * Rol: Módulo de utilidades compartidas para el sistema de KPIs del dashboard.
+ * NO es un servicio de cálculo de KPIs avanzados por vehículo.
+ *
+ * Exporta:
+ * - Tipos e interfaces del dominio (OperationalKey, DurationMap, DayBoundary...)
+ * - Constantes operacionales (KPI_TIME_ZONE, KPI_KEYS, KPI_STATE_NAMES...)
+ * - Funciones puras (formatDuration, clipDurationToRange, buildDayBoundaries...)
+ * - calculateDailySummariesForKPIs — resúmenes de distancia/tiempo por día
+ * - buildTimelineAggregation, buildDailyTimelineForVehicle — para timeline
+ *
+ * Usado por: kpis/KPITimelineService, kpis/KPIsSummaryService,
+ *            kpis/KPIsPrecomputedService, kpis/KPIActivityService, kpis/index.ts
+ * Para cálculo avanzado por vehículo/día ver: AdvancedKPICalculationService.ts
+ *
  * @version 1.0 - Refactor Auditoría 2026-01-05
  */
 

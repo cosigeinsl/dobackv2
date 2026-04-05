@@ -1,3 +1,18 @@
+/**
+ * KPI CALCULATION SERVICE — Legacy Dashboard KPI Endpoint
+ *
+ * Rol: Servicio independiente para el endpoint /api/kpi/calculate.
+ * Calcula KPIs básicos (distancia, tiempo conducción, incidentes, velocidad,
+ * claves 2/5) para un rango de fechas y organización.
+ *
+ * NOTA: Este servicio es INDEPENDIENTE del sistema Advanced KPI.
+ * No lo reemplaza ni lo duplica — sirve un endpoint de resumen diferente.
+ * Algunos métodos internos están marcados @deprecated (usan estimaciones
+ * en lugar de segmentos reales); los métodos *FromSegments son los correctos.
+ *
+ * Usado por: routes/kpiCalculation.ts (endpoints /api/kpi/calculate y
+ *            /api/kpi/calculate/summary)
+ */
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';

@@ -1,11 +1,11 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import path from 'path';
 import { FileStateManager } from '../services/FileStateManager';
 import { SmartDataProcessor } from '../services/SmartDataProcessor';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
+import { vehicleService } from '../services/VehicleService';
 
 
 
@@ -45,13 +45,7 @@ export class SmartProcessingController {
                 return;
             }
 
-            // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: req.orgId
-                }
-            });
+            const vehicle = await vehicleService.findVehicleByIdAndOrg(vehicleId, req.orgId!);
 
             if (!vehicle) {
                 logger.warn('Vehículo no encontrado o no autorizado', { vehicleId });
@@ -147,13 +141,7 @@ export class SmartProcessingController {
                 decodeCANFiles = true
             } = req.body;
 
-            // Obtener todos los vehículos de la organización
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    organizationId: req.orgId,
-                    active: true
-                }
-            });
+            const vehicles = await vehicleService.getActiveVehicles(req.orgId!);
 
             if (vehicles.length === 0) {
                 logger.warn('No se encontraron vehículos activos');
@@ -284,13 +272,7 @@ export class SmartProcessingController {
                 return;
             }
 
-            // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: req.orgId
-                }
-            });
+            const vehicle = await vehicleService.findVehicleByIdAndOrg(vehicleId, req.orgId!);
 
             if (!vehicle) {
                 res.status(404).json({ error: 'Vehículo no encontrado o no autorizado' });

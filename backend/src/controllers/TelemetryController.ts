@@ -1,8 +1,9 @@
 
 import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
-import { prisma } from '../lib/prisma';
 import { readFile } from 'fs/promises';
+import { prisma } from '../lib/prisma';
+import { telemetryService } from '../services/TelemetryService';
 import { OverspeedProcessorService } from '../services/OverspeedProcessorService';
 import { StabilityAnalysisService } from '../services/StabilityAnalysisService';
 import { EventService } from '../services/EventService';
@@ -78,12 +79,7 @@ export class TelemetryController {
                 });
             }
 
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: organizationId
-                }
-            });
+            const vehicle = await telemetryService.findVehicleByOrg(vehicleId, organizationId);
 
             if (!vehicle) {
                 logger.error(
@@ -154,11 +150,7 @@ export class TelemetryController {
             }
 
             // Obtener el último número de sesión para este vehículo
-            const lastSession = await prisma.session.findFirst({
-                where: { vehicleId: String(vehicleId) },
-                orderBy: { sessionNumber: 'desc' }
-            });
-
+            const lastSession = await telemetryService.getLastSessionNumber(String(vehicleId));
             const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
 
             // Validar que el usuario tiene organizationId
@@ -170,60 +162,52 @@ export class TelemetryController {
                 });
             }
 
-            const session = await prisma.session.create({
-                data: {
-                    Vehicle: { connect: { id: String(vehicleId) } },
-                    User: { connect: { id: authUser.id } },
-                    Organization: { connect: { id: authUser.organizationId } },
-                    startTime: startTimestamp,
-                    endTime: endTimestamp,
-                    sessionNumber,
-                    sequence: 1,
-                    type: 'ROUTINE',
-                    status: 'COMPLETED',
-                    source: 'API',
-                    updatedAt: new Date()
-                }
+            const session = await telemetryService.createSessionFull({
+                vehicleId: String(vehicleId),
+                userId: authUser.id,
+                organizationId: authUser.organizationId,
+                startTime: startTimestamp,
+                endTime: endTimestamp,
+                sessionNumber,
+                type: 'ROUTINE',
+                status: 'COMPLETED',
+                source: 'API'
             });
 
             // Guardar datos GPS en GpsMeasurement
             logger.info('Guardando datos GPS');
             const now = new Date();
-            await prisma.gpsMeasurement.createMany({
-                data: gpsData.map((point: GPSPoint) => ({
-                    sessionId: session.id,
-                    timestamp: new Date(point.timestamp),
-                    latitude: point.latitude,
-                    longitude: point.longitude,
-                    altitude: point.altitude,
-                    speed: point.speed,
-                    satellites: point.satellites,
-                    heading: point.heading,
-                    accuracy: point.accuracy,
-                    updatedAt: now
-                }))
-            });
+            await telemetryService.createGpsManyRaw(gpsData.map((point: GPSPoint) => ({
+                sessionId: session.id,
+                timestamp: new Date(point.timestamp),
+                latitude: point.latitude,
+                longitude: point.longitude,
+                altitude: point.altitude,
+                speed: point.speed,
+                satellites: point.satellites,
+                heading: point.heading,
+                accuracy: point.accuracy,
+                updatedAt: now
+            })));
 
             // Guardar datos CAN en CanMeasurement
             logger.info('Guardando datos CAN');
             const canNow = new Date();
-            await prisma.canMeasurement.createMany({
-                data: canData.map((frame: CANFrame) => ({
-                    sessionId: session.id,
-                    timestamp: new Date(frame.timestamp),
-                    engineRpm: frame.engineRPM,
-                    vehicleSpeed: frame.vehicleSpeed,
-                    throttlePosition: frame.throttlePosition,
-                    brakePressure: frame.brakePressure,
-                    steeringAngle: frame.steeringAngle,
-                    temperature: frame.engineTemperature,
-                    gearPosition: frame.gearPosition,
-                    absActive: frame.absActive,
-                    espActive: frame.espActive,
-                    fuelSystemStatus: frame.fuelLevel,
-                    updatedAt: canNow
-                }))
-            });
+            await telemetryService.createCanManyRaw(canData.map((frame: CANFrame) => ({
+                sessionId: session.id,
+                timestamp: new Date(frame.timestamp),
+                engineRpm: frame.engineRPM,
+                vehicleSpeed: frame.vehicleSpeed,
+                throttlePosition: frame.throttlePosition,
+                brakePressure: frame.brakePressure,
+                steeringAngle: frame.steeringAngle,
+                temperature: frame.engineTemperature,
+                gearPosition: frame.gearPosition,
+                absActive: frame.absActive,
+                espActive: frame.espActive,
+                fuelSystemStatus: frame.fuelLevel,
+                updatedAt: canNow
+            })));
 
             // Guardar datos de Estabilidad
             logger.info('Guardando datos de Estabilidad');
@@ -272,9 +256,7 @@ export class TelemetryController {
                 }));
 
             if (validStabilityData.length > 0) {
-                await prisma.stabilityMeasurement.createMany({
-                    data: validStabilityData
-                });
+                await telemetryService.createStabilityManyRaw(validStabilityData);
                 logger.info(
                     `Guardados ${validStabilityData.length} registros de estabilidad (filtrados de ${stabilityData.length} total)`
                 );
@@ -375,10 +357,7 @@ export class TelemetryController {
             }
 
             // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findUnique({
-                where: { id: vehicleId },
-                select: { organizationId: true }
-            });
+            const vehicle = await telemetryService.findVehicleSelectOrg(vehicleId);
 
             if (!vehicle) {
                 return res.status(404).json({
@@ -396,11 +375,7 @@ export class TelemetryController {
             }
 
             // Primero verificar todas las sesiones existentes para este vehículo
-            const allSessions = await prisma.session.findMany({
-                where: {
-                    vehicleId: vehicleId
-                }
-            });
+            const allSessions = await telemetryService.getAllVehicleSessions(vehicleId);
             logger.info(
                 `Total de sesiones en la base de datos para el vehículo ${vehicleId}: ${allSessions.length}`
             );
@@ -423,19 +398,7 @@ export class TelemetryController {
             }
 
             // Obtener las sesiones con el filtro de tiempo (solo si hay filtros)
-            const sessions = await prisma.session.findMany({
-                where: {
-                    vehicleId: vehicleId,
-                    ...(Object.keys(timeFilters).length > 0 ? { startTime: timeFilters } : {})
-                },
-                orderBy: {
-                    startTime: 'desc'
-                },
-                include: {
-                    GpsMeasurement: true,
-                    CanMeasurement: true
-                }
-            });
+            const sessions = await telemetryService.getVehicleSessionsWithData(vehicleId, timeFilters);
 
             logger.info(`Sesiones encontradas: ${sessions.length}`);
 
@@ -518,26 +481,7 @@ export class TelemetryController {
                 `Obteniendo eventos para vehículo ${vehicleId} entre ${startTime} y ${endTime}`
             );
 
-            const events = await prisma.gestorDeEvento.findMany({
-                where: {
-                    GestorDeEventoVehicle: {
-                        some: {
-                            vehicleId
-                        }
-                    }
-                },
-                include: {
-                    EjecucionEvento: {
-                        where: {
-                            vehicleId,
-                            triggeredAt: {
-                                gte: new Date(startTime as string),
-                                lte: new Date(endTime as string)
-                            }
-                        }
-                    }
-                }
-            });
+            const events = await telemetryService.getGestorDeEventosForVehicle(vehicleId);
 
             return res.status(200).json({
                 success: true,

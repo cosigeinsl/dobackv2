@@ -1,28 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { AuthRequest } from '../types/auth';
-import { prisma } from '../lib/prisma';
 import { UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { logger } from '../utils/logger';
-
-const USER_SELECT = {
-    id: true,
-    email: true,
-    name: true,
-    role: true,
-    status: true,
-    organizationId: true,
-    permissions: true,
-    managedParks: true,
-    lastLoginAt: true,
-    failedLoginAttempts: true,
-    lockedUntil: true,
-    viewModeOverride: true,
-    createdAt: true,
-    updatedAt: true,
-    // password intentionally excluded
-} as const;
+import { adminService } from '../services/AdminService';
 
 export class AdminController {
     // Gestión de usuarios
@@ -30,41 +12,15 @@ export class AdminController {
         const { role, status, from, to, search, limit = 20, offset = 0 } = req.query;
         const orgId = req.orgId!;
 
-        const where: Record<string, unknown> = { organizationId: orgId };
-
-        if (role) {
-            where['role'] = role as UserRole;
-        }
-
-        if (status) {
-            where['status'] = status as string;
-        }
-
-        if (search) {
-            const searchTerm = search as string;
-            where['OR'] = [
-                { name: { contains: searchTerm, mode: 'insensitive' } },
-                { email: { contains: searchTerm, mode: 'insensitive' } },
-            ];
-        }
-
-        if (from || to) {
-            const createdAt: Record<string, Date> = {};
-            if (from) createdAt['gte'] = new Date(from as string);
-            if (to) createdAt['lte'] = new Date(to as string);
-            where['createdAt'] = createdAt;
-        }
-
-        const [users, total] = await Promise.all([
-            prisma.user.findMany({
-                where,
-                select: USER_SELECT,
-                skip: Number(offset),
-                take: Number(limit),
-                orderBy: { createdAt: 'desc' },
-            }),
-            prisma.user.count({ where }),
-        ]);
+        const { users, total } = await adminService.listUsers(orgId, {
+            role: role as UserRole | undefined,
+            status: status as string | undefined,
+            search: search as string | undefined,
+            from: from as string | undefined,
+            to: to as string | undefined,
+            limit: Number(limit),
+            offset: Number(offset),
+        });
 
         res.json({
             success: true,
@@ -75,17 +31,13 @@ export class AdminController {
                 offset: Number(offset),
             },
         });
-
     });
 
     getUser = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        const user = await prisma.user.findFirst({
-            where: { id, organizationId: orgId },
-            select: USER_SELECT,
-        });
+        const user = await adminService.getUserInOrg(id, orgId);
 
         if (!user) {
             return res.status(404).json({
@@ -98,7 +50,6 @@ export class AdminController {
             success: true,
             data: user,
         });
-
     });
 
     createUser = asyncHandler(async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -128,7 +79,7 @@ export class AdminController {
             });
         }
 
-        const existing = await prisma.user.findUnique({ where: { email } });
+        const existing = await adminService.findUserByEmail(email);
         if (existing) {
             return res.status(409).json({
                 success: false,
@@ -138,24 +89,19 @@ export class AdminController {
 
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        const newUser = await prisma.user.create({
-            data: {
-                email,
-                name,
-                role: role as UserRole,
-                password: hashedPassword,
-                status: status ?? 'ACTIVE',
-                organizationId: orgId,
-                updatedAt: new Date(),
-            },
-            select: USER_SELECT,
+        const newUser = await adminService.createUser({
+            email,
+            name,
+            role: role as UserRole,
+            password: hashedPassword,
+            status: status ?? 'ACTIVE',
+            organizationId: orgId,
         });
 
         res.status(201).json({
             success: true,
             data: newUser,
         });
-
     });
 
     updateUser = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -164,7 +110,7 @@ export class AdminController {
         const orgId = req.orgId!;
 
         // Allowlisted fields only — organizationId and password are never touched here
-        const data: Record<string, unknown> = { updatedAt: new Date() };
+        const data: Record<string, unknown> = {};
         if (name !== undefined) data['name'] = name;
         if (email !== undefined) data['email'] = email;
         if (role !== undefined) {
@@ -178,10 +124,7 @@ export class AdminController {
         }
         if (status !== undefined) data['status'] = status;
 
-        const result = await prisma.user.updateMany({
-            where: { id, organizationId: orgId },
-            data,
-        });
+        const result = await adminService.updateUserInOrg(id, orgId, data);
 
         if (result.count === 0) {
             return res.status(404).json({
@@ -190,25 +133,19 @@ export class AdminController {
             });
         }
 
-        const updated = await prisma.user.findFirst({
-            where: { id, organizationId: orgId },
-            select: USER_SELECT,
-        });
+        const updated = await adminService.getUserInOrg(id, orgId);
 
         res.json({
             success: true,
             data: updated,
         });
-
     });
 
     deleteUser = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        const result = await prisma.user.deleteMany({
-            where: { id, organizationId: orgId },
-        });
+        const result = await adminService.deleteUserInOrg(id, orgId);
 
         if (result.count === 0) {
             return res.status(404).json({
@@ -221,17 +158,13 @@ export class AdminController {
             success: true,
             data: { id, deleted: true },
         });
-
     });
 
     // Gestión de organizaciones
     getOrganizations = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const organization = await prisma.organization.findUnique({
-            where: { id: orgId },
-            include: { OrganizationConfig: true },
-        });
+        const organization = await adminService.getOrganizationWithConfig(orgId);
 
         if (!organization) {
             return res.status(404).json({
@@ -244,7 +177,6 @@ export class AdminController {
             success: true,
             data: [organization],
         });
-
     });
 
     getOrganization = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -259,10 +191,7 @@ export class AdminController {
             });
         }
 
-        const organization = await prisma.organization.findUnique({
-            where: { id: orgId },
-            include: { OrganizationConfig: true },
-        });
+        const organization = await adminService.getOrganizationWithConfig(orgId);
 
         if (!organization) {
             return res.status(404).json({
@@ -275,7 +204,6 @@ export class AdminController {
             success: true,
             data: organization,
         });
-
     });
 
     updateOrganization = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -291,23 +219,18 @@ export class AdminController {
 
         // Allowlisted fields for organization update
         const { name, viewMode, anonymize, formacionHabilitada } = req.body;
-        const data: Record<string, unknown> = { updatedAt: new Date() };
+        const data: Record<string, unknown> = {};
         if (name !== undefined) data['name'] = name;
         if (viewMode !== undefined) data['viewMode'] = viewMode;
         if (anonymize !== undefined) data['anonymize'] = anonymize;
         if (formacionHabilitada !== undefined) data['formacionHabilitada'] = formacionHabilitada;
 
-        const updated = await prisma.organization.update({
-            where: { id: orgId },
-            data,
-            include: { OrganizationConfig: true },
-        });
+        const updated = await adminService.updateOrganizationFields(orgId, data);
 
         res.json({
             success: true,
             data: updated,
         });
-
     });
 
     // Gestión de API Keys — no existe modelo ApiKey en el schema; pendiente de implementar
@@ -354,47 +277,33 @@ export class AdminController {
         });
     });
 
-    // Configuración de seguridad — sin modelo dedicado; lee/escribe OrganizationConfig
+    // Configuración de seguridad — lee/escribe OrganizationConfig
     getSecuritySettings = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const config = await prisma.organizationConfig.findUnique({
-            where: { organizationId: orgId },
-        });
+        const config = await adminService.getOrgConfig(orgId);
 
         res.json({
             success: true,
             data: config ?? null,
         });
-
     });
 
     updateSecuritySettings = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
         const { notificationSettings, stabilityThresholds, telemetryThresholds } = req.body;
 
-        const data: Record<string, unknown> = { updatedAt: new Date() };
+        const data: Record<string, unknown> = {};
         if (notificationSettings !== undefined) data['notificationSettings'] = notificationSettings;
         if (stabilityThresholds !== undefined) data['stabilityThresholds'] = stabilityThresholds;
         if (telemetryThresholds !== undefined) data['telemetryThresholds'] = telemetryThresholds;
 
-        const updated = await prisma.organizationConfig.upsert({
-            where: { organizationId: orgId },
-            update: data,
-            create: {
-                organizationId: orgId,
-                notificationSettings: notificationSettings ?? {},
-                stabilityThresholds: stabilityThresholds ?? {},
-                telemetryThresholds: telemetryThresholds ?? {},
-                updatedAt: new Date(),
-            },
-        });
+        const updated = await adminService.upsertOrgConfig(orgId, data);
 
         res.json({
             success: true,
             data: updated,
         });
-
     });
 
     // Eventos de seguridad — usa AuditLog (no hay modelo SecurityEvent dedicado)
@@ -402,24 +311,12 @@ export class AdminController {
         const { from, to, limit = 20, offset = 0 } = req.query;
         const orgId = req.orgId!;
 
-        const where: Record<string, unknown> = { organizationId: orgId };
-
-        if (from || to) {
-            const when: Record<string, Date> = {};
-            if (from) when['gte'] = new Date(from as string);
-            if (to) when['lte'] = new Date(to as string);
-            where['when'] = when;
-        }
-
-        const [events, total] = await Promise.all([
-            prisma.auditLog.findMany({
-                where,
-                skip: Number(offset),
-                take: Number(limit),
-                orderBy: { when: 'desc' },
-            }),
-            prisma.auditLog.count({ where }),
-        ]);
+        const { logs: events, total } = await adminService.listAuditLogs(orgId, {
+            from: from as string | undefined,
+            to: to as string | undefined,
+            limit: Number(limit),
+            offset: Number(offset),
+        });
 
         res.json({
             success: true,
@@ -430,7 +327,6 @@ export class AdminController {
                 offset: Number(offset),
             },
         });
-
     });
 
     resolveSecurityEvent = asyncHandler(async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -438,9 +334,7 @@ export class AdminController {
         const { resolution } = req.body;
         const orgId = req.orgId!;
 
-        const existing = await prisma.auditLog.findFirst({
-            where: { id, organizationId: orgId },
-        });
+        const existing = await adminService.getAuditLogInOrg(id, orgId);
 
         if (!existing) {
             return res.status(404).json({
@@ -450,21 +344,18 @@ export class AdminController {
         }
 
         // AuditLog is immutable by design — we create a resolution entry
-        const resolved = await prisma.auditLog.create({
-            data: {
-                decision: 'SECURITY_EVENT_RESOLVED',
-                who: req.user?.id,
-                what: { resolvedEventId: id, resolution },
-                why: resolution,
-                organizationId: orgId,
-            },
+        const resolved = await adminService.createAuditLogEntry({
+            decision: 'SECURITY_EVENT_RESOLVED',
+            who: req.user?.id,
+            what: { resolvedEventId: id, resolution },
+            why: resolution,
+            organizationId: orgId,
         });
 
         res.json({
             success: true,
             data: resolved,
         });
-
     });
 
     // Logs de auditoría
@@ -472,32 +363,14 @@ export class AdminController {
         const { action, userId, from, to, limit = 20, offset = 0 } = req.query;
         const orgId = req.orgId!;
 
-        const where: Record<string, unknown> = { organizationId: orgId };
-
-        if (action) {
-            where['decision'] = { contains: action as string, mode: 'insensitive' };
-        }
-
-        if (userId) {
-            where['who'] = userId as string;
-        }
-
-        if (from || to) {
-            const when: Record<string, Date> = {};
-            if (from) when['gte'] = new Date(from as string);
-            if (to) when['lte'] = new Date(to as string);
-            where['when'] = when;
-        }
-
-        const [logs, total] = await Promise.all([
-            prisma.auditLog.findMany({
-                where,
-                skip: Number(offset),
-                take: Number(limit),
-                orderBy: { when: 'desc' },
-            }),
-            prisma.auditLog.count({ where }),
-        ]);
+        const { logs, total } = await adminService.listAuditLogs(orgId, {
+            action: action as string | undefined,
+            userId: userId as string | undefined,
+            from: from as string | undefined,
+            to: to as string | undefined,
+            limit: Number(limit),
+            offset: Number(offset),
+        });
 
         res.json({
             success: true,
@@ -508,23 +381,13 @@ export class AdminController {
                 offset: Number(offset),
             },
         });
-
     });
 
     // Estadísticas de administración
     getAdminStats = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const [totalUsers, totalAuditLogs, recentUsers] = await Promise.all([
-            prisma.user.count({ where: { organizationId: orgId } }),
-            prisma.auditLog.count({ where: { organizationId: orgId } }),
-            prisma.user.count({
-                where: {
-                    organizationId: orgId,
-                    createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-                },
-            }),
-        ]);
+        const { totalUsers, totalAuditLogs, recentUsers } = await adminService.getAdminStats(orgId);
 
         res.json({
             success: true,
@@ -537,28 +400,18 @@ export class AdminController {
                 },
             },
         });
-
     });
 
     // Configuración general — lee/escribe OrganizationConfig
     getAdminSettings = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const [org, config] = await Promise.all([
-            prisma.organization.findUnique({
-                where: { id: orgId },
-                select: { id: true, name: true, viewMode: true, anonymize: true, formacionHabilitada: true },
-            }),
-            prisma.organizationConfig.findUnique({
-                where: { organizationId: orgId },
-            }),
-        ]);
+        const { org, config } = await adminService.getOrgAndConfig(orgId);
 
         res.json({
             success: true,
             data: { organization: org, config: config ?? null },
         });
-
     });
 
     updateAdminSettings = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -569,33 +422,21 @@ export class AdminController {
 
         if (orgData) {
             const { name, viewMode, anonymize, formacionHabilitada } = orgData;
-            const data: Record<string, unknown> = { updatedAt: new Date() };
+            const data: Record<string, unknown> = {};
             if (name !== undefined) data['name'] = name;
             if (viewMode !== undefined) data['viewMode'] = viewMode;
             if (anonymize !== undefined) data['anonymize'] = anonymize;
             if (formacionHabilitada !== undefined) data['formacionHabilitada'] = formacionHabilitada;
-            updates.push(prisma.organization.update({ where: { id: orgId }, data }));
+            updates.push(adminService.updateOrganizationFields(orgId, data));
         }
 
         if (configData) {
             const { notificationSettings, stabilityThresholds, telemetryThresholds } = configData;
-            const data: Record<string, unknown> = { updatedAt: new Date() };
+            const data: Record<string, unknown> = {};
             if (notificationSettings !== undefined) data['notificationSettings'] = notificationSettings;
             if (stabilityThresholds !== undefined) data['stabilityThresholds'] = stabilityThresholds;
             if (telemetryThresholds !== undefined) data['telemetryThresholds'] = telemetryThresholds;
-            updates.push(
-                prisma.organizationConfig.upsert({
-                    where: { organizationId: orgId },
-                    update: data,
-                    create: {
-                        organizationId: orgId,
-                        notificationSettings: notificationSettings ?? {},
-                        stabilityThresholds: stabilityThresholds ?? {},
-                        telemetryThresholds: telemetryThresholds ?? {},
-                        updatedAt: new Date(),
-                    },
-                })
-            );
+            updates.push(adminService.upsertOrgConfig(orgId, data));
         }
 
         await Promise.all(updates);
@@ -604,6 +445,5 @@ export class AdminController {
             success: true,
             data: { updated: true },
         });
-
     });
 }

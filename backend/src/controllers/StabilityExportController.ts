@@ -1,7 +1,7 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { stabilityExportService } from '../services/StabilityExportService';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos pdfkit
 import PDFDocument from 'pdfkit';
@@ -29,52 +29,23 @@ export class StabilityExportController {
                 return res.status(400).json({ message: 'sessionId requerido' });
             }
 
-            const session = await prisma.session.findUnique({
-                where: { id: sessionId },
-                include: {
-                    Vehicle: true
-                }
-            });
+            const session = await stabilityExportService.getSessionWithVehicle(sessionId);
 
             if (!session) {
                 return res.status(404).json({ message: 'Sesión no encontrada' });
             }
 
             // Eventos críticos (stability_events de la sesión)
-            const events = await prisma.stability_events.findMany({
-                where: {
-                    session_id: sessionId,
-                    ...(eventType ? { type: eventType } : {})
-                },
-                orderBy: { timestamp: 'asc' }
-            });
+            const events = await stabilityExportService.getStabilityEvents(sessionId, eventType);
 
             // Series GPS y SI para gráfica
-            const gpsSeries = await prisma.gpsMeasurement.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' },
-                select: { timestamp: true, speed: true }
-            });
-            const siSeries = await prisma.stabilityMeasurement.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' },
-                select: { timestamp: true, si: true }
-            });
-            const canSeries = await prisma.canMeasurement.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' },
-                select: { timestamp: true, engineRpm: true }
-            });
-
-            // Métricas rápidas
-            const maxSpeed = await prisma.gpsMeasurement.aggregate({
-                where: { sessionId },
-                _max: { speed: true }
-            });
-            const avgSI = await prisma.stabilityMeasurement.aggregate({
-                where: { sessionId },
-                _avg: { si: true }
-            });
+            const [gpsSeries, siSeries, canSeries, maxSpeed, avgSI] = await Promise.all([
+                stabilityExportService.getGpsSpeedSeries(sessionId),
+                stabilityExportService.getSiSeries(sessionId),
+                stabilityExportService.getCanSeries(sessionId),
+                stabilityExportService.getMaxSpeed(sessionId),
+                stabilityExportService.getAvgSI(sessionId)
+            ]);
             const eventsCount = events.length;
 
             // Crear gráfico velocidad/estabilidad

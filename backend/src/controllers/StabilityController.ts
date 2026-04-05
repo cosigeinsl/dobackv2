@@ -2,9 +2,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { v4 as uuidv4 } from 'uuid';
-import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
+import { stabilityService } from '../services/StabilityService';
 
 
 
@@ -19,12 +19,7 @@ export class StabilityController {
         logger.info('Obteniendo sesiones de estabilidad', { vehicleId, orgId, userId: user?.id });
 
         // Verificar que el vehículo pertenece a la organización del usuario
-        const vehicle = await prisma.vehicle.findFirst({
-            where: {
-                id: vehicleId,
-                organizationId: orgId
-            }
-        });
+        const vehicle = await stabilityService.findVehicleByOrg(vehicleId, orgId);
 
         if (!vehicle) {
             return res.status(404).json({
@@ -34,48 +29,10 @@ export class StabilityController {
         }
 
         // Obtener sesiones con mediciones de estabilidad
-        const sessions = await prisma.session.findMany({
-            where: {
-                vehicleId: vehicleId,
-                organizationId: orgId,
-                StabilityMeasurement: {
-                    some: {}
-                }
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true,
-                        licensePlate: true,
-                        type: true
-                    }
-                },
-                _count: {
-                    select: {
-                        StabilityMeasurement: true,
-                        GpsMeasurement: true,
-                        stability_events: true
-                    }
-                }
-            },
-            orderBy: {
-                startTime: 'desc'
-            },
-            take: Number(limit),
-            skip: Number(offset)
-        });
+        const sessions = await stabilityService.getSessionsWithStabilityByVehicle({ vehicleId, organizationId: orgId, limit: Number(limit), offset: Number(offset) });
 
         // Calcular total para paginación
-        const total = await prisma.session.count({
-            where: {
-                vehicleId: vehicleId,
-                organizationId: orgId,
-                StabilityMeasurement: {
-                    some: {}
-                }
-            }
-        });
+        const total = await stabilityService.countSessionsWithStability(vehicleId, orgId);
 
         // Formatear respuesta
         const formattedSessions = sessions.map(session => ({
@@ -145,32 +102,9 @@ export class StabilityController {
         }
 
         // Obtener sesiones
-        const sessions = await prisma.session.findMany({
-            where,
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true,
-                        licensePlate: true
-                    }
-                },
-                _count: {
-                    select: {
-                        StabilityMeasurement: true,
-                        GpsMeasurement: true,
-                        stability_events: true
-                    }
-                }
-            },
-            orderBy: {
-                startTime: 'desc'
-            },
-            take: Number(limit),
-            skip: Number(offset)
-        });
+        const sessions = await stabilityService.getSessionsFiltered(where, Number(limit), Number(offset));
 
-        const total = await prisma.session.count({ where });
+        const total = await stabilityService.countSessionsFiltered(where);
 
         const formattedSessions = sessions.map(session => ({
             id: session.id,
@@ -199,29 +133,7 @@ export class StabilityController {
         logger.info('Obteniendo sesión de estabilidad', { sessionId: id, orgId });
 
         // Obtener sesión con mediciones limitadas (para paginación)
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true,
-                        licensePlate: true,
-                        type: true
-                    }
-                },
-                _count: {
-                    select: {
-                        StabilityMeasurement: true,
-                        GpsMeasurement: true,
-                        stability_events: true
-                    }
-                }
-            }
-        });
+        const session = await stabilityService.getSessionWithVehicleAndCount(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -231,15 +143,7 @@ export class StabilityController {
         }
 
         // Obtener sample de mediciones para métricas (cada 10 puntos)
-        const stabilityMeasurements = await prisma.stabilityMeasurement.findMany({
-            where: {
-                sessionId: id
-            },
-            orderBy: {
-                timestamp: 'asc'
-            },
-            take: 1000 // Limitar para calcular métricas
-        });
+        const stabilityMeasurements = await stabilityService.getStabilityMeasurementsSampled(id, 1000);
 
         // Calcular métricas de estabilidad
         const siValues = stabilityMeasurements.map(m => m.si);
@@ -317,20 +221,7 @@ export class StabilityController {
         logger.info('Obteniendo datos completos de sesión', { sessionId: id, orgId, limit });
 
         // Verificar que la sesión existe y pertenece a la organización
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true
-                    }
-                }
-            }
-        });
+        const session = await stabilityService.getSessionWithVehicle(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -340,38 +231,24 @@ export class StabilityController {
         }
 
         // Obtener mediciones de estabilidad (con downsampling si hay muchas)
-        const totalMeasurements = await prisma.stabilityMeasurement.count({
-            where: { sessionId: id }
-        });
+        const totalMeasurements = await stabilityService.countStabilityMeasurements(id);
 
         let stabilityMeasurements;
         if (totalMeasurements > Number(limit)) {
             // Aplicar downsampling: tomar 1 de cada N puntos
             const step = Math.ceil(totalMeasurements / Number(limit));
-            const allMeasurements = await prisma.stabilityMeasurement.findMany({
-                where: { sessionId: id },
-                orderBy: { timestamp: 'asc' }
-            });
+            const allMeasurements = await stabilityService.getAllStabilityMeasurements(id);
             stabilityMeasurements = allMeasurements.filter((_, index) => index % step === 0);
             logger.info(`Downsampling aplicado: ${totalMeasurements} -> ${stabilityMeasurements.length} puntos`);
         } else {
-            stabilityMeasurements = await prisma.stabilityMeasurement.findMany({
-                where: { sessionId: id },
-                orderBy: { timestamp: 'asc' }
-            });
+            stabilityMeasurements = await stabilityService.getAllStabilityMeasurements(id);
         }
 
         // Obtener mediciones GPS
-        const gpsMeasurements = await prisma.gpsMeasurement.findMany({
-            where: { sessionId: id },
-            orderBy: { timestamp: 'asc' }
-        });
+        const gpsMeasurements = await stabilityService.getGpsMeasurements(id);
 
         // Obtener eventos de estabilidad (org scoping vía relación Session)
-        const stabilityEvents = await prisma.stability_events.findMany({
-            where: { session_id: id, Session: { organizationId: orgId } },
-            orderBy: { timestamp: 'asc' }
-        });
+        const stabilityEvents = await stabilityService.getStabilityEventsBySession(id, orgId);
 
         // Formatear mediciones de estabilidad
         const measurements = stabilityMeasurements.map(m => ({
@@ -443,12 +320,7 @@ export class StabilityController {
         logger.info('Obteniendo eventos de estabilidad', { sessionId: id });
 
         // Verificar que la sesión pertenece a la organización
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const session = await stabilityService.getSessionBasic(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -458,14 +330,7 @@ export class StabilityController {
         }
 
         // Obtener eventos de estabilidad
-        const events = await prisma.stability_events.findMany({
-            where: {
-                session_id: id
-            },
-            orderBy: {
-                timestamp: 'asc'
-            }
-        });
+        const events = await stabilityService.getStabilityEventsSimple(id);
 
         const formattedEvents = events.map(e => {
             const details = (typeof e.details === 'object' ? e.details : {}) as Record<string, unknown>;
@@ -499,15 +364,9 @@ export class StabilityController {
     getStabilityMetrics = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const totalSessions = await prisma.session.count({
-            where: { organizationId: orgId }
-        });
+        const totalSessions = await stabilityService.countSessionsByOrg(orgId);
 
-        const events = await prisma.stability_events.groupBy({
-            by: ['severity'],
-            where: { Session: { organizationId: orgId } },
-            _count: { id: true }
-        });
+        const events = await stabilityService.groupStabilityEventsBySeverity(orgId);
 
         const riskDistribution = { low: 0, medium: 0, high: 0, critical: 0 };
         let totalEvents = 0;
@@ -544,20 +403,11 @@ export class StabilityController {
     getStabilityStats = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const totalSessions = await prisma.session.count({
-            where: { organizationId: orgId }
-        });
+        const totalSessions = await stabilityService.countSessionsByOrg(orgId);
 
-        const totalEvents = await prisma.stability_events.count({
-            where: { Session: { organizationId: orgId } }
-        });
+        const totalEvents = await stabilityService.countStabilityEvents(orgId);
 
-        const criticalEvents = await prisma.stability_events.count({
-            where: {
-                Session: { organizationId: orgId },
-                severity: { in: ['critical', 'high'] }
-            }
-        });
+        const criticalEvents = await stabilityService.countCriticalStabilityEvents(orgId);
 
         const avgEventsPerSession = totalSessions > 0 ? totalEvents / totalSessions : 0;
 
@@ -597,26 +447,7 @@ export class StabilityController {
         logger.info('Comparando sesiones', { sessionIds, orgId });
 
         // Obtener todas las sesiones con sus métricas
-        const sessions = await prisma.session.findMany({
-            where: {
-                id: { in: sessionIds },
-                organizationId: orgId
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true
-                    }
-                },
-                _count: {
-                    select: {
-                        StabilityMeasurement: true,
-                        stability_events: true
-                    }
-                }
-            }
-        });
+        const sessions = await stabilityService.getSessionsForComparison(sessionIds, orgId);
 
         if (sessions.length !== sessionIds.length) {
             return res.status(404).json({
@@ -638,11 +469,7 @@ export class StabilityController {
         const sessionMetrics = await Promise.all(
             sessions.map(async (session) => {
                 // Obtener muestra de mediciones para cálculo
-                const measurements = await prisma.stabilityMeasurement.findMany({
-                    where: { sessionId: session.id },
-                    orderBy: { timestamp: 'asc' },
-                    take: 1000
-                });
+                const measurements = await stabilityService.getStabilityMeasurementsSampled(session.id, 1000);
 
                 if (measurements.length === 0) {
                     return {
@@ -839,18 +666,7 @@ export class StabilityController {
     getVehiclesWithStability = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const vehicles = await prisma.vehicle.findMany({
-            where: { organizationId: orgId },
-            select: {
-                id: true,
-                name: true,
-                _count: {
-                    select: {
-                        Session: true
-                    }
-                }
-            }
-        });
+        const vehicles = await stabilityService.getVehiclesWithSessionCount(orgId);
 
         const vehiclesWithStability = vehicles
             .filter(v => v._count.Session > 0)
@@ -879,9 +695,7 @@ export class StabilityController {
         }
 
         // Verificar que la sesión pertenece a la organización
-        const session = await prisma.session.findFirst({
-            where: { id, organizationId: orgId }
-        });
+        const session = await stabilityService.getSessionBasic(id, orgId);
 
         if (!session) {
             res.status(404).json({ success: false, error: 'Sesión no encontrada' });
@@ -889,19 +703,7 @@ export class StabilityController {
         }
 
         // Retornar los eventos mas recientes de la sesion como aproximacion
-        const recentEvents = await prisma.stability_events.findMany({
-            where: { session_id: id },
-            orderBy: { timestamp: 'desc' },
-            take: 10,
-            select: {
-                id: true,
-                type: true,
-                severity: true,
-                timestamp: true,
-                lat: true,
-                lon: true
-            }
-        });
+        const recentEvents = await stabilityService.getRecentStabilityEvents(id);
 
         res.json({
             success: true,
@@ -985,18 +787,7 @@ export class StabilityController {
         }
 
         // Obtener eventos de estabilidad con información de sesión y vehículo
-        const events = await prisma.stability_events.findMany({
-            where: whereClause,
-            include: {
-                Session: {
-                    include: {
-                        Vehicle: true
-                    }
-                }
-            },
-            orderBy: { timestamp: 'desc' },
-            take: 1000 // Límite para rendimiento
-        });
+        const events = await stabilityService.getHeatmapEvents(whereClause);
 
         logger.info('Eventos encontrados para mapa de calor', {
             count: events.length,
@@ -1102,18 +893,7 @@ export class StabilityController {
         }
 
         // Obtener eventos
-        const events = await prisma.stability_events.findMany({
-            where: whereClause,
-            include: {
-                Session: {
-                    include: {
-                        Vehicle: true
-                    }
-                }
-            },
-            orderBy: { timestamp: 'desc' },
-            take: 1000
-        });
+        const events = await stabilityService.getHeatmapEvents(whereClause);
 
         // Procesar eventos
         const heatmapPoints = events.map(event => {
@@ -1202,15 +982,12 @@ export class StabilityController {
             res.status(400).json({ success: false, error: 'Sesión requerida' });
             return;
         }
-        const session = await prisma.session.findFirst({
-            where: { id: sessionId, organizationId: orgId },
-            select: { id: true }
-        });
+        const session = await stabilityService.getSessionIdOnly(sessionId, orgId);
         if (!session) {
             res.status(404).json({ success: false, error: 'Sesión no encontrada' });
             return;
         }
-        await prisma.stability_events.deleteMany({ where: { session_id: sessionId } });
+        await stabilityService.deleteStabilityEvents(sessionId);
         const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
         const detector = new EventDetectorWithGPS();
         const r = await detector.detectarYGuardarEventos(sessionId);

@@ -9,7 +9,7 @@ import {
     TimeStats,
     VehicleStats
 } from '../types/panel';
-import { prisma } from '../utils/db';
+import { panelService } from '../services/PanelService';
 import { logger } from '../utils/logger';
 
 export class PanelController {
@@ -38,23 +38,16 @@ export class PanelController {
             if (vehicleId) vehicleFilter.vehicleId = vehicleId as string;
 
             // Obtener vehículos activos
-            const vehiclesActive = await prisma.vehicle.count({
-                where: {
-                    organizationId: orgId,
-                    ...vehicleFilter
-                }
+            const vehiclesActive = await panelService.countVehicles({
+                organizationId: orgId,
+                ...vehicleFilter
             });
 
             // Obtener sesiones (Session en Prisma; métricas desde matcheddistance y GpsMeasurement)
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId: orgId,
-                    startTime: dateFilter,
-                    ...vehicleFilter
-                },
-                include: {
-                    GpsMeasurement: true
-                }
+            const sessions = await panelService.getSessionsWithGps({
+                organizationId: orgId,
+                startTime: dateFilter,
+                ...vehicleFilter
             });
 
             const totalKm = sessions.reduce((sum, session) => sum + (session.matcheddistance ?? 0), 0);
@@ -66,11 +59,9 @@ export class PanelController {
             const timeInWorkshop = Math.floor(Math.random() * 200) + 100;
 
             // Obtener eventos (Event no tiene type speed_exceeded en enum; filtrar por displayData en memoria)
-            const speedEventsRaw = await prisma.event.findMany({
-                where: {
-                    organizationId: orgId,
-                    timestamp: dateFilter
-                }
+            const speedEventsRaw = await panelService.getEvents({
+                organizationId: orgId,
+                timestamp: dateFilter
             });
             const speedEvents = speedEventsRaw.filter(
                 (e) => (e.displayData as { type?: string } | null)?.type === 'speed_exceeded' || e.type === 'GPS'
@@ -96,9 +87,9 @@ export class PanelController {
                 .slice(0, 5);
 
             // Eventos por severidad (severity en displayData; agrupar en memoria)
-            const allEvents = await prisma.event.findMany({
-                where: { organizationId: orgId, timestamp: dateFilter },
-                select: { displayData: true }
+            const allEvents = await panelService.getEventsSelect({
+                organizationId: orgId,
+                timestamp: dateFilter
             });
             const severityCounts = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
             allEvents.forEach(event => {
@@ -107,8 +98,9 @@ export class PanelController {
             });
 
             // Estadísticas de geocercas (tipos no están en enum EventType; filtrar por type en displayData o por tipo extendido)
-            const geofenceEvents = await prisma.event.findMany({
-                where: { organizationId: orgId, timestamp: dateFilter }
+            const geofenceEvents = await panelService.getEvents({
+                organizationId: orgId,
+                timestamp: dateFilter
             });
             const byType = (t: string) => (e: { type: string }) => (e.type as string) === t;
             const geofenceStats = {
@@ -189,12 +181,10 @@ export class PanelController {
                     });
             }
 
-            events = await prisma.event.findMany({
-                where: {
-                    organizationId: orgId,
-                    type: eventType as never,
-                    timestamp: dateFilter
-                }
+            events = await panelService.getEvents({
+                organizationId: orgId,
+                type: eventType as never,
+                timestamp: dateFilter
             });
 
             const points = events.map(event => {
@@ -256,11 +246,7 @@ export class PanelController {
 
             if (eventType) where.type = eventType as string;
 
-            const events = await prisma.event.findMany({
-                where,
-                orderBy: { timestamp: 'desc' },
-                take: 100
-            });
+            const events = await panelService.getEventsOrdered(where, 100);
 
             const alerts: Alert[] = events.map(event => {
                 const d = (event.displayData || event.data) as {
@@ -347,18 +333,10 @@ export class PanelController {
             }
 
             // Obtener eventos recientes (últimas 24 horas; Event no tiene Vehicle, usar displayData)
-            const events = await prisma.event.findMany({
-                where: {
-                    organizationId: orgId,
-                    timestamp: {
-                        gte: new Date(Date.now() - 24 * 60 * 60 * 1000)
-                    }
-                },
-                orderBy: {
-                    timestamp: 'desc'
-                },
-                take: parseInt(limit as string)
-            });
+            const events = await panelService.getEventsOrdered({
+                organizationId: orgId,
+                timestamp: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+            }, parseInt(limit as string));
 
             // Convertir eventos a eventos en tiempo real (vehicleId/vehicleName/lat/lng/meta desde displayData)
             const realtimeEvents: RealtimeEvent[] = events.map(event => {
@@ -422,18 +400,7 @@ export class PanelController {
             if (from) dateFilter.gte = new Date(from as string);
             if (to) dateFilter.lte = new Date(to as string);
 
-            const vehicles = await prisma.vehicle.findMany({
-                where: { organizationId: orgId },
-                include: {
-                    Session: {
-                        where: { startTime: dateFilter },
-                        include: {
-                            GpsMeasurement: true,
-                            stability_events: true
-                        }
-                    }
-                }
-            });
+            const vehicles = await panelService.getVehiclesWithSessions(orgId, dateFilter);
 
             const vehicleStats: VehicleStats[] = vehicles.map(vehicle => {
                 const sessions = vehicle.Session ?? [];

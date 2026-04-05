@@ -1,8 +1,8 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
-import { Prisma, VehicleType } from '@prisma/client';
+import { VehicleType } from '@prisma/client';
 import { logger } from '../utils/logger';
+import { vehicleService } from '../services/VehicleService';
 
 interface CreateVehicleBody {
     name: string;
@@ -30,24 +30,7 @@ export async function getVehicles(req: Request, res: Response) {
         const where: Record<string, unknown> = { organizationId };
         if (parkId) where.parkId = parkId;
 
-        // Seleccionar explícitamente todos los campos incluyendo parkId
-        const vehicles = await prisma.vehicle.findMany({
-            where,
-            select: {
-                id: true,
-                name: true,
-                model: true,
-                brand: true,
-                identifier: true, // Correcto: identifier existe en el schema
-                licensePlate: true,
-                parkId: true,
-                type: true,
-                status: true,
-                organizationId: true,
-                createdAt: true,
-                updatedAt: true
-            }
-        });
+        const vehicles = await vehicleService.getVehiclesWithSelect(where);
 
         // Adaptar al formato esperado por el frontend
         const vehiclesWithLocation = vehicles.map(vehicle => ({
@@ -76,9 +59,7 @@ export async function getVehicles(req: Request, res: Response) {
 export async function getVehicle(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
-        const vehicle = await prisma.vehicle.findFirst({
-            where: { id: req.params.id, organizationId },
-        });
+        const vehicle = await vehicleService.findVehicleByIdAndOrg(req.params.id, organizationId!);
         if (!vehicle) return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         res.json({ success: true, data: vehicle });
     } catch (err) {
@@ -90,18 +71,15 @@ export async function createVehicle(req: Request<never, never, CreateVehicleBody
     try {
         const organizationId = req.orgId;
         const { name, model, licensePlate, brand, identifier, type, parkId } = req.body;
-        const vehicle = await prisma.vehicle.create({
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
-            data: {
-                name,
-                model,
-                licensePlate,
-                brand,
-                identifier,
-                type: type as VehicleType,
-                parkId,
-                organizationId: organizationId!,
-            } as any,
+        const vehicle = await vehicleService.createVehicleRaw({
+            name,
+            model,
+            licensePlate,
+            brand,
+            identifier,
+            type: type as VehicleType,
+            parkId,
+            organizationId: organizationId!,
         });
         res.status(201).json({ success: true, data: vehicle });
     } catch (err) {
@@ -113,16 +91,13 @@ export async function updateVehicle(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
         const { name, model, licensePlate, brand, identifier, type, status, parkId, active } = req.body;
-        const vehicle = await prisma.vehicle.updateMany({
-            where: { id: req.params.id, organizationId },
-            data: { name, model, licensePlate, brand, identifier, type, status, parkId, active },
+        const result = await vehicleService.updateVehicleMany(req.params.id, organizationId!, {
+            name, model, licensePlate, brand, identifier, type, status, parkId, active
         });
-        if (vehicle.count === 0) {
+        if (result.count === 0) {
             return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
-        const updated = await prisma.vehicle.findFirst({
-            where: { id: req.params.id, organizationId },
-        });
+        const updated = await vehicleService.findVehicleByIdAndOrg(req.params.id, organizationId!);
         res.json({ success: true, data: updated });
     } catch (err) {
         res.status(400).json({ success: false, error: 'Error al actualizar vehículo' });
@@ -132,21 +107,18 @@ export async function updateVehicle(req: Request, res: Response) {
 export async function deleteVehicle(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
-        const vehicle = await prisma.vehicle.findFirst({
-            where: { id: req.params.id, organizationId },
-            select: { id: true }
-        });
+        const vehicle = await vehicleService.findVehicleIdByOrg(req.params.id, organizationId!);
         if (!vehicle) {
             return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
-        const sessionCount = await prisma.session.count({ where: { vehicleId: vehicle.id } });
+        const sessionCount = await vehicleService.countSessionsByVehicle(vehicle.id);
         if (sessionCount > 0) {
             return res.status(409).json({
                 success: false,
                 error: `No se puede eliminar: el vehículo tiene ${sessionCount} sesiones. Use desactivación en su lugar.`
             });
         }
-        await prisma.vehicle.delete({ where: { id: vehicle.id } });
+        await vehicleService.deleteVehicle(vehicle.id);
         res.json({ success: true, data: null, message: 'Vehículo eliminado' });
     } catch (err) {
         const msg = err instanceof Error ? err.message : 'Error al eliminar vehículo';
@@ -155,4 +127,4 @@ export async function deleteVehicle(req: Request, res: Response) {
         }
         res.status(400).json({ success: false, error: 'Error al eliminar vehículo' });
     }
-} 
+}

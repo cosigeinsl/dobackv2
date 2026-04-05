@@ -8,7 +8,7 @@
  */
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { ingestionService } from '../services/IngestionService';
 import { logger } from '../utils/logger';
 
 interface IngestionStatus {
@@ -76,61 +76,32 @@ export class IngestionController {
                 vehicleFilter.id = { in: ids as string[] };
             }
 
+            const vIds = vehicleIds
+                ? (Array.isArray(vehicleIds) ? vehicleIds as string[] : [vehicleIds as string])
+                : undefined;
+
             // Obtener vehículos activos
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    ...vehicleFilter,
-                    active: true
-                },
-                select: {
-                    id: true,
-                    name: true
-                }
-            });
+            const vehicles = await ingestionService.getActiveVehiclesForOrg(vehicleFilter);
 
             // Obtener sesiones creadas en el período
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId,
-                    vehicleId: vehicleIds ? { in: Array.isArray(vehicleIds) ? vehicleIds as string[] : [vehicleIds as string] } : undefined,
-                    createdAt: {
-                        gte: startDate,
-                        lte: endDate
-                    }
-                },
-                select: {
-                    id: true,
-                    vehicleId: true,
-                    createdAt: true
-                }
+            const sessions = await ingestionService.getSessionsCreatedInPeriod({
+                organizationId,
+                vehicleIds: vIds,
+                from: startDate,
+                to: endDate
             });
 
             // Obtener archivos subidos en el período
-            const uploadedFiles = await prisma.archivoSubido.findMany({
-                where: {
-                    vehiculoId: vehicleIds ? { in: Array.isArray(vehicleIds) ? vehicleIds as string[] : [vehicleIds as string] } : undefined,
-                    fechaSubida: {
-                        gte: startDate,
-                        lte: endDate
-                    }
-                },
-                select: {
-                    vehiculoId: true,
-                    tipo: true,
-                    fechaSubida: true
-                }
+            const uploadedFiles = await ingestionService.getUploadedFilesInPeriod({
+                vehicleIds: vIds,
+                from: startDate,
+                to: endDate
             });
 
             // Obtener jobs pendientes de ingesta
-            const pendingJobs = await prisma.ingestionJob.findMany({
-                where: {
-                    organizationId,
-                    status: 'PENDING',
-                    vehicleId: vehicleIds ? { in: Array.isArray(vehicleIds) ? vehicleIds as string[] : [vehicleIds as string] } : undefined
-                },
-                select: {
-                    id: true
-                }
+            const pendingJobs = await ingestionService.getPendingJobCount({
+                organizationId,
+                vehicleIds: vIds
             });
 
             // Calcular métricas
@@ -243,53 +214,17 @@ export class IngestionController {
             }
 
             // Obtener vehículos
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    ...vehicleFilter,
-                    active: true
-                },
-                select: {
-                    id: true,
-                    name: true
-                }
-            });
+            const vehicles = await ingestionService.getActiveVehiclesForOrg(vehicleFilter);
 
             const resolvedVehicleIds = vehicles.map(v => v.id);
 
             // BATCH QUERIES: fetch ALL data upfront instead of per-vehicle-per-day (fixes N+1)
-            const [allUploadedFiles, allIngestionJobs, allSessions, allAlerts] = await Promise.all([
-                prisma.archivoSubido.findMany({
-                    where: {
-                        vehiculoId: { in: resolvedVehicleIds },
-                        tipo: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] }
-                    },
-                    select: { vehiculoId: true, tipo: true, nombre: true, fechaSubida: true }
-                }),
-                prisma.ingestionJob.findMany({
-                    where: {
-                        organizationId,
-                        vehicleId: { in: resolvedVehicleIds },
-                        fileType: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] },
-                        status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
-                    },
-                    select: { vehicleId: true, fileType: true, fileName: true, detectedAt: true, status: true }
-                }),
-                prisma.session.findMany({
-                    where: {
-                        vehicleId: { in: resolvedVehicleIds },
-                        createdAt: { gte: startDate, lte: endDate }
-                    },
-                    select: { id: true, vehicleId: true, createdAt: true }
-                }),
-                prisma.missingFileAlert.findMany({
-                    where: {
-                        vehicleId: { in: resolvedVehicleIds },
-                        date: { gte: startDate, lte: endDate },
-                        status: 'PENDING'
-                    },
-                    select: { id: true, vehicleId: true, date: true, severity: true, missingFiles: true }
-                })
-            ]);
+            const [allUploadedFiles, allIngestionJobs, allSessions, allAlerts] = await ingestionService.getBatchStatusData({
+                vehicleIds: resolvedVehicleIds,
+                organizationId,
+                from: startDate,
+                to: endDate
+            });
 
             const statusData: IngestionStatus[] = [];
 

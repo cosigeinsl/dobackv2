@@ -9,9 +9,9 @@
  */
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { TokenPayload } from '../types/auth';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
+import { organizationService } from '../services/OrganizationService';
 import { logger } from '../utils/logger';
 import {
     MASS_UPLOAD_ERROR_CODES,
@@ -96,12 +96,8 @@ export class MassUploadController {
 
             logger.info(`🔄 Procesando ${archivosParaProcesar.length} archivos con UnifiedFileProcessorV2...`);
 
-            // ✅ TRAINING: Si la org tiene formación habilitada, crear sesiones UNASSIGNED para asignación manual
-            const org = await prisma.organization.findUnique({
-                where: { id: req.orgId },
-                select: { formacionHabilitada: true },
-            });
-            const trainingMode = org?.formacionHabilitada === true;
+            const org = await organizationService.getOrganizationSelect(req.orgId!, { formacionHabilitada: true });
+            const trainingMode = (org as { formacionHabilitada?: boolean } | null)?.formacionHabilitada === true;
 
             // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta)
             const resultado = await unifiedFileProcessorV2.procesarArchivos(

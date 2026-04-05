@@ -1,0 +1,44 @@
+import { prisma } from '../utils/db';
+
+export class PanelService {
+    async countVehicles(where: Record<string, unknown>) {
+        return prisma.vehicle.count({ where });
+    }
+
+    async getSessionsWithGps(where: Record<string, unknown>) {
+        return prisma.session.findMany({
+            where,
+            include: { GpsMeasurement: true }
+        });
+    }
+
+    async getEvents(where: Record<string, unknown>) {
+        return prisma.event.findMany({ where });
+    }
+
+    async getEventsSelect(where: Record<string, unknown>) {
+        return prisma.event.findMany({ where, select: { displayData: true } });
+    }
+
+    async getEventsOrdered(where: Record<string, unknown>, limit: number) {
+        return prisma.event.findMany({
+            where,
+            orderBy: { timestamp: 'desc' },
+            take: limit
+        });
+    }
+
+    async getVehiclesWithSessions(orgId: string, dateFilter: Record<string, Date>) {
+        return prisma.vehicle.findMany({
+            where: { organizationId: orgId },
+            include: {
+                Session: {
+                    where: { startTime: dateFilter },
+                    include: { GpsMeasurement: true, stability_events: true }
+                }
+            }
+        });
+    }
+}
+
+export const panelService = new PanelService();

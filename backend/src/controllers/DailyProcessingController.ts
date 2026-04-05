@@ -1,5 +1,4 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import {
     getDailyProcessingServiceStatus,
     getRecentProcessingReports,
@@ -7,6 +6,7 @@ import {
 } from '../scripts/init-daily-processing';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
+import { dailyProcessingService } from '../services/DailyProcessingService';
 
 interface AuthenticatedRequest extends Request {
     user?: TokenPayload;
@@ -193,54 +193,8 @@ export class DailyProcessingController {
             const thirtyDaysAgo = new Date();
             thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-            const { PrismaClient } = await import('@prisma/client');
-            
-
-            const stats = await prisma.$transaction([
-                // Total de reportes de procesamiento
-                prisma.dailyProcessingReport.count({
-                    where: {
-                        organizationId: req.orgId,
-                        processingDate: { gte: thirtyDaysAgo }
-                    }
-                }),
-                // Promedio de vehículos procesados por día
-                prisma.dailyProcessingReport.aggregate({
-                    where: {
-                        organizationId: req.orgId,
-                        processingDate: { gte: thirtyDaysAgo }
-                    },
-                    _avg: {
-                        totalVehicles: true,
-                        successfulVehicles: true,
-                        totalDataPoints: true
-                    }
-                }),
-                // Total de puntos de datos procesados
-                prisma.dailyProcessingReport.aggregate({
-                    where: {
-                        organizationId: req.orgId,
-                        processingDate: { gte: thirtyDaysAgo }
-                    },
-                    _sum: {
-                        totalDataPoints: true
-                    }
-                })
-            ]);
-
-            const [totalReports, averages, totalDataPoints] = stats;
-
-            // Obtener reportes por estado
-            const reportsByStatus = await prisma.dailyProcessingReport.groupBy({
-                by: ['status'],
-                where: {
-                    organizationId: req.orgId,
-                    processingDate: { gte: thirtyDaysAgo }
-                },
-                _count: {
-                    id: true
-                }
-            });
+            const { totalReports, averages, totalDataPoints } = await dailyProcessingService.getProcessingStats(req.orgId!, thirtyDaysAgo);
+            const reportsByStatus = await dailyProcessingService.getReportsByStatus(req.orgId!, thirtyDaysAgo);
 
             res.status(200).json({
                 success: true,

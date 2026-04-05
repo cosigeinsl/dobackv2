@@ -1,15 +1,17 @@
 /**
  * CAN Decoder Service
- * 
- * ⚠️ IMPORTANTE: Este es un STUB. La decodificación CAN real requiere:
- * - Script Python con biblioteca can-isotp
- * - Archivo DBC con definiciones de mensajes
- * - Hardware CAN o archivo PCAP
- * 
- * Para producción, integrar con:
- * - python-can para lectura de archivos
- * - DBC parser para definiciones de mensajes
- * - Servicio externo de decodificación
+ *
+ * STUB — Real CAN decoding is NOT implemented.
+ *
+ * To implement for production, integrate:
+ *   - python-can for file reading (.can, .pcap, .pcapng, .asc, .blf)
+ *   - A DBC parser for message definitions
+ *   - An external decoding microservice or subprocess bridge
+ *
+ * Until then, any attempt to decode a CAN file will:
+ *   1. Log a clear WARNING so operators know it was skipped
+ *   2. Return success:false with a descriptive error
+ *   3. Never throw (callers treat CAN decoding as optional)
  */
 
 import { logger } from '../utils/logger';
@@ -23,21 +25,37 @@ export interface DecodeCANResult {
     error?: string;
 }
 
+const CAN_EXTENSIONS = ['.can', '.pcap', '.pcapng', '.asc', '.blf'];
+
 export class CANDecoderService {
     /**
-     * Verifica si un archivo es un archivo CAN válido
+     * Returns false — CAN decoding is not yet implemented.
+     * Callers can gate decode attempts behind this check.
      */
-    private isCANFile(filePath: string): boolean {
-        const ext = filePath.toLowerCase();
-        const canExtensions = ['.can', '.pcap', '.pcapng', '.asc', '.blf'];
-        return canExtensions.some(e => ext.endsWith(e));
+    isAvailable(): boolean {
+        return false;
     }
 
+    /**
+     * Returns true when the file extension is a known CAN format.
+     */
+    private isCANFile(filePath: string): boolean {
+        const lower = filePath.toLowerCase();
+        return CAN_EXTENSIONS.some(ext => lower.endsWith(ext));
+    }
+
+    /**
+     * Attempts to decode a CAN file.
+     *
+     * Because this is a stub, it always returns success:false for real CAN
+     * files and logs a WARNING so operators can see what was skipped.
+     * Non-CAN files are passed through unchanged (success:true, no processing).
+     */
     async decodeCANFile(filePath: string): Promise<DecodeCANResult> {
         const startTime = Date.now();
 
-        // Si no es un archivo CAN, retornar success sin hacer nada
         if (!this.isCANFile(filePath)) {
+            // Not a CAN file — pass through without touching it
             return {
                 success: true,
                 decodedFilePath: filePath,
@@ -46,19 +64,27 @@ export class CANDecoderService {
             };
         }
 
-        // Verificar que el archivo existe
         if (!fs.existsSync(filePath)) {
+            logger.warn('CANDecoderService: CAN file not found, skipping decode', { filePath });
             return {
                 success: false,
-                error: `Archivo CAN no encontrado: ${filePath}`
+                error: `CAN file not found: ${filePath}`,
             };
         }
 
-        logger.warn('CANDecoderService: decodificación CAN no implementada (stub)', { filePath });
+        // STUB: real decoding is not implemented — log loudly so operators know
+        logger.warn(
+            'CANDecoderService: CAN decoding is NOT implemented (stub). ' +
+            'File was detected as a CAN format but will not be decoded. ' +
+            'Integrate python-can + DBC parser to enable real decoding.',
+            { filePath }
+        );
 
         return {
             success: false,
-            error: 'Decodificación CAN no disponible: se requiere implementación con python-can + DBC'
+            error:
+                'CAN decoding is not available. ' +
+                'A python-can + DBC integration is required to process this file type.',
         };
     }
 }

@@ -3,9 +3,9 @@ import { Request, Response } from 'express';
 import { existsSync } from 'fs';
 import { mkdir, writeFile } from 'fs/promises';
 import { join } from 'path';
-import { prisma } from '../lib/prisma';
 import { DataProcessor } from '../services/dataProcessor';
 import { createLogger } from '../utils/logger';
+import { sessionService } from '../services/SessionService';
 
 const logger = createLogger('DataController');
 const dataProcessor = new DataProcessor();
@@ -111,28 +111,11 @@ export class DataController {
                 return;
             }
 
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId,
-                    ...(vehicleId && {
-                        vehicle: {
-                            licensePlate: vehicleId as string
-                        }
-                    }),
-                    startTime: {
-                        gte: startDate ? new Date(startDate as string) : undefined,
-                        lte: endDate ? new Date(endDate as string) : undefined
-                    }
-                },
-                include: {
-                    StabilityMeasurement: true,
-                    GpsMeasurement: true,
-                    CanMeasurement: true,
-                    Vehicle: true
-                },
-                orderBy: {
-                    startTime: 'desc'
-                }
+            const sessions = await sessionService.getSessionsByOrg({
+                organizationId,
+                vehicleId: vehicleId as string | undefined,
+                startDate: startDate ? new Date(startDate as string) : undefined,
+                endDate: endDate ? new Date(endDate as string) : undefined
             });
 
             res.status(200).json(sessions);
@@ -151,30 +134,7 @@ export class DataController {
             const { sessionId } = req.params;
             const orgId = req.orgId;
 
-            const session = await prisma.session.findFirst({
-                where: { id: sessionId, organizationId: orgId },
-                include: {
-                    StabilityMeasurement: {
-                        select: {
-                            timestamp: true,
-                            roll: true,
-                            pitch: true,
-                            yaw: true,
-                            ax: true,
-                            ay: true,
-                            az: true,
-                            gx: true,
-                            gy: true,
-                            gz: true,
-                            accmag: true,
-                            si: true
-                        }
-                    },
-                    GpsMeasurement: true,
-                    CanMeasurement: true,
-                    Vehicle: true
-                }
-            });
+            const session = await sessionService.getSessionWithDetails(sessionId, orgId ?? '');
 
             if (!session) {
                 res.status(404).json({ error: 'Session not found' });

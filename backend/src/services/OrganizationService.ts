@@ -42,6 +42,23 @@ export class OrganizationService {
         return prisma.organization.findUnique({ where: { id } });
     }
 
+    async getOrganizationSelect<T extends { formacionHabilitada?: boolean; name?: boolean }>(
+        id: string,
+        select: T
+    ) {
+        return prisma.organization.findUnique({ where: { id }, select: select as Record<string, boolean> });
+    }
+
+    async updateOrganizationConfig(
+        organizationId: string,
+        data: Record<string, unknown>
+    ) {
+        return prisma.organizationConfig.update({
+            where: { organizationId },
+            data: { ...data, updatedAt: new Date() }
+        });
+    }
+
     async updateOrganization(
         id: string,
         data: Partial<Organization>
@@ -171,3 +188,5 @@ export class OrganizationService {
         return { organizationId: id };
     }
 }
+
+export const organizationService = new OrganizationService();

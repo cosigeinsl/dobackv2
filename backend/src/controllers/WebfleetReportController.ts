@@ -2,8 +2,8 @@
 import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { prisma } from '../lib/prisma';
 import { webfleetStyleReportService } from '../services/WebfleetStyleReportService';
+import { webfleetReportDataService } from '../services/WebfleetReportDataService';
 import { logger } from '../utils/logger';
 
 
@@ -84,22 +84,12 @@ export class WebfleetReportController {
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
             }
-            const report = await prisma.report.create({
-                data: {
-                    filePath,
-                    sizeBytes: size,
-                    params: config as object,
-                    status: 'READY',
-                    sha256: '',
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
-                    updatedAt: new Date(),
-                    Organization: {
-                        connect: { id: organizationId }
-                    },
-                    User: {
-                        connect: { id: String(userId) }
-                    }
-                }
+            const report = await webfleetReportDataService.createReport({
+                filePath,
+                sizeBytes: size,
+                params: config as object,
+                organizationId,
+                userId: String(userId)
             });
 
             logger.info('Reporte guardado:', report.id);
@@ -147,12 +137,7 @@ export class WebfleetReportController {
             }
 
             logger.info('Buscando reporte en BD...');
-            const report = await prisma.report.findFirst({
-                where: {
-                    id: reportId,
-                    organizationId
-                }
-            });
+            const report = await webfleetReportDataService.getReport(reportId, organizationId);
 
             if (!report) {
                 logger.info('Reporte no encontrado');
@@ -220,29 +205,11 @@ export class WebfleetReportController {
 
             const skip = (Number(page) - 1) * Number(limit);
 
-            const [reports, total] = await Promise.all([
-                prisma.report.findMany({
-                    where: {
-                        organizationId
-                        // Filtrar solo reportes estilo Webfleet (se puede añadir un campo type)
-                    },
-                    orderBy: { createdAt: 'desc' },
-                    skip,
-                    take: Number(limit),
-                    select: {
-                        id: true,
-                        filePath: true,
-                        sizeBytes: true,
-                        status: true,
-                        createdAt: true,
-                        expiresAt: true,
-                        params: true
-                    }
-                }),
-                prisma.report.count({
-                    where: { organizationId }
-                })
-            ]);
+            const [reports, total] = await webfleetReportDataService.listReports({
+                organizationId,
+                skip,
+                limit: Number(limit)
+            });
 
             const formattedReports = reports.map((report) => ({
                 id: report.id,
@@ -292,12 +259,7 @@ export class WebfleetReportController {
                 });
             }
 
-            const report = await prisma.report.findFirst({
-                where: {
-                    id: reportId,
-                    organizationId
-                }
-            });
+            const report = await webfleetReportDataService.getReport(reportId, organizationId);
 
             if (!report) {
                 return res.status(404).json({
@@ -324,9 +286,7 @@ export class WebfleetReportController {
             }
 
             // Eliminar registro de base de datos
-            await prisma.report.delete({
-                where: { id: reportId }
-            });
+            await webfleetReportDataService.deleteReport(reportId);
 
             logger.info('Reporte estilo Webfleet eliminado', {
                 reportId,
@@ -380,37 +340,20 @@ export class WebfleetReportController {
                 ? { id: { in: (vehicleIds as string).split(',') } }
                 : {};
 
-            // Obtener estadísticas de sesiones
-            const sessionsCount = await prisma.session.count({
-                where: {
+            const [sessionsCount, vehicles] = await Promise.all([
+                webfleetReportDataService.countSessions({
                     organizationId,
-                    startTime: { gte: start, lte: end },
-                    ...(vehicleIds ? { vehicleId: { in: (vehicleIds as string).split(',') } } : {})
-                }
-            });
-
-            // Obtener vehículos afectados
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
+                    start,
+                    end,
+                    vehicleIds: vehicleIds ? (vehicleIds as string).split(',') : undefined
+                }),
+                webfleetReportDataService.getVehiclesWithSessions({
                     organizationId,
-                    ...vehicleFilter,
-                    Session: {
-                        some: {
-                            startTime: { gte: start, lte: end }
-                        }
-                    }
-                },
-                select: {
-                    id: true,
-                    licensePlate: true,
-                    model: true,
-                    _count: {
-                        select: {
-                            Session: true
-                        }
-                    }
-                }
-            });
+                    start,
+                    end,
+                    vehicleFilter
+                })
+            ]);
 
             res.json({
                 success: true,

@@ -1,11 +1,11 @@
 
 import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
-import { prisma } from '../lib/prisma';
 import fs from 'fs';
 import path from 'path';
 import { professionalReportService } from '../services/ProfessionalReportService';
 import { logger } from '../utils/logger';
+import { sessionService } from '../services/SessionService';
 
 
 
@@ -316,11 +316,7 @@ export class ProfessionalReportController {
             }
             const sessionIds = Array.from(sessionIdMap);
             logger.info('SessionIds extraídos de archivos', { sessionIds });
-            // Consultar la base de datos para mapear sessionId -> organizationId
-            const sessions = await prisma.session.findMany({
-                where: { id: { in: sessionIds } },
-                select: { id: true, organizationId: true }
-            });
+            const sessions = await sessionService.getSessionOrgMap(sessionIds);
             logger.info('Sesiones encontradas en BD', { sessions, sessionsFound: sessions.length });
 
             const sessionOrgMap = Object.fromEntries(

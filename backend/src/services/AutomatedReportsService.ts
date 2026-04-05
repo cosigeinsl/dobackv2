@@ -781,6 +781,187 @@ Para versión completa con gráficos, acceder al sistema web.\n`;
     `;
   }
 
+  // ─── Config methods (moved from AutomatedReportsController) ──────────────
+
+  /**
+   * Obtiene la configuración de reportes automatizados para una organización.
+   * También retorna (para debug) el conteo de todas las configs existentes.
+   */
+  async getReportConfig(orgId: string): Promise<{
+    config: AutomatedReportConfig | null;
+    allConfigsDebug: { orgId: string; enabled: boolean; frequency: string | null; recipientsCount: number; updatedAt: Date }[];
+  }> {
+    const allConfigs = await prisma.organizationConfig.findMany({
+      select: {
+        organizationId: true,
+        automatedReportsEnabled: true,
+        automatedReportsFrequency: true,
+        automatedReportsRecipients: true,
+        updatedAt: true,
+      },
+      take: 10,
+    });
+
+    const allConfigsDebug = allConfigs.map(c => ({
+      orgId: c.organizationId,
+      enabled: c.automatedReportsEnabled,
+      frequency: c.automatedReportsFrequency,
+      recipientsCount: c.automatedReportsRecipients?.length || 0,
+      updatedAt: c.updatedAt,
+    }));
+
+    const raw = await prisma.organizationConfig.findUnique({
+      where: { organizationId: orgId },
+      select: {
+        organizationId: true,
+        automatedReportsEnabled: true,
+        automatedReportsFrequency: true,
+        automatedReportsRecipients: true,
+        automatedReportsLastSent: true,
+        updatedAt: true,
+        createdAt: true,
+      },
+    });
+
+    const config: AutomatedReportConfig | null = raw
+      ? {
+          organizationId: raw.organizationId,
+          frequency: (raw.automatedReportsFrequency as 'weekly' | 'monthly') ?? 'weekly',
+          recipients: (raw.automatedReportsRecipients as string[]) ?? [],
+          enabled: raw.automatedReportsEnabled,
+          lastSent: raw.automatedReportsLastSent ?? undefined,
+        }
+      : null;
+
+    return { config, allConfigsDebug };
+  }
+
+  /**
+   * Guarda (upsert) la configuración de reportes automatizados.
+   * Retorna la config guardada y una verificación post-escritura.
+   */
+  async saveReportConfig(
+    orgId: string,
+    data: { enabled: boolean; frequency?: string; recipients?: string[] },
+  ): Promise<{
+    saved: unknown;
+    verified: {
+      id: string;
+      organizationId: string;
+      automatedReportsEnabled: boolean;
+      automatedReportsFrequency: string | null;
+      automatedReportsRecipients: string[];
+      updatedAt: Date;
+    } | null;
+    wasExisting: boolean;
+  }> {
+    const existingConfig = await prisma.organizationConfig.findUnique({
+      where: { organizationId: orgId },
+    });
+
+    const { enabled, frequency, recipients } = data;
+
+    const saved = await prisma.organizationConfig.upsert({
+      where: { organizationId: orgId },
+      update: {
+        automatedReportsEnabled: enabled,
+        automatedReportsFrequency: enabled ? frequency : null,
+        automatedReportsRecipients: enabled ? recipients : [],
+        updatedAt: new Date(),
+      },
+      create: {
+        Organization: { connect: { id: orgId } },
+        automatedReportsEnabled: enabled,
+        automatedReportsFrequency: enabled ? frequency : null,
+        automatedReportsRecipients: enabled ? recipients : [],
+        reportSchedule: 'MONTHLY',
+        notificationSettings: {},
+        stabilityThresholds: {},
+        telemetryThresholds: {},
+        updatedAt: new Date(),
+      },
+    });
+
+    // Verify post-write (up to 3 attempts)
+    let verified: {
+      id: string;
+      organizationId: string;
+      automatedReportsEnabled: boolean;
+      automatedReportsFrequency: string | null;
+      automatedReportsRecipients: string[];
+      updatedAt: Date;
+    } | null = null;
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      verified = await prisma.organizationConfig.findUnique({
+        where: { organizationId: orgId },
+        select: {
+          id: true,
+          organizationId: true,
+          automatedReportsEnabled: true,
+          automatedReportsFrequency: true,
+          automatedReportsRecipients: true,
+          updatedAt: true,
+        },
+      });
+      if (verified) break;
+      logger.warn(`saveReportConfig: post-write verify attempt ${attempt} failed`, { orgId });
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    return { saved, verified, wasExisting: !!existingConfig };
+  }
+
+  /**
+   * Lee la configuración y envía un reporte de prueba automático a los destinatarios configurados.
+   * Actualiza automáticamente `automatedReportsLastSent`.
+   */
+  async sendTestAutoReportForOrg(orgId: string): Promise<{
+    frequency: string;
+    recipients: string[];
+    lastSent: Date;
+  }> {
+    const config = await prisma.organizationConfig.findUnique({
+      where: { organizationId: orgId },
+      select: {
+        automatedReportsEnabled: true,
+        automatedReportsFrequency: true,
+        automatedReportsRecipients: true,
+        automatedReportsLastSent: true,
+      },
+    });
+
+    if (!config) throw Object.assign(new Error('CONFIG_NOT_FOUND'), { statusCode: 404 });
+    if (!config.automatedReportsEnabled) throw Object.assign(new Error('REPORTS_NOT_ENABLED'), { statusCode: 400 });
+    if (!config.automatedReportsRecipients || config.automatedReportsRecipients.length === 0) {
+      throw Object.assign(new Error('NO_RECIPIENTS'), { statusCode: 400 });
+    }
+
+    let reportData: ReportData;
+    if (config.automatedReportsFrequency === 'weekly') {
+      reportData = await this.generateWeeklyReport(orgId);
+    } else if (config.automatedReportsFrequency === 'monthly') {
+      reportData = await this.generateMonthlyReport(orgId);
+    } else {
+      throw Object.assign(new Error('UNSUPPORTED_FREQUENCY'), { statusCode: 400 });
+    }
+
+    await this.sendReportByEmail(reportData, config.automatedReportsRecipients as string[]);
+
+    await prisma.organizationConfig.update({
+      where: { organizationId: orgId },
+      data: { automatedReportsLastSent: new Date() },
+    });
+
+    return {
+      frequency: config.automatedReportsFrequency,
+      recipients: config.automatedReportsRecipients as string[],
+      lastSent: new Date(),
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+
   /**
    * Procesa reportes automatizados para todas las organizaciones configuradas
    */

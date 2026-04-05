@@ -8,8 +8,8 @@ import {
 } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
-import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { eventoService } from '../services/EventoService';
 
 // Helpers
 const mapEventType = (tipo: string | undefined): EventType => {
@@ -123,24 +123,7 @@ export class EventoController {
                 };
             }
 
-            const evento = await prisma.gestorDeEvento.create({
-                data: data as Prisma.GestorDeEventoUncheckedCreateInput,
-                include: {
-                    EventCondition: true,
-                    EventoVariableVisible: true,
-                    GestorDeEventoVehicle: {
-                        include: {
-                            Vehicle: {
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    licensePlate: true
-                                }
-                            }
-                        }
-                    }
-                }
-            });
+            const evento = await eventoService.createEvento(data as Prisma.GestorDeEventoUncheckedCreateInput);
 
             logger.info('Evento creado para organización', { organizationId, eventoId: evento.id });
 
@@ -176,12 +159,7 @@ export class EventoController {
             const { nombre, tipo, descripcion, autoEvaluate, condiciones = [], vehiculos, variablesAMostrar } = req.body;
 
             // Verificar que el evento pertenece a la organización del usuario
-            const existingEvento = await prisma.gestorDeEvento.findFirst({
-                where: {
-                    id,
-                    organizationId: organizationId
-                }
-            });
+            const existingEvento = await eventoService.findEventoByOrg(id, organizationId!);
 
             if (!existingEvento) {
                 res.status(404).json({
@@ -191,84 +169,25 @@ export class EventoController {
                 return;
             }
 
-            const updateData: Record<string, unknown> = {
-                updatedAt: new Date()
-            };
-
+            const updateData: Record<string, unknown> = { updatedAt: new Date() };
             if (nombre !== undefined) updateData.name = nombre;
             if (descripcion !== undefined) updateData.description = descripcion;
             if (autoEvaluate !== undefined) updateData.autoEvaluate = autoEvaluate;
             if (tipo !== undefined) updateData.type = mapEventType(tipo);
 
-            await prisma.gestorDeEvento.update({
-                where: { id },
-                data: updateData
-            });
+            const conditionType = mapConditionType(tipo);
+            const enrichedCondiciones = Array.isArray(condiciones)
+                ? condiciones.map((cond: { variable: string; operador?: string; valor?: unknown; valorMax?: unknown; unit?: string }) => ({
+                    ...cond,
+                    operador: mapOperator(cond.operador) as unknown as string,
+                    conditionType: conditionType as unknown as string
+                }))
+                : undefined;
 
-            await prisma.$transaction(async (tx) => {
-                if (Array.isArray(condiciones)) {
-                    await tx.eventCondition.deleteMany({ where: { eventId: id } });
-                    if (condiciones.length > 0) {
-                        await tx.eventCondition.createMany({
-                            data: condiciones.map((cond: { variable: string; operador?: string; valor?: unknown; valorMax?: unknown; unit?: string }) => ({
-                                eventId: id,
-                                type: mapConditionType(tipo),
-                                variable: cond.variable,
-                                operator: mapOperator(cond.operador),
-                                value: cond.valor !== undefined ? Number(cond.valor) : 0,
-                                value2: cond.valorMax !== undefined ? Number(cond.valorMax) : undefined,
-                                unit: cond.unit || null,
-                                updatedAt: new Date()
-                            }))
-                        });
-                    }
-                }
-
-                if (Array.isArray(variablesAMostrar)) {
-                    await tx.eventoVariableVisible.deleteMany({ where: { eventoId: id } });
-                    if (variablesAMostrar.length > 0) {
-                        await tx.eventoVariableVisible.createMany({
-                            data: variablesAMostrar.map((variable: string, index: number) => ({
-                                eventoId: id,
-                                nombre: variable,
-                                orden: index + 1,
-                                updatedAt: new Date()
-                            }))
-                        });
-                    }
-                }
-
-                if (Array.isArray(vehiculos)) {
-                    await tx.gestorDeEventoVehicle.deleteMany({ where: { gestorDeEventoId: id } });
-                    if (vehiculos.length > 0) {
-                        await tx.gestorDeEventoVehicle.createMany({
-                            data: vehiculos.map((vehicleId: string) => ({
-                                gestorDeEventoId: id,
-                                vehicleId,
-                                updatedAt: new Date()
-                            }))
-                        });
-                    }
-                }
-            });
-
-            const evento = await prisma.gestorDeEvento.findFirst({
-                where: { id },
-                include: {
-                    EventCondition: true,
-                    EventoVariableVisible: true,
-                    GestorDeEventoVehicle: {
-                        include: {
-                            Vehicle: {
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    licensePlate: true
-                                }
-                            }
-                        }
-                    }
-                }
+            const evento = await eventoService.updateEventoWithTransaction(id, updateData, {
+                condiciones: enrichedCondiciones,
+                variablesAMostrar,
+                vehiculos
             });
 
             res.json({
@@ -301,12 +220,7 @@ export class EventoController {
             }
 
             // Verificar que el evento pertenece a la organización del usuario
-            const existingEvento = await prisma.gestorDeEvento.findFirst({
-                where: {
-                    id,
-                    organizationId: organizationId
-                }
-            });
+            const existingEvento = await eventoService.findEventoByOrg(id, organizationId!);
 
             if (!existingEvento) {
                 res.status(404).json({
@@ -316,9 +230,7 @@ export class EventoController {
                 return;
             }
 
-            await prisma.gestorDeEvento.delete({
-                where: { id }
-            });
+            await eventoService.deleteEvento(id);
 
             res.json({
                 success: true,
@@ -348,47 +260,7 @@ export class EventoController {
                 return;
             }
 
-            const evento = await prisma.gestorDeEvento.findFirst({
-                where: {
-                    id,
-                    organizationId: organizationId
-                },
-                include: {
-                    EventCondition: true,
-                    EventoVariableVisible: true,
-                    GestorDeEventoVehicle: {
-                        include: {
-                            Vehicle: {
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    licensePlate: true
-                                }
-                            }
-                        }
-                    },
-                    EjecucionEvento: {
-                        orderBy: { triggeredAt: 'desc' },
-                        take: 10,
-                        include: {
-                            Vehicle: {
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    licensePlate: true
-                                }
-                            },
-                            Session: {
-                                select: {
-                                    id: true,
-                                    startTime: true,
-                                    endTime: true
-                                }
-                            }
-                        }
-                    }
-                }
-            });
+            const evento = await eventoService.getEvento(id, organizationId!);
 
             if (!evento) {
                 res.status(404).json({
@@ -439,32 +311,7 @@ export class EventoController {
 
             logger.info('Listando eventos para organización', { organizationId, where });
 
-            const eventos = await prisma.gestorDeEvento.findMany({
-                where,
-                include: {
-                    EventCondition: true,
-                    EventoVariableVisible: true,
-                    GestorDeEventoVehicle: {
-                        include: {
-                            Vehicle: {
-                                select: {
-                                    id: true,
-                                    name: true,
-                                    licensePlate: true
-                                }
-                            }
-                        }
-                    },
-                    _count: {
-                        select: {
-                            EjecucionEvento: true
-                        }
-                    }
-                },
-                orderBy: {
-                    createdAt: 'desc'
-                }
-            });
+            const eventos = await eventoService.listEventos(where);
 
             logger.info(
                 `Se encontraron ${eventos.length} eventos para la organización ${organizationId}`

@@ -57,6 +57,64 @@ export class VehicleService {
         });
     }
 
+    async createVehicleRaw(data: {
+        name: string;
+        model: string;
+        licensePlate: string;
+        brand: string;
+        identifier: string;
+        type: VehicleType;
+        parkId?: string;
+        organizationId: string;
+    }) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
+        return prisma.vehicle.create({ data: data as any });
+    }
+
+    async getVehiclesWithSelect(where: Record<string, unknown>) {
+        return prisma.vehicle.findMany({
+            where,
+            select: {
+                id: true,
+                name: true,
+                model: true,
+                brand: true,
+                identifier: true,
+                licensePlate: true,
+                parkId: true,
+                type: true,
+                status: true,
+                organizationId: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+    }
+
+    async updateVehicleMany(id: string, organizationId: string, data: Record<string, unknown>) {
+        return prisma.vehicle.updateMany({ where: { id, organizationId }, data });
+    }
+
+    async findVehicleIdByOrg(id: string, organizationId: string) {
+        return prisma.vehicle.findFirst({ where: { id, organizationId }, select: { id: true } });
+    }
+
+    async countSessionsByVehicle(vehicleId: string) {
+        return prisma.session.count({ where: { vehicleId } });
+    }
+
+    async findVehicleByIdAndOrg(id: string, organizationId: string) {
+        return prisma.vehicle.findFirst({ where: { id, organizationId } });
+    }
+
+    async findVehicleByNameAndOrg(name: string, organizationId: string) {
+        return prisma.vehicle.findFirst({ where: { name, organizationId } });
+    }
+
+    async getActiveVehicles(organizationId: string) {
+        return prisma.vehicle.findMany({ where: { organizationId, active: true } });
+    }
+
     async deleteVehicle(id: string): Promise<void> {
         const sessionCount = await prisma.session.count({ where: { vehicleId: id } });
         if (sessionCount > 0) {
@@ -168,3 +226,5 @@ export class VehicleService {
         return { message: 'Reporte personalizado no implementado aún' };
     }
 }
+
+export const vehicleService = new VehicleService();

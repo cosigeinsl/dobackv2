@@ -484,14 +484,24 @@ async function calcularClavesOperativas(
         try {
             const geofenceIds = geofencesRaw.map(g => g.id);
             // Obtener geometría JSON y, si existe geometry_postgis, convertirla a GeoJSON
-            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: Record<string, unknown> | null; geometry_postgis_json: Record<string, unknown> | null }>>`
-                SELECT
-                    id,
-                    geometry,
-                    ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json
-                FROM "Geofence"
-                WHERE id = ANY(${geofenceIds})
-            `;
+            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: Record<string, unknown> | null; geometry_postgis_json: Record<string, unknown> | null }>>(
+                organizationId
+                    ? Prisma.sql`
+                        SELECT
+                            id,
+                            geometry,
+                            ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json
+                        FROM "Geofence"
+                        WHERE id = ANY(${geofenceIds})
+                        AND "organizationId" = ${organizationId}`
+                    : Prisma.sql`
+                        SELECT
+                            id,
+                            geometry,
+                            ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json
+                        FROM "Geofence"
+                        WHERE id = ANY(${geofenceIds})`
+            );
 
             for (const g of geofencesRaw) {
                 const dbGeofence = geofencesFromDB.find(db => db.id === g.id);

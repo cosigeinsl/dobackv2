@@ -1,7 +1,7 @@
 
 import { Request, Response } from 'express';
 import fs from 'fs';
-import { prisma } from '../lib/prisma';
+import { sessionsUploadService } from '../services/SessionsUploadService';
 import { EventDetectorWithGPS } from '../services/EventDetectorWithGPS';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
@@ -170,12 +170,7 @@ export class SessionsUploadController {
             }
 
             // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: req.orgId
-                }
-            });
+            const vehicle = await sessionsUploadService.findVehicleByOrg(vehicleId, req.orgId!);
 
             if (!vehicle) {
                 logger.warn('Vehículo no encontrado o no autorizado', { vehicleId });
@@ -330,26 +325,17 @@ export class SessionsUploadController {
             );
 
             // Obtener el último número de sesión para este vehículo
-            const lastSession = await prisma.session.findFirst({
-                where: { vehicleId: vehicle.id },
-                orderBy: { sessionNumber: 'desc' }
-            });
-
+            const lastSession = await sessionsUploadService.getLastSessionNumber(vehicle.id);
             const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
 
             // Crear sesión
-            const session = await prisma.session.create({
-                data: {
-                    vehicleId: vehicle.id,
-                    userId: req.user!.id,
-                    organizationId: req.orgId,
-                    startTime,
-                    endTime,
-                    sessionNumber,
-                    sequence: 1,
-                    updatedAt: new Date(),
-                    source: 'manual' // O ajusta según lógica de origen
-                }
+            const session = await sessionsUploadService.createSession({
+                vehicleId: vehicle.id,
+                userId: req.user!.id,
+                organizationId: req.orgId!,
+                startTime,
+                endTime,
+                sessionNumber
             });
 
             logger.info(`✅ Sesión creada: ${session.id}`);
@@ -374,10 +360,7 @@ export class SessionsUploadController {
                         createdAt: new Date(),
                         updatedAt: new Date()
                     }));
-                    await prisma.gpsMeasurement.createMany({
-                        data: batch,
-                        skipDuplicates: true
-                    });
+                    await sessionsUploadService.createGpsBatch(batch);
                 }
             }
 
@@ -425,10 +408,7 @@ export class SessionsUploadController {
                         }));
 
                     if (batch.length > 0) {
-                        await prisma.stabilityMeasurement.createMany({
-                            data: batch,
-                            skipDuplicates: true
-                        });
+                        await sessionsUploadService.createStabilityBatch(batch);
                     }
                 }
             }
@@ -450,10 +430,7 @@ export class SessionsUploadController {
                         createdAt: new Date(),
                         updatedAt: new Date()
                     }));
-                    await prisma.canMeasurement.createMany({
-                        data: batch,
-                        skipDuplicates: true
-                    });
+                    await sessionsUploadService.createCanBatch(batch);
                 }
             }
 
@@ -472,10 +449,7 @@ export class SessionsUploadController {
                         createdAt: new Date(),
                         updatedAt: new Date()
                     }));
-                    await prisma.rotativoMeasurement.createMany({
-                        data: batch,
-                        skipDuplicates: true
-                    });
+                    await sessionsUploadService.createRotativoBatch(batch);
                 }
             }
 

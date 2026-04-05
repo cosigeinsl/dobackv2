@@ -328,4 +328,29 @@ export class DailyProcessingService {
             return [];
         }
     }
+
+    async getProcessingStats(organizationId: string, from: Date) {
+        const [totalReports, averages, totalDataPoints] = await prisma.$transaction([
+            prisma.dailyProcessingReport.count({ where: { organizationId, processingDate: { gte: from } } }),
+            prisma.dailyProcessingReport.aggregate({
+                where: { organizationId, processingDate: { gte: from } },
+                _avg: { totalVehicles: true, successfulVehicles: true, totalDataPoints: true }
+            }),
+            prisma.dailyProcessingReport.aggregate({
+                where: { organizationId, processingDate: { gte: from } },
+                _sum: { totalDataPoints: true }
+            })
+        ]);
+        return { totalReports, averages, totalDataPoints };
+    }
+
+    async getReportsByStatus(organizationId: string, from: Date) {
+        return prisma.dailyProcessingReport.groupBy({
+            by: ['status'],
+            where: { organizationId, processingDate: { gte: from } },
+            _count: { id: true }
+        });
+    }
 }
+
+export const dailyProcessingService = new DailyProcessingService();

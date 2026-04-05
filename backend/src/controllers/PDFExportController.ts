@@ -1,14 +1,12 @@
-import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
-import { prisma } from '../lib/prisma';
 import { kpiCalculator } from '../services/kpiCalculator';
 import { PDFExportService, PDFExportConfig } from '../services/PDFExportService';
 import { generateOrgVehiclesIncidentsReport } from '../services/OrgVehiclesIncidentsReportService';
 import { logger } from '../utils/logger';
-// ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS } from '../utils/pdfLimits';
+import { pdfExportDataService } from '../services/PDFExportDataService';
 
 export class PDFExportController {
     /**
@@ -123,30 +121,13 @@ export class PDFExportController {
                 };
             }
 
-            const speedEvents = await prisma.$queryRaw<Array<{
-                id: string;
-                sessionId: string;
-                vehicleId: string;
-                timestamp: Date;
-                speed: number;
-                speedLimit: number;
-                violationType: string;
-                rotativoOn: boolean;
-                lat: number;
-                lon: number;
-            }>>`
-                SELECT id, "sessionId", "vehicleId", timestamp, speed, "speedLimit", 
-                       "violationType", "rotativoOn", lat, lon
-                FROM speed_violations
-                WHERE "organizationId" = ${organizationId}
-                    ${filters.vehicleIds && filters.vehicleIds.length > 0
-                    ? Prisma.sql`AND "vehicleId" = ANY(${filters.vehicleIds}::text[])`
-                    : Prisma.empty}
-                    ${filters.from ? Prisma.sql`AND timestamp >= ${filters.from}` : Prisma.empty}
-                    ${filters.to ? Prisma.sql`AND timestamp <= ${filters.to}` : Prisma.empty}
-                ORDER BY timestamp DESC
-                LIMIT ${PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB}
-            `;
+            const speedEvents = await pdfExportDataService.getSpeedViolationsForPDF({
+                organizationId: organizationId!,
+                vehicleIds: filters.vehicleIds,
+                from: filters.from,
+                to: filters.to,
+                limit: PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB
+            });
 
             // Configurar PDF
             const config = {
@@ -227,26 +208,12 @@ export class PDFExportController {
             // Obtener eventos de estabilidad desde la BD
             const whereConditions: Record<string, unknown> = {};
 
-            // Obtener sesiones de la organización
-            const sessions = await prisma.session.findMany({
-                where: {
-                    organizationId,
-                    ...(filters.vehicleIds && filters.vehicleIds.length > 0
-                        ? { vehicleId: { in: filters.vehicleIds } }
-                        : {}),
-                    ...(filters.from || filters.to
-                        ? {
-                            startTime: {
-                                ...(filters.from ? { gte: filters.from } : {}),
-                                ...(filters.to ? { lte: filters.to } : {})
-                            }
-                        }
-                        : {})
-                },
-                select: { id: true }
+            const sessionIds = await pdfExportDataService.getSessionIdsForOrg({
+                organizationId: organizationId!,
+                vehicleIds: filters.vehicleIds,
+                from: filters.from,
+                to: filters.to
             });
-
-            const sessionIds = sessions.map(s => s.id);
 
             if (sessionIds.length === 0) {
                 return res.json({
@@ -262,25 +229,11 @@ export class PDFExportController {
                 });
             }
 
-            const events = await prisma.$queryRaw<Array<{
-                id: string;
-                session_id: string;
-                timestamp: Date;
-                type: string;
-                si: number;
-                severity: string;
-                lat: number;
-                lng: number;
-            }>>`
-                SELECT id, session_id, timestamp, type, si, severity, lat, lng
-                FROM stability_events
-                WHERE session_id = ANY(${sessionIds}::text[])
-                    ${filters.severity && filters.severity.length > 0
-                    ? Prisma.sql`AND severity = ANY(${filters.severity}::text[])`
-                    : Prisma.empty}
-                ORDER BY timestamp DESC
-                LIMIT ${PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB}
-            `;
+            const events = await pdfExportDataService.getStabilityEventsForPDF({
+                sessionIds,
+                severity: filters.severity,
+                limit: PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB
+            });
 
             // Configurar PDF
             const config = {

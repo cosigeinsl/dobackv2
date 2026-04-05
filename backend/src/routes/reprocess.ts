@@ -67,10 +67,12 @@ router.post('/segments', authenticate, requireOrg, async (req, res) => {
         // 4. Verificar resultados
         interface ClaveTotal { clave: number; count: bigint; hours: number }
         const totales = await prisma.$queryRaw<ClaveTotal[]>`
-            SELECT clave, COUNT(*) as count, ROUND(SUM("durationSeconds")::numeric/3600, 2) as hours
-            FROM operational_state_segments
-            GROUP BY clave
-            ORDER BY clave
+            SELECT oss.clave, COUNT(*) as count, ROUND(SUM(oss."durationSeconds")::numeric/3600, 2) as hours
+            FROM operational_state_segments oss
+            INNER JOIN "Session" s ON s.id = oss."sessionId"
+            WHERE s."organizationId" = ${organizationId}
+            GROUP BY oss.clave
+            ORDER BY oss.clave
         `;
 
         logger.info('✅ Reprocesamiento completado');

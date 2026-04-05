@@ -1,7 +1,7 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { executiveDashboardService } from '../services/ExecutiveDashboardService';
 
 
 
@@ -83,11 +83,8 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             }
         }
 
-        // Obtener vehículos de la organización
         logger.info('Buscando vehículos con filtro:', vehicleFilter);
-        const vehicles = await prisma.vehicle.findMany({
-            where: vehicleFilter
-        });
+        const vehicles = await executiveDashboardService.getVehiclesByFilter(vehicleFilter);
         logger.info('Vehículos encontrados:', vehicles.length);
 
         const vehicleIds = vehicles.map(v => v.id);
@@ -111,22 +108,11 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             organizationId,
             temporalFilter
         });
-        const stabilityEvents = await prisma.stability_events.findMany({
-            where: {
-                Session: {
-                    vehicleId: { in: vehicleIds },
-                    organizationId: organizationId
-                },
-                ...temporalFilter
-            },
-            include: {
-                Session: {
-                    include: {
-                        Vehicle: true
-                    }
-                }
-            },
-            take: 1000 // Aumentar límite para datos reales
+        const stabilityEvents = await executiveDashboardService.getStabilityEventsForDashboard({
+            vehicleIds,
+            organizationId: organizationId!,
+            dateFrom,
+            dateTo
         });
         logger.info('Eventos de estabilidad encontrados:', stabilityEvents.length);
 
@@ -148,13 +134,11 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             }
         };
 
-        const sessions = await prisma.session.findMany({
-            where: {
-                vehicleId: { in: vehicleIds },
-                organizationId: organizationId,
-                ...sessionTemporalFilter
-            },
-            take: 1000 // Aumentar límite para datos reales
+        const sessions = await executiveDashboardService.getSessionsByVehicles({
+            vehicleIds,
+            organizationId: organizationId!,
+            dateFrom,
+            dateTo
         });
 
         // Calcular métricas básicas basadas en tipos REALES
@@ -190,24 +174,11 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
         const vehiclesOutOfPark = new Set<string>();
 
         if (vehicleIds.length > 0) {
-            const operationalSegments = await prisma.operationalStateSegment.findMany({
-                where: {
-                    Session: {
-                        vehicleId: { in: vehicleIds },
-                        organizationId
-                    },
-                    startTime: { lte: dateTo },
-                    endTime: { gte: dateFrom }
-                },
-                select: {
-                    clave: true,
-                    durationSeconds: true,
-                    Session: {
-                        select: {
-                            vehicleId: true
-                        }
-                    }
-                }
+            const operationalSegments = await executiveDashboardService.getOperationalSegments({
+                vehicleIds,
+                organizationId: organizationId!,
+                dateFrom,
+                dateTo
             });
 
             for (const segment of operationalSegments) {

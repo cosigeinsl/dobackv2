@@ -4,6 +4,7 @@ import { chat } from '../services/fleetmind/FleetMindService';
 import * as ConversationService from '../services/fleetmind/ConversationService';
 import { getRankedAlerts } from '../services/fleetmind/AlertScoringService';
 import { enqueueReindexOrg } from '../services/fleetmind/FleetMindQueueService';
+import { organizationService } from '../services/OrganizationService';
 
 export class FleetMindController {
     async sendMessage(req: Request, res: Response): Promise<void> {
@@ -99,11 +100,7 @@ export class FleetMindController {
                 return;
             }
 
-            const { prisma } = await import('../lib/prisma');
-            await prisma.organizationConfig.update({
-                where: { organizationId: orgId },
-                data: { fleetmindWeights: weights, updatedAt: new Date() }
-            });
+            await organizationService.updateOrganizationConfig(orgId, { fleetmindWeights: weights });
 
             res.json({ success: true });
         } catch (error) {

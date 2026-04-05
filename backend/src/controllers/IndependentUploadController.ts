@@ -1,8 +1,8 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import path from 'path';
 import { IndependentDataProcessor } from '../services/IndependentDataProcessor';
+import { independentUploadService } from '../services/IndependentUploadService';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 
@@ -38,12 +38,7 @@ export class IndependentUploadController {
             }
 
             // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: req.orgId
-                }
-            });
+            const vehicle = await independentUploadService.findVehicleByOrg(vehicleId, req.orgId!);
 
             if (!vehicle) {
                 logger.warn('Vehículo no encontrado o no autorizado', { vehicleId });
@@ -127,12 +122,7 @@ export class IndependentUploadController {
             }
 
             // Obtener todos los vehículos de la organización
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    organizationId: req.orgId,
-                    active: true
-                }
-            });
+            const vehicles = await independentUploadService.getActiveVehicles(req.orgId!);
 
             if (vehicles.length === 0) {
                 logger.warn('No se encontraron vehículos activos');
@@ -245,12 +235,7 @@ export class IndependentUploadController {
             }
 
             // Verificar que el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    id: vehicleId,
-                    organizationId: req.orgId
-                }
-            });
+            const vehicle = await independentUploadService.findVehicleByOrg(vehicleId, req.orgId!);
 
             if (!vehicle) {
                 res.status(404).json({ error: 'Vehículo no encontrado o no autorizado' });
@@ -258,62 +243,10 @@ export class IndependentUploadController {
             }
 
             // Obtener sesiones recientes del vehículo
-            const recentSessions = await prisma.session.findMany({
-                where: {
-                    vehicleId: vehicle.id,
-                    organizationId: req.orgId
-                },
-                orderBy: {
-                    createdAt: 'desc'
-                },
-                take: 10,
-                include: {
-                    _count: {
-                        select: {
-                            GpsMeasurement: true,
-                            StabilityMeasurement: true,
-                            CanMeasurement: true,
-                            RotativoMeasurement: true
-                        }
-                    }
-                }
-            });
+            const recentSessions = await independentUploadService.getRecentSessions(vehicle.id, req.orgId!);
 
             // Obtener estadísticas de datos
-            const dataStats = await prisma.$transaction([
-                prisma.gpsMeasurement.count({
-                    where: {
-                        Session: {
-                            vehicleId: vehicle.id,
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.stabilityMeasurement.count({
-                    where: {
-                        Session: {
-                            vehicleId: vehicle.id,
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.canMeasurement.count({
-                    where: {
-                        Session: {
-                            vehicleId: vehicle.id,
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.rotativoMeasurement.count({
-                    where: {
-                        Session: {
-                            vehicleId: vehicle.id,
-                            organizationId: req.orgId
-                        }
-                    }
-                })
-            ]);
+            const dataStats = await independentUploadService.getDataStats(vehicle.id, req.orgId!);
 
             const [gpsCount, stabilityCount, canCount, rotativoCount] = dataStats;
 
@@ -364,79 +297,15 @@ export class IndependentUploadController {
             }
 
             // Obtener estadísticas generales de la organización
-            const stats = await prisma.$transaction([
-                prisma.vehicle.count({
-                    where: {
-                        organizationId: req.orgId,
-                        active: true
-                    }
-                }),
-                prisma.session.count({
-                    where: {
-                        organizationId: req.orgId
-                    }
-                }),
-                prisma.gpsMeasurement.count({
-                    where: {
-                        Session: {
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.stabilityMeasurement.count({
-                    where: {
-                        Session: {
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.canMeasurement.count({
-                    where: {
-                        Session: {
-                            organizationId: req.orgId
-                        }
-                    }
-                }),
-                prisma.rotativoMeasurement.count({
-                    where: {
-                        Session: {
-                            organizationId: req.orgId
-                        }
-                    }
-                })
-            ]);
-
+            const stats = await independentUploadService.getGlobalStats(req.orgId!);
             const [vehicleCount, sessionCount, gpsCount, stabilityCount, canCount, rotativoCount] = stats;
 
             // Obtener vehículos con más actividad
-            const topVehicles = await prisma.session.groupBy({
-                by: ['vehicleId'],
-                where: {
-                    organizationId: req.orgId
-                },
-                _count: {
-                    id: true
-                },
-                orderBy: {
-                    _count: {
-                        id: 'desc'
-                    }
-                },
-                take: 5
-            });
+            const topVehicles = await independentUploadService.getTopVehiclesBySession(req.orgId!, 5);
 
             // Obtener información de los vehículos
             const vehicleIds = topVehicles.map(v => v.vehicleId);
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    id: { in: vehicleIds },
-                    organizationId: req.orgId
-                },
-                select: {
-                    id: true,
-                    name: true
-                }
-            });
+            const vehicles = await independentUploadService.getVehicleNames(vehicleIds, req.orgId!);
 
             const topVehiclesWithNames = topVehicles.map(tv => {
                 const vehicle = vehicles.find(v => v.id === tv.vehicleId);

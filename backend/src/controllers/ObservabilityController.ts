@@ -3,11 +3,11 @@ import { asyncHandler } from '../middleware/asyncHandler';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
-import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { ErrorTrackingService } from '../services/ErrorTrackingService';
 import { redisService } from '../services/redisService';
 import { kpiCacheService } from '../services/KPICacheService';
+import { observabilityService } from '../services/ObservabilityService';
 
 const errorTrackingService = new ErrorTrackingService();
 
@@ -45,14 +45,12 @@ export class ObservabilityController {
             where.message = { contains: search as string };
         }
 
-        const logs = await prisma.application_logs.findMany({
+        const { logs, total } = await observabilityService.getLogs({
+            organizationId: currentOrgId,
             where,
-            orderBy: { timestamp: 'desc' },
-            take: Number(limit),
-            skip: Number(offset)
+            limit: Number(limit),
+            offset: Number(offset)
         });
-
-        const total = await prisma.application_logs.count({ where });
 
         res.json({
             success: true,
@@ -70,13 +68,7 @@ export class ObservabilityController {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        // ✅ FIX: Obtener log real desde BD
-        const log = await prisma.application_logs.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const log = await observabilityService.getLog(id, orgId);
 
         if (!log) {
             return res.status(404).json({
@@ -112,11 +104,7 @@ export class ObservabilityController {
             };
         }
 
-        const logs = await prisma.application_logs.findMany({
-            where,
-            orderBy: { timestamp: 'desc' },
-            take: Math.min(Number(limit), 10000) // Máximo 10,000 logs por exportación
-        });
+        const logs = await observabilityService.exportLogs({ where, limit: Number(limit) });
 
         const total = logs.length;
 
@@ -375,11 +363,7 @@ export class ObservabilityController {
             };
         }
 
-        const metrics = await prisma.metrics.findMany({
-            where,
-            orderBy: { timestamp: 'desc' },
-            take: Math.min(Number(limit), 10000) // Máximo 10,000 métricas por exportación
-        });
+        const metrics = await observabilityService.exportMetrics({ where, limit: Number(limit) });
 
         const total = metrics.length;
 
@@ -531,29 +515,22 @@ export class ObservabilityController {
             };
         }
 
-        // ✅ Verificar si el modelo performance_alerts existe en Prisma
-        if (!prisma.performance_alerts) {
+        const alertsResult = await observabilityService.getPerformanceAlerts({
+            where,
+            limit: Number(limit),
+            offset: Number(offset)
+        });
+
+        if (!alertsResult) {
             logger.warn('Modelo performance_alerts no disponible en Prisma Client');
             return res.json({
                 success: true,
                 data: [],
-                meta: {
-                    total: 0,
-                    limit: Number(limit),
-                    offset: Number(offset)
-                }
+                meta: { total: 0, limit: Number(limit), offset: Number(offset) }
             });
         }
 
-        // Obtener alertas de la base de datos
-        const alerts = await prisma.performance_alerts.findMany({
-            where,
-            orderBy: { createdAt: 'desc' },
-            take: Number(limit),
-            skip: Number(offset)
-        });
-
-        const total = await prisma.performance_alerts.count({ where });
+        const { alerts, total } = alertsResult;
 
         // Formatear alertas para el frontend
         const formattedAlerts = alerts.map(alert => ({
@@ -595,21 +572,13 @@ export class ObservabilityController {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        // ✅ Verificar si el modelo performance_alerts existe
-        if (!prisma.performance_alerts) {
+        const alert = await observabilityService.getPerformanceAlert(id, orgId);
+        if (alert === null) {
             return res.status(404).json({
                 success: false,
                 error: 'Modelo performance_alerts no disponible'
             });
         }
-
-        // Obtener alerta real de la base de datos
-        const alert = await prisma.performance_alerts.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
 
         if (!alert) {
             return res.status(404).json({
@@ -655,22 +624,13 @@ export class ObservabilityController {
         const orgId = req.orgId!;
         const userId = (req as AuthRequest).user?.id!;
 
-        // ✅ Verificar si el modelo performance_alerts existe
-        if (!prisma.performance_alerts) {
+        const alert = await observabilityService.getPerformanceAlert(id, orgId);
+        if (alert === null) {
             return res.status(500).json({
                 success: false,
                 error: 'Modelo performance_alerts no disponible'
             });
         }
-
-        // ✅ IMPLEMENTADO: Reconocimiento de alerta
-        const alert = await prisma.performance_alerts.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
-
         if (!alert) {
             return res.status(404).json({
                 success: false,
@@ -678,12 +638,7 @@ export class ObservabilityController {
             });
         }
 
-        const acknowledgedAlert = await prisma.performance_alerts.update({
-            where: { id },
-            data: {
-                acknowledged: true
-            }
-        });
+        const acknowledgedAlert = await observabilityService.acknowledgeAlert(id);
 
         logger.info('Alerta reconocida', { alertId: id, userId, organizationId: orgId });
 
@@ -706,22 +661,13 @@ export class ObservabilityController {
         const orgId = req.orgId!;
         const userId = (req as AuthRequest).user?.id!;
 
-        // ✅ Verificar si el modelo performance_alerts existe
-        if (!prisma.performance_alerts) {
+        const alert = await observabilityService.getPerformanceAlert(id, orgId);
+        if (alert === null) {
             return res.status(500).json({
                 success: false,
                 error: 'Modelo performance_alerts no disponible'
             });
         }
-
-        // ✅ IMPLEMENTADO: Resolución de alerta
-        const alert = await prisma.performance_alerts.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
-
         if (!alert) {
             return res.status(404).json({
                 success: false,
@@ -729,13 +675,7 @@ export class ObservabilityController {
             });
         }
 
-        const resolvedAlert = await prisma.performance_alerts.update({
-            where: { id },
-            data: {
-                resolved: true,
-                resolvedAt: new Date()
-            }
-        });
+        const resolvedAlert = await observabilityService.resolveAlert(id);
 
         logger.info('Alerta resuelta', { alertId: id, userId, organizationId: orgId });
 
@@ -1092,9 +1032,7 @@ export class ObservabilityController {
     getObservabilitySettings = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        const stored = await prisma.observabilitySettings.findUnique({
-            where: { organizationId: orgId }
-        });
+        const stored = await observabilityService.getObservabilitySettings(orgId);
 
         if (stored) {
             return res.json({
@@ -1197,22 +1135,13 @@ export class ObservabilityController {
         const alerts = (validated.alerts ?? {}) as Prisma.InputJsonValue;
         const retention = (validated.retention ?? {}) as Prisma.InputJsonValue;
 
-        const saved = await prisma.observabilitySettings.upsert({
-            where: { organizationId: orgId },
-            create: {
-                id: uuidv4(),
-                organizationId: orgId,
-                logging,
-                metrics,
-                alerts,
-                retention
-            },
-            update: {
-                logging,
-                metrics,
-                alerts,
-                retention
-            }
+        const saved = await observabilityService.upsertObservabilitySettings({
+            id: uuidv4(),
+            organizationId: orgId,
+            logging,
+            metrics,
+            alerts,
+            retention
         });
 
         const logConfig = logging as { level?: string };
@@ -1351,20 +1280,14 @@ export class ObservabilityController {
                 });
             }
 
-            // ✅ CRÍTICO: El modelo en el schema es `web_vitals` (con guión bajo)
-            // Prisma lo mapea a camelCase como `web_vitals` (no `webVital`)
-            // También necesita un `id` (requerido, no tiene default)
             const crypto = await import('crypto');
-            await prisma.web_vitals.create({
-                data: {
-                    id: crypto.randomUUID(),
-                    name,
-                    value,
-                    route: route || req.path,
-                    userId: userId || undefined,
-                    organizationId: orgId || undefined,
-                    timestamp: new Date()
-                }
+            await observabilityService.createWebVital({
+                id: crypto.randomUUID(),
+                name,
+                value,
+                route: route || req.path,
+                userId: userId || undefined,
+                organizationId: orgId || undefined
             });
 
             res.json({ success: true });

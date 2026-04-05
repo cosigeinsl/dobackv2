@@ -1,8 +1,8 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
+import { zoneService } from '../services/ZoneService';
 
 interface CreateZoneBody {
     name: string;
@@ -25,25 +25,7 @@ export async function getZones(req: Request, res: Response) {
             });
         }
 
-        const zones = await prisma.zone.findMany({
-            where: { organizationId },
-            ...(includeCount && {
-                include: {
-                    Park: {
-                        select: {
-                            id: true,
-                            name: true
-                        }
-                    },
-                    _count: {
-                        select: {
-                            Event: true,
-                            Session: true
-                        }
-                    }
-                }
-            })
-        });
+        const zones = await zoneService.getZones(organizationId!, includeCount);
 
         res.json({
             success: true,
@@ -61,9 +43,7 @@ export async function getZones(req: Request, res: Response) {
 
 export async function getZone(req: Request, res: Response) {
     try {
-        const zone = await prisma.zone.findFirst({
-            where: { id: req.params.id, organizationId: req.orgId },
-        });
+        const zone = await zoneService.getZone(req.params.id, req.orgId!);
         if (!zone) return res.status(404).json({ error: 'Zona no encontrada' });
         res.json(zone);
     } catch (err) {
@@ -74,15 +54,12 @@ export async function getZone(req: Request, res: Response) {
 export async function createZone(req: Request<never, never, CreateZoneBody>, res: Response) {
     try {
         const { name, type, geometry, parkId } = req.body;
-        const zone = await prisma.zone.create({
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
-            data: {
-                name,
-                type,
-                geometry: geometry as Prisma.InputJsonValue,
-                parkId,
-                organizationId: req.orgId!,
-            } as any,
+        const zone = await zoneService.createZone({
+            name,
+            type,
+            geometry: geometry as Prisma.InputJsonValue,
+            parkId,
+            organizationId: req.orgId!,
         });
         res.status(201).json(zone);
     } catch (err) {
@@ -93,16 +70,13 @@ export async function createZone(req: Request<never, never, CreateZoneBody>, res
 export async function updateZone(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
-        const existing = await prisma.zone.findFirst({ where: { id: req.params.id, organizationId } });
+        const existing = await zoneService.getZone(req.params.id, organizationId!);
         if (!existing) {
             return res.status(404).json({ error: 'Zona no encontrada' });
         }
 
         const { name, type, geometry, parkId } = req.body;
-        const zone = await prisma.zone.update({
-            where: { id: req.params.id },
-            data: { name, type, geometry, parkId },
-        });
+        const zone = await zoneService.updateZone(req.params.id, { name, type, geometry, parkId });
         res.json(zone);
     } catch (err) {
         res.status(400).json({ error: 'Error al actualizar zona' });
@@ -112,16 +86,14 @@ export async function updateZone(req: Request, res: Response) {
 export async function deleteZone(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
-        const existing = await prisma.zone.findFirst({ where: { id: req.params.id, organizationId } });
+        const existing = await zoneService.getZone(req.params.id, organizationId!);
         if (!existing) {
             return res.status(404).json({ error: 'Zona no encontrada' });
         }
 
-        await prisma.zone.delete({
-            where: { id: req.params.id },
-        });
+        await zoneService.deleteZone(req.params.id);
         res.status(204).end();
     } catch (err) {
         res.status(400).json({ error: 'Error al eliminar zona' });
     }
-} 
+}

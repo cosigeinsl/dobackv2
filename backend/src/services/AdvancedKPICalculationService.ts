@@ -1,3 +1,15 @@
+/**
+ * ADVANCED KPI CALCULATION SERVICE — Core Calculation Engine
+ *
+ * Rol: Motor principal de cálculo de KPIs avanzados por vehículo y día.
+ * - Calcula KPIs desde datos GPS/Rotativo/Estabilidad raw
+ * - Persiste resultados en advancedVehicleKPI (Prisma)
+ * - Sincroniza con DailyKpiSyncService
+ *
+ * Usado por: AdvancedKPIService (facade), IngestionProcessor, AutoSessionProcessor,
+ *            OptimalDataProcessor, postProcessSessions script
+ * Para tipos compartidos y utilidades ver: KPIsCalculatorService.ts
+ */
 
 import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';

@@ -170,6 +170,69 @@ export class ParkKPIService {
     }
 
     /**
+     * Obtiene estadísticas de KPIs de parque para un rango de fechas
+     */
+    async getParkKPIStats(
+        organizationId: string,
+        startDate: Date,
+        endDate: Date,
+    ): Promise<
+        {
+            parkId: string;
+            parkName: string;
+            latestKPI: unknown;
+            totals: {
+                totalClave2: number;
+                totalClave5: number;
+                totalEventsHigh: number;
+                totalEventsModerate: number;
+            };
+            daysWithData: number;
+        }[]
+    > {
+        const parks = await prisma.park.findMany({
+            where: { organizationId },
+            select: { id: true, name: true },
+        });
+
+        const stats: {
+            parkId: string;
+            parkName: string;
+            latestKPI: unknown;
+            totals: { totalClave2: number; totalClave5: number; totalEventsHigh: number; totalEventsModerate: number };
+            daysWithData: number;
+        }[] = [];
+
+        for (const park of parks) {
+            const kpis = await prisma.parkKPI.findMany({
+                where: {
+                    parkId: park.id,
+                    date: { gte: startDate, lte: endDate },
+                },
+                orderBy: { date: 'desc' },
+            });
+
+            if (kpis.length > 0) {
+                const latestKPI = kpis[0];
+                const totalClave2 = kpis.reduce((sum, kpi) => sum + (kpi.totalClave2 || 0), 0);
+                const totalClave5 = kpis.reduce((sum, kpi) => sum + (kpi.totalClave5 || 0), 0);
+                const totalEventsHigh = kpis.reduce((sum, kpi) => sum + (kpi.totalEventsHigh || 0), 0);
+                const totalEventsModerate = kpis.reduce((sum, kpi) => sum + (kpi.totalEventsModerate || 0), 0);
+
+                stats.push({
+                    parkId: park.id,
+                    parkName: park.name,
+                    latestKPI,
+                    totals: { totalClave2, totalClave5, totalEventsHigh, totalEventsModerate },
+                    daysWithData: kpis.length,
+                });
+            }
+        }
+
+        return stats;
+    }
+
+    /**
      * Obtiene el KPI de un parque para una fecha específica
      */
     async getParkKPI(parkId: string, date: Date) {

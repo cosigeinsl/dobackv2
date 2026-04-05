@@ -6,8 +6,8 @@ import puppeteer, { type PaperFormat } from 'puppeteer';
 import { v4 as uuidv4 } from 'uuid';
 import { Prisma, ReportStatus } from '@prisma/client';
 import { AuthRequest } from '../types/auth';
-import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
+import { reportsService } from '../services/ReportsService';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import { kpisRepository } from '../repositories/KPIsRepository';
 import { kpisSummaryService } from '../services/kpis/KPIsSummaryService';
@@ -193,17 +193,12 @@ export class ReportsController {
             }
         };
 
-        // Guardar en base de datos
-        await prisma.report.create({
-            data: {
-                id: jobId,
-                Organization: { connect: { id: orgId } },
-                User: { connect: { id: userId } },
-                status: 'PENDING',
-                params: reportJob.input as object,
-                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                updatedAt: new Date()
-            }
+        await reportsService.createReport({
+            id: jobId,
+            organizationId: orgId,
+            userId,
+            params: reportJob.input as object,
+            expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
         });
 
         // Procesar reporte de forma asíncrona
@@ -254,17 +249,12 @@ export class ReportsController {
             }
         };
 
-        // Guardar en base de datos
-        await prisma.report.create({
-            data: {
-                id: jobId,
-                Organization: { connect: { id: orgId } },
-                User: { connect: { id: userId } },
-                status: 'PENDING',
-                params: reportJob.input as object,
-                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                updatedAt: new Date()
-            }
+        await reportsService.createReport({
+            id: jobId,
+            organizationId: orgId,
+            userId,
+            params: reportJob.input as object,
+            expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
         });
 
         // ✅ IMPLEMENTADO: Programar en BullMQ
@@ -322,16 +312,11 @@ export class ReportsController {
             } : {})
         };
 
-        // Obtener reportes
-        const [reports, total] = await Promise.all([
-            prisma.report.findMany({
-                where,
-                orderBy: { createdAt: 'desc' },
-                take: Number(limit),
-                skip: Number(offset)
-            }),
-            prisma.report.count({ where })
-        ]);
+        const { reports, total } = await reportsService.getReportHistory({
+            where,
+            limit: Number(limit),
+            offset: Number(offset)
+        });
 
         // Transformar a DTOs
         const reportDTOs: ReportJobDTO[] = reports.map(report => ({
@@ -367,9 +352,7 @@ export class ReportsController {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        const report = await prisma.report.findFirst({
-            where: { id, organizationId: orgId }
-        });
+        const report = await reportsService.getReport(id, orgId);
 
         if (!report) {
             return res.status(404).json({
@@ -406,9 +389,7 @@ export class ReportsController {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        const report = await prisma.report.findFirst({
-            where: { id, organizationId: orgId, status: 'READY' }
-        });
+        const report = await reportsService.getReportReady(id, orgId);
 
         if (!report || !report.filePath) {
             return res.status(404).json({
@@ -439,9 +420,7 @@ export class ReportsController {
         const { id } = req.params;
         const orgId = req.orgId!;
 
-        const report = await prisma.report.findFirst({
-            where: { id, organizationId: orgId, status: { in: ['PENDING'] } }
-        });
+        const report = await reportsService.getReportCancellable(id, orgId);
 
         if (!report) {
             return res.status(404).json({
@@ -450,11 +429,7 @@ export class ReportsController {
             });
         }
 
-        // Actualizar estado
-        await prisma.report.update({
-            where: { id },
-            data: { status: 'FAILED' } // No hay estado cancelled, usamos FAILED
-        });
+        await reportsService.cancelReport(id);
 
         // ✅ IMPLEMENTADO: Cancelar job en BullMQ si está en cola
         try {
@@ -530,25 +505,7 @@ export class ReportsController {
             } : {})
         };
 
-        // Obtener estadísticas
-        const [total, byStatus, byModule, recent] = await Promise.all([
-            prisma.report.count({ where }),
-            prisma.report.groupBy({
-                by: ['status'],
-                where,
-                _count: { status: true }
-            }),
-            prisma.report.groupBy({
-                by: ['params'],
-                where,
-                _count: { params: true }
-            }),
-            prisma.report.findMany({
-                where,
-                orderBy: { createdAt: 'desc' },
-                take: 5
-            })
-        ]);
+        const { total, byStatus, byModule, recent } = await reportsService.getReportStats(where);
 
         // Transformar estadísticas
         const stats = {
@@ -599,28 +556,14 @@ export class ReportsController {
             const output = await this.generatePDF(reportJob);
             logger.info('PDF generado exitosamente', { jobId, output });
 
-            // Actualizar con resultado
-            await prisma.report.update({
-                where: { id: jobId },
-                data: {
-                    status: 'READY',
-                    filePath: output.url,
-                    sizeBytes: output.sizeKB * 1024
-                }
-            });
+            await reportsService.markReportReady(jobId, output.url, output.sizeKB);
 
             logger.info('Reporte generado exitosamente', { jobId, output });
 
         } catch (error) {
             logger.error('Error en procesamiento asíncrono', { error, jobId });
 
-            // Actualizar con error
-            await prisma.report.update({
-                where: { id: jobId },
-                data: {
-                    status: 'FAILED'
-                }
-            });
+            await reportsService.markReportFailed(jobId);
 
             logger.error('Error procesando reporte', { error, jobId });
         }
@@ -949,10 +892,7 @@ export class ReportsController {
             : undefined;
 
         const [org, sessions] = await Promise.all([
-            prisma.organization.findUnique({
-                where: { id: organizationId },
-                select: { name: true }
-            }),
+            reportsService.getOrganization(organizationId),
             kpisRepository.fetchSessions({
                 organizationId,
                 vehicleIds,
@@ -983,19 +923,8 @@ export class ReportsController {
             sessionIds
         });
 
-        const vehiclesList = await prisma.vehicle.findMany({
-            where: {
-                organizationId,
-                ...(vehicleIds?.length ? { id: { in: vehicleIds } } : {})
-            },
-            select: { id: true, name: true, licensePlate: true },
-            take: 50
-        });
-
-        const sessionsMetrics = await prisma.session.findMany({
-            where: { id: { in: sessionIds } },
-            select: { id: true, vehicleId: true, matcheddistance: true, matchedduration: true }
-        });
+        const vehiclesList = await reportsService.getVehiclesForReport(organizationId, vehicleIds);
+        const sessionsMetrics = await reportsService.getSessionsMetrics(sessionIds);
 
         const vehStats = new Map<string, { km: number; hours: number; events: number }>();
         for (const v of vehiclesList) {
@@ -1009,11 +938,7 @@ export class ReportsController {
             }
         }
 
-        const eventGroups = await prisma.stability_events.groupBy({
-            by: ['session_id'],
-            where: { session_id: { in: sessionIds } },
-            _count: { id: true }
-        });
+        const eventGroups = await reportsService.getStabilityEventGroups(sessionIds);
         const sidToVid = new Map(sessionsMetrics.map((s) => [s.id, s.vehicleId]));
         for (const row of eventGroups) {
             const vid = sidToVid.get(row.session_id);
@@ -1054,10 +979,7 @@ export class ReportsController {
         };
         } catch (e) {
         logger.error('getDashboardDataForReport falló', { error: e, organizationId });
-        const org = await prisma.organization.findUnique({
-            where: { id: organizationId },
-            select: { name: true }
-        }).catch(() => null);
+        const org = await reportsService.getOrganization(organizationId).catch(() => null);
         return {
             organization: { name: org?.name || '—' },
             kpis: {
@@ -1208,14 +1130,7 @@ export class ReportsController {
         ...(sessionId ? { id: sessionId as string } : {})
         };
 
-        const sessions = await prisma.session.findMany({
-        where,
-        include: {
-            Vehicle: true
-        },
-        orderBy: { startTime: 'desc' },
-        take: 100 // Limitar para rendimiento
-        });
+        const sessions = await reportsService.getSessionsForReport(where, { includeVehicle: true, take: 100 });
 
         // Calcular estadísticas reales
         const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
@@ -1310,15 +1225,7 @@ export class ReportsController {
         ...(sessionId ? { id: sessionId as string } : {})
         };
 
-        const sessions = await prisma.session.findMany({
-        where,
-        include: {
-            Vehicle: true,
-            StabilityMeasurement: true
-        },
-        orderBy: { startTime: 'desc' },
-        take: 50
-        });
+        const sessions = await reportsService.getSessionsForReport(where, { includeVehicle: true, includeStability: true, take: 50 });
 
         // Calcular estadísticas de estabilidad
         const totalSessions = sessions.length;
@@ -1409,26 +1316,7 @@ export class ReportsController {
         ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
         };
 
-        // Obtener estadísticas generales
-        const [sessions, vehicles, totalSessions, totalKm] = await Promise.all([
-        prisma.session.findMany({
-            where,
-            include: {
-                Vehicle: true
-            },
-            orderBy: { startTime: 'desc' },
-            take: 50
-        }),
-        prisma.vehicle.findMany({
-            where: organizationId ? { organizationId } : { organizationId: '00000000-0000-0000-0000-000000000000' },
-            take: 100
-        }),
-        prisma.session.count({ where }),
-        prisma.session.aggregate({
-            where,
-            _sum: { matcheddistance: true }
-        })
-        ]);
+        const { sessions, vehicles, totalSessions, totalKm } = await reportsService.getPanelStats(where, organizationId);
 
         // Calcular estadísticas
         const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
@@ -1528,43 +1416,14 @@ export class ReportsController {
         ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
         };
 
-        // Obtener datos de cada organización
-        const orgData = await Promise.all(
-        compareOrgIds.map(async (orgId: string) => {
-            const [sessions, vehicles] = await Promise.all([
-                prisma.session.findMany({
-                    where: {
-                        ...dateFilter,
-                        organizationId: orgId
-                    },
-                    include: { Vehicle: true }
-                }),
-                prisma.vehicle.findMany({
-                    where: { organizationId: orgId }
-                })
-            ]);
+        const { orgData: rawOrgData, organizations } = await reportsService.getComparativeOrgData(compareOrgIds, dateFilter);
 
+        const orgData = rawOrgData.map(({ orgId, sessions, vehicles }) => {
             const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
             const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration ?? 0), 0);
             const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
             const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
-
-            return {
-                orgId,
-                sessions: sessions.length,
-                vehicles: vehicles.length,
-                activeVehicles,
-                totalKm,
-                totalDuration,
-                avgSpeed
-            };
-        })
-        );
-
-        // Obtener nombres de organizaciones
-        const organizations = await prisma.organization.findMany({
-        where: { id: { in: compareOrgIds } },
-        select: { id: true, name: true }
+            return { orgId, sessions: sessions.length, vehicles: vehicles.length, activeVehicles, totalKm, totalDuration, avgSpeed };
         });
 
         const orgMap = organizations.reduce((acc, org) => {
@@ -1633,23 +1492,10 @@ export class ReportsController {
         // Calcular duración en días
         const duration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 
-        // Obtener sesiones del período
-        const sessions = await prisma.session.findMany({
-            where: {
-                organizationId: orgId,
-                startTime: {
-                    gte: start,
-                    lte: end
-                },
-                ...(vehicleIds && {
-                    vehicleId: {
-                        in: (vehicleIds as string).split(',')
-                    }
-                })
-            },
-            include: {
-                Vehicle: true
-            }
+        const sessions = await reportsService.getSessionsForWebfleet({
+            organizationId: orgId,
+            startTime: { gte: start, lte: end },
+            ...(vehicleIds ? { vehicleId: { in: (vehicleIds as string).split(',') } } : {})
         });
 
         // Agrupar por vehículo
@@ -1723,36 +1569,12 @@ export class ReportsController {
         const start = new Date(startDate);
         const end = new Date(endDate);
 
-        const sessions = await prisma.session.findMany({
-            where: {
-                organizationId: orgId,
-                startTime: {
-                    gte: start,
-                    lte: end
-                },
-                ...(vehicleIds && vehicleIds.length > 0 && {
-                    vehicleId: {
-                        in: vehicleIds
-                    }
-                }),
-                // Filtros de distancia y duración
-                ...(minDistance && {
-                    distance: {
-                        gte: minDistance
-                    }
-                }),
-                ...(minDuration && {
-                    duration: {
-                        gte: minDuration * 60 // convertir minutos a segundos
-                    }
-                })
-            },
-            include: {
-                Vehicle: true
-            },
-            orderBy: {
-                startTime: 'desc'
-            }
+        const sessions = await reportsService.getSessionsForWebfleet({
+            organizationId: orgId,
+            startTime: { gte: start, lte: end },
+            ...(vehicleIds && vehicleIds.length > 0 ? { vehicleId: { in: vehicleIds } } : {}),
+            ...(minDistance ? { distance: { gte: minDistance } } : {}),
+            ...(minDuration ? { duration: { gte: minDuration * 60 } } : {})
         });
 
         // Generar contenido del reporte
@@ -1786,29 +1608,14 @@ export class ReportsController {
         await fs.mkdir(path.dirname(tempPath), { recursive: true });
         await fs.writeFile(tempPath, pdfBuffer);
 
-        // Guardar metadatos en base de datos
-        await prisma.report.create({
-            data: {
-                id: reportId,
-                Organization: { connect: { id: orgId } },
-                User: { connect: { id: userId } },
-                status: 'READY',
-                filePath: fileName,
-                sizeBytes: pdfBuffer.length,
-                params: {
-                    type: 'webfleet',
-                    startDate,
-                    endDate,
-                    vehicleIds,
-                    reportType,
-                    title,
-                    includeCriticalEvents,
-                    includeConsumptionAnalysis,
-                    fuelReferenceBase
-                },
-                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
-                updatedAt: new Date()
-            }
+        await reportsService.createReportReady({
+            id: reportId,
+            organizationId: orgId,
+            userId,
+            filePath: fileName,
+            sizeBytes: pdfBuffer.length,
+            params: { type: 'webfleet', startDate, endDate, vehicleIds, reportType, title, includeCriticalEvents, includeConsumptionAnalysis, fuelReferenceBase },
+            expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
         });
 
         res.json({
@@ -1828,14 +1635,7 @@ export class ReportsController {
         const { reportId } = req.params;
         const orgId = req.orgId!;
 
-        // Buscar el reporte en la base de datos
-        const report = await prisma.report.findFirst({
-            where: {
-                id: reportId,
-                organizationId: orgId,
-                status: 'READY'
-            }
-        });
+        const report = await reportsService.findReadyReport(reportId, orgId);
 
         if (!report) {
             return res.status(404).json({

@@ -328,4 +328,62 @@ export class ExecutiveDashboardService {
       };
     }
   }
+
+  async getVehiclesByFilter(where: Record<string, unknown>) {
+    return prisma.vehicle.findMany({ where });
+  }
+
+  async getStabilityEventsForDashboard(params: {
+    vehicleIds: string[];
+    organizationId: string;
+    dateFrom: Date;
+    dateTo: Date;
+  }) {
+    return prisma.stability_events.findMany({
+      where: {
+        Session: { vehicleId: { in: params.vehicleIds }, organizationId: params.organizationId },
+        timestamp: { gte: params.dateFrom, lte: params.dateTo }
+      },
+      include: { Session: { include: { Vehicle: true } } },
+      take: 1000
+    });
+  }
+
+  async getSessionsByVehicles(params: {
+    vehicleIds: string[];
+    organizationId: string;
+    dateFrom: Date;
+    dateTo: Date;
+  }) {
+    return prisma.session.findMany({
+      where: {
+        vehicleId: { in: params.vehicleIds },
+        organizationId: params.organizationId,
+        startTime: { gte: params.dateFrom, lte: params.dateTo }
+      },
+      take: 1000
+    });
+  }
+
+  async getOperationalSegments(params: {
+    vehicleIds: string[];
+    organizationId: string;
+    dateFrom: Date;
+    dateTo: Date;
+  }) {
+    return prisma.operationalStateSegment.findMany({
+      where: {
+        Session: { vehicleId: { in: params.vehicleIds }, organizationId: params.organizationId },
+        startTime: { lte: params.dateTo },
+        endTime: { gte: params.dateFrom }
+      },
+      select: {
+        clave: true,
+        durationSeconds: true,
+        Session: { select: { vehicleId: true } }
+      }
+    });
+  }
 }
+
+export const executiveDashboardService = new ExecutiveDashboardService();

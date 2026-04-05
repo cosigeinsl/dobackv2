@@ -9,8 +9,8 @@ import {
     TelemetryPointDTO,
     TelemetrySessionDTO
 } from '../types/telemetry';
-import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { telemetryService } from '../services/TelemetryService';
 
 
 import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
@@ -96,20 +96,15 @@ export class TelemetryV2Controller {
         }
         const whereClause = conditions.join(' AND ');
 
-        const [sessionRows, totalResult] = await Promise.all([
-            prisma.$queryRawUnsafe<SessionRow[]>(
-                `SELECT id, "vehicleId", "organizationId", "startTime", "endTime" FROM "Session" WHERE ${whereClause} ORDER BY "startTime" DESC LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
-                ...queryParams,
-                take,
-                skip
-            ),
-            prisma.$queryRawUnsafe<[{ count: bigint }]>(
-                `SELECT COUNT(*)::bigint as count FROM "Session" WHERE ${whereClause}`,
-                ...queryParams
-            )
-        ]);
+        const { sessionRows, total } = await telemetryService.getSessionsRaw({
+            orgId: params.orgId,
+            take,
+            skip,
+            whereClause,
+            queryParams,
+            paramIdx
+        });
 
-        const total = Number(totalResult[0]?.count ?? 0);
         logger.debug('[TelemetryV2Controller.getSessionsPayload] query result', { from, to, vehicleId, totalInDb: total, returnedCount: sessionRows.length, take, skip, page });
         const sessionIds = sessionRows.map(s => s.id);
         const uniqueVehicleIds = [...new Set(sessionRows.map(s => s.vehicleId))];
@@ -117,26 +112,10 @@ export class TelemetryV2Controller {
         const [vehicles, gpsBySession, gpsCounts, violationCounts] = sessionIds.length === 0
             ? [[], [], [], []] as const
             : await Promise.all([
-                prisma.vehicle.findMany({
-                    where: { id: { in: uniqueVehicleIds } },
-                    select: { id: true, name: true, licensePlate: true }
-                }),
-                prisma.gpsMeasurement.findMany({
-                    where: { sessionId: { in: sessionIds } },
-                    select: { sessionId: true, latitude: true, longitude: true, speed: true, timestamp: true },
-                    orderBy: [{ sessionId: 'asc' }, { timestamp: 'asc' }],
-                    take: 100000
-                }),
-                prisma.gpsMeasurement.groupBy({
-                    by: ['sessionId'],
-                    _count: { id: true },
-                    where: { sessionId: { in: sessionIds } }
-                }),
-                prisma.speedViolation.groupBy({
-                    by: ['sessionId'],
-                    _count: { id: true },
-                    where: { sessionId: { in: sessionIds } }
-                })
+                telemetryService.getVehiclesByIds(uniqueVehicleIds),
+                telemetryService.getGpsBySessionIds(sessionIds),
+                telemetryService.getGpsCountsBySessionIds(sessionIds),
+                telemetryService.getViolationCountsBySessionIds(sessionIds)
             ]);
 
         const vehicleMap = new Map(vehicles.map((v): [string, typeof v] => [v.id, v]));
@@ -261,21 +240,9 @@ export class TelemetryV2Controller {
             });
         }
 
-        // Buscar vehículo por identifier si se proporciona
         let vehicleUuid: string | null = null;
         if (vehicleId && typeof vehicleId === 'string') {
-            const vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    identifier: {
-                        equals: vehicleId,
-                        mode: 'insensitive'
-                    },
-                    organizationId: orgId
-                },
-                select: {
-                    id: true
-                }
-            });
+            const vehicle = await telemetryService.findVehicleByIdentifier(vehicleId, orgId);
             if (vehicle) {
                 vehicleUuid = vehicle.id;
             }
@@ -295,41 +262,7 @@ export class TelemetryV2Controller {
 
         logger.info('Consultando TODAS las sesiones sin filtros', { where });
 
-        // Obtener TODAS las sesiones sin paginación
-        const sessionsRaw = await prisma.session.findMany({
-            where,
-            include: {
-                Vehicle: {
-                    select: {
-                        name: true,
-                        licensePlate: true,
-                        identifier: true
-                    }
-                },
-                GpsMeasurement: {
-                    select: {
-                        latitude: true,
-                        longitude: true,
-                        speed: true,
-                        timestamp: true
-                    },
-                    orderBy: {
-                        timestamp: 'asc'
-                    },
-                    take: 10000 // Limitar puntos GPS para rendimiento
-                },
-                _count: {
-                    select: {
-                        GpsMeasurement: true,
-                        RotativoMeasurement: true,
-                        StabilityMeasurement: true
-                    }
-                }
-            },
-            orderBy: {
-                startTime: 'desc'
-            }
-        });
+        const sessionsRaw = await telemetryService.getAllSessions(where);
 
         const sessions = sessionsRaw;
 
@@ -414,22 +347,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        name: true,
-                        licensePlate: true
-                    }
-                },
-                GpsMeasurement: true,
-                _count: true
-            }
-        });
+        const session = await telemetryService.getSession(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -480,12 +398,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const session = await telemetryService.getSessionBasic(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -494,14 +407,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        let points = await prisma.gpsMeasurement.findMany({
-            where: {
-                sessionId: id
-            },
-            orderBy: {
-                timestamp: 'asc'
-            }
-        });
+        let points = await telemetryService.getGpsMeasurements(id);
 
         // Aplicar downsample si es necesario
         if (downsample !== 'none') {
@@ -539,17 +445,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            },
-            select: {
-                id: true,
-                startTime: true,
-                endTime: true
-            }
-        });
+        const session = await telemetryService.getSessionSelect(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -558,22 +454,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        // Obtener todos los puntos
-        const allPoints = await prisma.gpsMeasurement.findMany({
-            where: {
-                sessionId: id
-            },
-            orderBy: {
-                timestamp: 'asc'
-            },
-            select: {
-                timestamp: true,
-                latitude: true,
-                longitude: true,
-                speed: true,
-                heading: true
-            }
-        });
+        const allPoints = await telemetryService.getGpsOverview(id);
 
         if (allPoints.length === 0) {
             return res.json({
@@ -640,12 +521,7 @@ export class TelemetryV2Controller {
             });
         }
 
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const session = await telemetryService.getSessionBasic(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -657,26 +533,7 @@ export class TelemetryV2Controller {
         const fromDate = new Date(from as string);
         const toDate = new Date(to as string);
 
-        // Obtener puntos en el rango temporal
-        const points = await prisma.gpsMeasurement.findMany({
-            where: {
-                sessionId: id,
-                timestamp: {
-                    gte: fromDate,
-                    lte: toDate
-                }
-            },
-            orderBy: {
-                timestamp: 'asc'
-            },
-            select: {
-                timestamp: true,
-                latitude: true,
-                longitude: true,
-                speed: true,
-                heading: true
-            }
-        });
+        const points = await telemetryService.getGpsRange(id, fromDate, toDate);
 
         const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
             ts: point.timestamp.toISOString(),
@@ -726,10 +583,7 @@ export class TelemetryV2Controller {
             } : {})
         };
 
-        const violations = await prisma.speedViolation.findMany({
-            where,
-            orderBy: { timestamp: 'asc' }
-        });
+        const violations = await telemetryService.getSpeedViolations(where);
 
         const dto: SpeedViolationDTO[] = violations.map((violation) => ({
             id: violation.id,
@@ -782,19 +636,7 @@ export class TelemetryV2Controller {
             } : {})
         };
 
-        const events = await prisma.event.findMany({
-            where,
-            include: {
-                EventVehicle: {
-                    select: {
-                        vehicleId: true
-                    }
-                }
-            },
-            orderBy: {
-                timestamp: 'desc'
-            }
-        });
+        const events = await telemetryService.getEvents(where);
 
         const eventsDTO: EventDTO[] = events.map(event => {
             // Extraer datos del JSON si existen
@@ -976,13 +818,7 @@ export class TelemetryV2Controller {
         const { includePoints = true, includeEvents = true } = req.body;
         const orgId = req.orgId;
 
-        // Verificar que la sesión existe y pertenece a la organización
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const session = await telemetryService.getSessionBasic(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -991,14 +827,10 @@ export class TelemetryV2Controller {
             });
         }
 
-        // Generar CSV (implementación simplificada)
         let csvContent = 'timestamp,lat,lng,speed,heading\n';
 
         if (includePoints) {
-            const points = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: id },
-                orderBy: { timestamp: 'asc' }
-            });
+            const points = await telemetryService.exportSessionToCSV(id);
 
             points.forEach(point => {
                 csvContent += `${point.timestamp.toISOString()},${point.latitude},${point.longitude},${point.speed || ''},${point.heading || ''}\n`;
@@ -1019,13 +851,7 @@ export class TelemetryV2Controller {
         const { includeHeatmap = true, includeEvents = true, includeKPIs = true } = req.body;
         const orgId = req.orgId;
 
-        // Verificar que la sesión existe y pertenece a la organización
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId
-            }
-        });
+        const session = await telemetryService.getSessionBasic(id, orgId);
 
         if (!session) {
             return res.status(404).json({
@@ -1424,11 +1250,7 @@ export class TelemetryV2Controller {
 
         const whereClause = conditions.join(' AND ');
 
-        // Consulta ligera: solo startTime de sesiones, sin GPS ni eventos
-        const rows = await prisma.$queryRawUnsafe<{ startTime: Date }[]>(
-            `SELECT "startTime" FROM "Session" WHERE ${whereClause} ORDER BY "startTime" ASC`,
-            ...queryParams
-        );
+        const rows = await telemetryService.getAvailableDateRows({ whereClause, queryParams });
 
         // Agrupar por fecha local (Europe/Madrid) para obtener fechas únicas
         const getLocalDateKey = (date: Date): string => {

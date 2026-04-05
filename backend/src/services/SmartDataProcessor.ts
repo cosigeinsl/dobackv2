@@ -553,11 +553,18 @@ export class SmartDataProcessor {
     }
 
     /**
-     * Decodifica un archivo CAN usando el decodificador Python real con timeout
+     * Attempts CAN decoding via CANDecoderService (currently a stub — always fails).
+     * The stub logs a warning internally; callers treat failure as non-blocking.
      */
     private async decodeCANFile(filePath: string, fileState: FileState): Promise<void> {
         try {
-            logger.info(`🔧 Decodificando archivo CAN real: ${fileState.fileName}`);
+            if (!this.canDecoderService.isAvailable()) {
+                logger.warn(`CANDecoderService is not available (stub). Skipping decode for: ${fileState.fileName}`);
+                await this.fileStateManager.updateCANDecodingStatus(fileState.id!, 'DECODING_FAILED');
+                return;
+            }
+
+            logger.info(`Attempting CAN decode: ${fileState.fileName}`);
 
             // Usar el servicio real de decodificación CAN con timeout
             const decodeResult = await timeoutManager.executeWithTimeoutAndRetry(

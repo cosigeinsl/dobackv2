@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { telemetryService } from '../services/TelemetryService';
 
 const DEFAULT_SPEED_LIMIT_KMH = 50;
 const MAX_SPEEDING_ROWS = 500;
@@ -57,18 +57,11 @@ export async function getHeatmapHandler(req: Request, res: Response) {
             ...(vehicleIds?.length ? { vehicleId: { in: vehicleIds } } : {})
         };
 
-        const rows = await prisma.gpsMeasurement.findMany({
-            where: {
-                timestamp: { gte: start, lte: end },
-                Session: sessionFilter
-            },
-            select: {
-                latitude: true,
-                longitude: true,
-                speed: true
-            },
-            orderBy: { timestamp: 'desc' },
-            take: MAX_HEATMAP_ROWS
+        const rows = await telemetryService.getGpsHeatmap({
+            start,
+            end,
+            sessionFilter,
+            limit: MAX_HEATMAP_ROWS
         });
 
         const data = rows.map(r => ({
@@ -107,28 +100,12 @@ export async function getSpeedingHandler(req: Request, res: Response) {
             ...(vehicleIds?.length ? { vehicleId: { in: vehicleIds } } : {})
         };
 
-        const rows = await prisma.gpsMeasurement.findMany({
-            where: {
-                timestamp: { gte: start, lte: end },
-                speed: { gt: limitKmh },
-                Session: sessionFilter
-            },
-            select: {
-                id: true,
-                latitude: true,
-                longitude: true,
-                speed: true,
-                timestamp: true,
-                Session: {
-                    select: {
-                        id: true,
-                        vehicleId: true,
-                        Vehicle: { select: { name: true } }
-                    }
-                }
-            },
-            orderBy: { timestamp: 'desc' },
-            take: MAX_SPEEDING_ROWS
+        const rows = await telemetryService.getGpsSpeeding({
+            start,
+            end,
+            limitKmh,
+            sessionFilter,
+            limit: MAX_SPEEDING_ROWS
         });
 
         const data = rows.map(row => ({

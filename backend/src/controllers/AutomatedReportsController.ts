@@ -1,9 +1,8 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
-import { prisma } from '../lib/prisma';
 import { AutomatedReportsService } from '../services/AutomatedReportsService';
-import { reportScheduler, ScheduledTask } from '../services/ReportScheduler';
+import { reportScheduler } from '../services/ReportScheduler';
 
 export class AutomatedReportsController {
   private automatedReportsService: AutomatedReportsService;
@@ -14,99 +13,63 @@ export class AutomatedReportsController {
 
   /**
    * GET /api/automated-reports/config
-   * Obtener configuraci?n de reportes automatizados para una organizaci?n
+   * Obtener configuración de reportes automatizados para una organización
    */
   async getConfig(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       if (!orgId) {
-        logger.error('getConfig: ID de organizaci?n no proporcionado');
-        res.status(400).json({ error: 'ID de organizaci?n requerido' });
+        logger.error('getConfig: ID de organización no proporcionado');
+        res.status(400).json({ error: 'ID de organización requerido' });
         return;
       }
 
-      logger.info('Buscando configuraci?n para organizaci?n', {
+      logger.info('Buscando configuración para organización', {
         orgId,
         userId: req.user?.id,
-        tokenOrgId: req.orgId,
-        reqOrgId: req.orgId
       });
 
-      // Verificar si existe algún registro en organizationConfig para debug
-      const allConfigs = await prisma.organizationConfig.findMany({
-        select: {
-          organizationId: true,
-          automatedReportsEnabled: true,
-          automatedReportsFrequency: true,
-          automatedReportsRecipients: true,
-          updatedAt: true
-        },
-        take: 10
-      });
+      const { config, allConfigsDebug } = await this.automatedReportsService.getReportConfig(orgId);
 
       logger.info('Todas las configuraciones existentes', {
-        total: allConfigs.length,
-        configs: allConfigs.map(c => ({
-          orgId: c.organizationId,
-          enabled: c.automatedReportsEnabled,
-          frequency: c.automatedReportsFrequency,
-          recipientsCount: c.automatedReportsRecipients?.length || 0,
-          updatedAt: c.updatedAt
-        }))
+        total: allConfigsDebug.length,
+        configs: allConfigsDebug,
       });
 
-      const config = await prisma.organizationConfig.findUnique({
-        where: { organizationId: orgId },
-        select: {
-          organizationId: true,
-          automatedReportsEnabled: true,
-          automatedReportsFrequency: true,
-          automatedReportsRecipients: true,
-          automatedReportsLastSent: true,
-          updatedAt: true,
-          createdAt: true
-        }
-      });
-
-      logger.info('Resultado de b?squeda de configuraci?n', {
-        orgId,
-        configFound: !!config,
-        configData: config ? {
-          enabled: config.automatedReportsEnabled,
-          frequency: config.automatedReportsFrequency,
-          recipientsCount: config.automatedReportsRecipients?.length || 0,
-          updatedAt: config.updatedAt,
-          createdAt: config.createdAt
-        } : null
-      });
-
-      // Si no existe configuraci?n, devolver valores por defecto
       const defaultConfig = {
         organizationId: orgId,
         automatedReportsEnabled: false,
         automatedReportsFrequency: null,
         automatedReportsRecipients: [],
-        automatedReportsLastSent: null
+        automatedReportsLastSent: null,
       };
 
-      const finalConfig = config || defaultConfig;
+      const finalConfig = config
+        ? {
+            organizationId: config.organizationId,
+            automatedReportsEnabled: config.enabled,
+            automatedReportsFrequency: config.frequency,
+            automatedReportsRecipients: config.recipients,
+            automatedReportsLastSent: config.lastSent ?? null,
+          }
+        : defaultConfig;
 
-      logger.info('Configuraci?n final enviada al frontend', {
+      logger.info('Configuración final enviada al frontend', {
         orgId,
         usingDefault: !config,
-        data: finalConfig
+        data: finalConfig,
       });
 
       res.json({
         success: true,
-        data: finalConfig
+        data: finalConfig,
       });
 
     } catch (error) {
-      logger.error('Error obteniendo configuraci?n de reportes automatizados', {
-        error: error.message || error,
-        stack: error.stack,
-        orgId: req.orgId
+      logger.error('Error obteniendo configuración de reportes automatizados', {
+        error: (error as Error).message || error,
+        stack: (error as Error).stack,
+        orgId: req.orgId,
       });
       res.status(500).json({ error: 'Error interno del servidor' });
     }
@@ -114,21 +77,17 @@ export class AutomatedReportsController {
 
   /**
    * PUT /api/automated-reports/config
-   * Actualizar configuraci?n de reportes automatizados
+   * Actualizar configuración de reportes automatizados
    */
   async updateConfig(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       if (!orgId) {
-        res.status(400).json({ error: 'ID de organizaci?n requerido' });
+        res.status(400).json({ error: 'ID de organización requerido' });
         return;
       }
 
-      const {
-        enabled,
-        frequency,
-        recipients
-      } = req.body;
+      const { enabled, frequency, recipients } = req.body;
 
       // Validaciones
       if (typeof enabled !== 'boolean') {
@@ -147,127 +106,44 @@ export class AutomatedReportsController {
           return;
         }
 
-        // Validar emails
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         for (const email of recipients) {
           if (!emailRegex.test(email)) {
-            res.status(400).json({ error: `Email inv?lido: ${email}` });
+            res.status(400).json({ error: `Email inválido: ${email}` });
             return;
           }
         }
       }
 
-      // Verificar si ya existe una configuraci?n
-      const existingConfig = await prisma.organizationConfig.findUnique({
-        where: { organizationId: orgId }
-      });
-
-      logger.info('Verificando configuraci?n existente', {
-        orgId,
-        exists: !!existingConfig,
-        existingData: existingConfig ? {
-          enabled: existingConfig.automatedReportsEnabled,
-          frequency: existingConfig.automatedReportsFrequency,
-          recipients: existingConfig.automatedReportsRecipients?.length || 0,
-          updatedAt: existingConfig.updatedAt
-        } : null,
-        userId: req.user?.id,
-        tokenOrgId: req.orgId
-      });
-
-      // Actualizar configuraci?n
-      logger.info('Intentando upsert configuraci?n', {
-        orgId,
+      const { saved, verified, wasExisting } = await this.automatedReportsService.saveReportConfig(orgId, {
         enabled,
         frequency,
-        recipientsCount: recipients?.length || 0,
-        existingConfig: existingConfig ? 'EXISTS' : 'NOT_EXISTS'
+        recipients,
       });
 
-      const config = await prisma.organizationConfig.upsert({
-        where: { organizationId: orgId },
-        update: {
-          automatedReportsEnabled: enabled,
-          automatedReportsFrequency: enabled ? frequency : null,
-          automatedReportsRecipients: enabled ? recipients : [],
-          updatedAt: new Date()
-        },
-        create: {
-          Organization: { connect: { id: orgId } },
-          automatedReportsEnabled: enabled,
-          automatedReportsFrequency: enabled ? frequency : null,
-          automatedReportsRecipients: enabled ? recipients : [],
-          reportSchedule: 'MONTHLY',
-          notificationSettings: {},
-          stabilityThresholds: {},
-          telemetryThresholds: {},
-          updatedAt: new Date()
-        }
-      });
-
-      // Verificar que se guard? correctamente con m?ltiples intentos
-      let verifyConfig: {
-        id: string;
-        organizationId: string;
-        automatedReportsEnabled: boolean;
-        automatedReportsFrequency: string | null;
-        automatedReportsRecipients: string[];
-        updatedAt: Date;
-      } | null = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          verifyConfig = await prisma.organizationConfig.findUnique({
-            where: { organizationId: orgId },
-            select: {
-              id: true,
-              organizationId: true,
-              automatedReportsEnabled: true,
-              automatedReportsFrequency: true,
-              automatedReportsRecipients: true,
-              updatedAt: true
-            }
-          });
-
-          if (verifyConfig) break;
-
-          logger.warn(`Intento ${attempt}: Configuraci?n no encontrada despu?s del upsert, esperando...`);
-          await new Promise(resolve => setTimeout(resolve, 500)); // Esperar 500ms
-        } catch (verifyError) {
-          logger.error(`Error en verificaci?n intento ${attempt}`, { verifyError });
-        }
-      }
-
-      logger.info('Configuraci?n de reportes automatizados actualizada y verificada', {
+      logger.info('Configuración de reportes automatizados actualizada y verificada', {
         orgId,
         enabled,
         frequency,
         recipientCount: recipients?.length || 0,
-        operation: existingConfig ? 'UPDATE' : 'CREATE',
-        configId: config.id,
-        verified: !!verifyConfig,
-        verificationAttempts: verifyConfig ? 1 : 3,
-        verifiedData: verifyConfig ? {
-          enabled: verifyConfig.automatedReportsEnabled,
-          frequency: verifyConfig.automatedReportsFrequency,
-          recipients: verifyConfig.automatedReportsRecipients?.length || 0,
-          updatedAt: verifyConfig.updatedAt
-        } : null
+        operation: wasExisting ? 'UPDATE' : 'CREATE',
+        verified: !!verified,
       });
 
-      if (!verifyConfig) {
-        logger.error('ERROR: Configuraci?n no se guard? correctamente', { orgId });
-        res.status(500).json({ error: 'Error guardando configuraci?n' });
+      if (!verified) {
+        logger.error('ERROR: Configuración no se guardó correctamente', { orgId });
+        res.status(500).json({ error: 'Error guardando configuración' });
         return;
       }
 
       res.json({
         success: true,
-        data: config,
-        message: 'Configuraci?n actualizada exitosamente'
+        data: saved,
+        message: 'Configuración actualizada exitosamente',
       });
 
     } catch (error) {
-      logger.error('Error actualizando configuraci?n de reportes automatizados', { error, orgId: req.orgId });
+      logger.error('Error actualizando configuración de reportes automatizados', { error, orgId: req.orgId });
       res.status(500).json({ error: 'Error interno del servidor' });
     }
   }
@@ -282,7 +158,7 @@ export class AutomatedReportsController {
       const userEmail = req.user?.email;
 
       if (!orgId) {
-        res.status(400).json({ error: 'ID de organizaci?n requerido' });
+        res.status(400).json({ error: 'ID de organización requerido' });
         return;
       }
 
@@ -293,18 +169,15 @@ export class AutomatedReportsController {
 
       logger.info('Enviando reporte de prueba', { orgId, userEmail });
 
-      // Generar reporte semanal de prueba
       const reportData = await this.automatedReportsService.generateWeeklyReport(orgId);
-
-      // Enviar solo al usuario actual
       await this.automatedReportsService.sendReportByEmail(reportData, [userEmail]);
 
       res.json({
         success: true,
         data: {
           message: 'Reporte de prueba enviado exitosamente',
-          recipient: userEmail
-        }
+          recipient: userEmail,
+        },
       });
 
     } catch (error) {
@@ -325,8 +198,8 @@ export class AutomatedReportsController {
         success: true,
         data: {
           tasks,
-          serverTime: new Date().toISOString()
-        }
+          serverTime: new Date().toISOString(),
+        },
       });
 
     } catch (error) {
@@ -355,14 +228,14 @@ export class AutomatedReportsController {
 
       res.json({
         success: true,
-        message: `Tarea ${taskId} ejecutada manualmente`
+        message: `Tarea ${taskId} ejecutada manualmente`,
       });
 
     } catch (error) {
       logger.error('Error ejecutando tarea manualmente', {
         error,
         taskId: req.params.taskId,
-        userId: req.user?.id
+        userId: req.user?.id,
       });
 
       const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
@@ -372,7 +245,7 @@ export class AutomatedReportsController {
 
   /**
    * PUT /api/automated-reports/scheduler/:taskId
-   * Actualizar configuraci?n de una tarea programada (solo administradores)
+   * Actualizar configuración de una tarea programada (solo administradores)
    */
   async updateTask(req: AuthRequest, res: Response): Promise<void> {
     try {
@@ -389,21 +262,21 @@ export class AutomatedReportsController {
         taskId,
         enabled,
         cronExpression,
-        userId: req.user?.id
+        userId: req.user?.id,
       });
 
       await reportScheduler.updateTask(taskId, { enabled, cronExpression });
 
       res.json({
         success: true,
-        message: `Tarea ${taskId} actualizada exitosamente`
+        message: `Tarea ${taskId} actualizada exitosamente`,
       });
 
     } catch (error) {
       logger.error('Error actualizando tarea programada', {
         error,
         taskId: req.params.taskId,
-        userId: req.user?.id
+        userId: req.user?.id,
       });
 
       const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
@@ -421,7 +294,7 @@ export class AutomatedReportsController {
       const orgId = req.orgId;
 
       if (!orgId) {
-        res.status(400).json({ error: 'ID de organizaci?n requerido' });
+        res.status(400).json({ error: 'ID de organización requerido' });
         return;
       }
 
@@ -442,14 +315,14 @@ export class AutomatedReportsController {
       res.json({
         success: true,
         data: reportData,
-        message: `Reporte ${type} generado exitosamente`
+        message: `Reporte ${type} generado exitosamente`,
       });
 
     } catch (error) {
       logger.error('Error generando reporte manual', {
         error,
         type: req.params.type,
-        orgId: req.orgId
+        orgId: req.orgId,
       });
 
       res.status(500).json({ error: 'Error generando reporte' });
@@ -478,7 +351,7 @@ export class AutomatedReportsController {
           frequency: 'weekly',
           recipients: ['admin@empresa.com'],
           enabled: true,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
         },
         {
           id: 'monthly-fleet',
@@ -488,13 +361,13 @@ export class AutomatedReportsController {
           frequency: 'monthly',
           recipients: ['operaciones@empresa.com'],
           enabled: false,
-          createdAt: new Date().toISOString()
-        }
+          createdAt: new Date().toISOString(),
+        },
       ];
 
       res.json({
         success: true,
-        data: templates
+        data: templates,
       });
 
     } catch (error) {
@@ -517,7 +390,6 @@ export class AutomatedReportsController {
 
       const { name, description, reportTemplates, frequency, recipients, enabled } = req.body;
 
-      // Validaciones básicas
       if (!name || !reportTemplates || !frequency || !recipients) {
         res.status(400).json({ error: 'Faltan campos requeridos' });
         return;
@@ -533,7 +405,7 @@ export class AutomatedReportsController {
         recipients,
         enabled: enabled || false,
         createdAt: new Date().toISOString(),
-        organizationId: orgId
+        organizationId: orgId,
       };
 
       logger.info('Plantilla automática creada', { templateId: newTemplate.id, orgId });
@@ -541,7 +413,7 @@ export class AutomatedReportsController {
       res.json({
         success: true,
         data: newTemplate,
-        message: 'Plantilla automática creada exitosamente'
+        message: 'Plantilla automática creada exitosamente',
       });
 
     } catch (error) {
@@ -558,78 +430,49 @@ export class AutomatedReportsController {
     try {
       const orgId = req.orgId;
       if (!orgId) {
-        res.status(400).json({ error: 'ID de organizaci?n requerido' });
+        res.status(400).json({ error: 'ID de organización requerido' });
         return;
       }
 
-      // Obtener configuración actual
-      const config = await prisma.organizationConfig.findUnique({
-        where: { organizationId: orgId },
-        select: {
-          automatedReportsEnabled: true,
-          automatedReportsFrequency: true,
-          automatedReportsRecipients: true,
-          automatedReportsLastSent: true
-        }
-      });
-
-      if (!config) {
-        res.status(404).json({ error: 'Configuraci?n no encontrada' });
-        return;
-      }
-
-      if (!config.automatedReportsEnabled) {
-        res.status(400).json({ error: 'Reportes automatizados no est?n habilitados' });
-        return;
-      }
-
-      if (!config.automatedReportsRecipients || config.automatedReportsRecipients.length === 0) {
-        res.status(400).json({ error: 'No hay destinatarios configurados' });
-        return;
-      }
-
-      logger.info('Enviando reporte de prueba automatico', {
+      logger.info('Enviando reporte de prueba automático', {
         orgId,
-        frequency: config.automatedReportsFrequency,
         userId: req.user?.id,
-        tokenOrgId: req.orgId,
-        reqOrgId: req.orgId
       });
 
-      // Generar reporte según frecuencia
-      let reportData;
-      if (config.automatedReportsFrequency === 'weekly') {
-        reportData = await this.automatedReportsService.generateWeeklyReport(orgId);
-      } else if (config.automatedReportsFrequency === 'monthly') {
-        reportData = await this.automatedReportsService.generateMonthlyReport(orgId);
-      } else {
-        res.status(400).json({ error: 'Frecuencia no soportada' });
-        return;
-      }
-
-      // Enviar por email
-      await this.automatedReportsService.sendReportByEmail(reportData, config.automatedReportsRecipients);
-
-      // Actualizar timestamp del último envío
-      await prisma.organizationConfig.update({
-        where: { organizationId: orgId },
-        data: {
-          automatedReportsLastSent: new Date()
-        }
-      });
+      const result = await this.automatedReportsService.sendTestAutoReportForOrg(orgId);
 
       res.json({
         success: true,
         data: {
-          message: `Reporte ${config.automatedReportsFrequency} enviado exitosamente`,
-          recipients: config.automatedReportsRecipients,
-          lastSent: new Date()
-        }
+          message: `Reporte ${result.frequency} enviado exitosamente`,
+          recipients: result.recipients,
+          lastSent: result.lastSent,
+        },
       });
 
     } catch (error) {
-      logger.error('Error enviando reporte de prueba automatico', { error, orgId: req.orgId });
-      res.status(500).json({ error: 'Error enviando reporte de prueba automatico' });
+      const err = error as Error & { statusCode?: number };
+      const statusCode = err.statusCode ?? 500;
+
+      if (err.message === 'CONFIG_NOT_FOUND') {
+        res.status(404).json({ error: 'Configuración no encontrada' });
+        return;
+      }
+      if (err.message === 'REPORTS_NOT_ENABLED') {
+        res.status(400).json({ error: 'Reportes automatizados no están habilitados' });
+        return;
+      }
+      if (err.message === 'NO_RECIPIENTS') {
+        res.status(400).json({ error: 'No hay destinatarios configurados' });
+        return;
+      }
+      if (err.message === 'UNSUPPORTED_FREQUENCY') {
+        res.status(400).json({ error: 'Frecuencia no soportada' });
+        return;
+      }
+
+      logger.error('Error enviando reporte de prueba automático', { error, orgId: req.orgId });
+      res.status(statusCode).json({ error: 'Error enviando reporte de prueba automático' });
     }
   }
 }

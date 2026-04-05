@@ -1,3 +1,15 @@
+/**
+ * ADVANCED KPI SERVICE — Facade / Orchestration Layer
+ *
+ * Rol: Orquesta cálculos de KPIs avanzados para el controlador HTTP.
+ * - Cálculos por día (single vehicle): delega a AdvancedKPICalculationService
+ * - Cálculos por rango / alltime: realiza cálculo on-the-fly sobre GPS raw (propio)
+ * - Cálculos multi-vehículo: agrega resultados individuales
+ *
+ * NO contiene lógica de cálculo propia para el camino single-vehicle/day.
+ * Para cálculo diario + persistencia ver: AdvancedKPICalculationService.ts
+ * Para utilidades y tipos compartidos de KPIs ver: KPIsCalculatorService.ts
+ */
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
@@ -252,27 +264,6 @@ export class AdvancedKPIService {
 
         logger.info(`[AdvancedKPI] Zonas encontradas: ${zones.length}`, zones.map(z => ({ name: z.name, type: z.type })));
         return zones;
-    }
-
-    /**
-     * Obtiene las sesiones de un vehículo en una fecha
-     */
-    private async getSessions(vehicleId: string, date: Date) {
-        const startOfDay = new Date(date);
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(date);
-        endOfDay.setHours(23, 59, 59, 999);
-
-        const sessions = await prisma.session.findMany({
-            where: {
-                vehicleId,
-                startTime: { gte: startOfDay, lte: endOfDay }
-            },
-            select: { id: true, startTime: true, endTime: true }
-        });
-
-        logger.info(`[AdvancedKPI] Sesiones encontradas: ${sessions.length}`);
-        return sessions;
     }
 
     /**
@@ -693,32 +684,6 @@ export class AdvancedKPIService {
     }
 
     /**
-     * Determina la zona para un punto GPS
-     */
-    private getZoneForPoint(lat: number, lon: number, zones: GeofenceZone[]): GeofenceZone | null {
-        for (const zone of zones) {
-            if (!zone.geometry || !zone.geometry.coordinates) continue;
-
-            try {
-                const coords = zone.geometry.coordinates[0];
-                if (coords && coords.length >= 4) {
-                    const minLon = Math.min(...coords.map((c: number[]) => c[0]));
-                    const maxLon = Math.max(...coords.map((c: number[]) => c[0]));
-                    const minLat = Math.min(...coords.map((c: number[]) => c[1]));
-                    const maxLat = Math.max(...coords.map((c: number[]) => c[1]));
-
-                    if (lon >= minLon && lon <= maxLon && lat >= minLat && lat <= maxLat) {
-                        return zone;
-                    }
-                }
-            } catch (error) {
-                logger.warn(`[AdvancedKPI] Error verificando zona ${zone.id}:`, error);
-            }
-        }
-        return null;
-    }
-
-    /**
      * Obtiene el estado del rotativo para un timestamp
      */
     private getRotativoState(timestamp: Date, rotativoEvents: RotativoEventRaw[]): 'ON' | 'OFF' {
@@ -737,55 +702,6 @@ export class AdvancedKPIService {
         }
 
         return state;
-    }
-
-    /**
-     * Guarda el KPI avanzado en la base de datos
-     */
-    private async saveAdvancedVehicleKPI(vehicleId: string, date: Date, kpiData: AdvancedKPICalculationResult) {
-        // Por ahora guardamos en VehicleKPI para compatibilidad
-        // En el futuro se podría crear una tabla AdvancedVehicleKPI
-        const existingKPI = await prisma.vehicleKPI.findFirst({
-            where: { vehicleId, date }
-        });
-
-        const basicKPI = {
-            clave2Minutes: kpiData.clave2Minutes,
-            clave5Minutes: kpiData.clave5Minutes,
-            outOfParkMinutes: kpiData.outOfParkMinutes,
-            timeInWorkshop: kpiData.timeInWorkshop,
-            eventsHigh: kpiData.eventsHigh,
-            eventsModerate: kpiData.eventsModerate,
-            updatedAt: new Date()
-        };
-
-        if (existingKPI) {
-            await prisma.vehicleKPI.update({
-                where: { id: existingKPI.id },
-                data: basicKPI
-            });
-            logger.info(`[AdvancedKPI] KPI básico actualizado para vehículo ${vehicleId}`);
-        } else {
-            await prisma.vehicleKPI.create({
-                data: {
-                    vehicleId,
-                    date,
-                    ...basicKPI,
-                    createdAt: new Date()
-                }
-            });
-            logger.info(`[AdvancedKPI] Nuevo KPI básico creado para vehículo ${vehicleId}`);
-        }
-
-        // TODO: Guardar datos avanzados en tabla separada
-        logger.info(`[AdvancedKPI] Datos avanzados calculados para vehículo ${vehicleId}:`, {
-            tiempoEnParque: kpiData.tiempoEnParque,
-            tiempoEnTaller: kpiData.tiempoEnTaller,
-            tiempoFueraParque: kpiData.tiempoFueraParque,
-            eventosCriticos: kpiData.eventosCriticos,
-            eventosPeligrosos: kpiData.eventosPeligrosos,
-            maxVelocidadAlcanzada: kpiData.maxVelocidadAlcanzada
-        });
     }
 
     /**
