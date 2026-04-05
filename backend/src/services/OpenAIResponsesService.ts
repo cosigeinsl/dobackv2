@@ -269,7 +269,7 @@ export class OpenAIResponsesService {
                     previous_response_id: params.previous_response_id,
                     reasoning_effort: params.reasoning_effort || 'medium',
                     verbosity: params.verbosity || 'medium',
-                    signal: controller.signal as Parameters<typeof client.responses.create>[0]['signal']
+                    signal: controller.signal
                 } as unknown as Parameters<typeof client.responses.create>[0]);
             } catch (callError: unknown) {
                 const isAbort =

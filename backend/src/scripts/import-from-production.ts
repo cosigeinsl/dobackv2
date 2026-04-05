@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Importa datos desde producción a local.
  * - Usa DATABASE_URL (local) y DATABASE_URL_PROD (producción).

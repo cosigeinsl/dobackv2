@@ -162,7 +162,7 @@ export async function deleteSessionsByOrganizations(
 
         // TrainingUploadLog (onDelete: Restrict — MUST delete before sessions)
         try {
-            const tul = await client.trainingUploadLog.deleteMany({ where: sessionWhere });
+            const tul = await client.trainingUploadLog.deleteMany({ where: orgWhere });
             deletedCounts.trainingUploadLogs = tul.count;
         } catch {
             // Tabla puede no existir

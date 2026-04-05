@@ -693,14 +693,15 @@ export class UnifiedFileProcessorV2 {
             });
 
             if (config.minSessionDuration && config.minSessionDuration > 0) {
+                const minDur = config.minSessionDuration;
                 validationResult.validSessions = validationResult.validSessions.filter(session => {
-                    if (session.durationSeconds < config.minSessionDuration) {
+                    if (session.durationSeconds < minDur) {
                         logger.warn(`   ❌ Sesión ${session.sessionNumber} rechazada: Duración insuficiente`, {
                             sessionNumber: session.sessionNumber,
-                            razon: `Duración ${session.durationSeconds}s < ${config.minSessionDuration}s (mínimo requerido)`,
+                            razon: `Duración ${session.durationSeconds}s < ${minDur}s (mínimo requerido)`,
                             duracionSegundos: session.durationSeconds,
-                            duracionMinimaRequerida: config.minSessionDuration,
-                            diferencia: `${config.minSessionDuration - session.durationSeconds}s por debajo del mínimo`,
+                            duracionMinimaRequerida: minDur,
+                            diferencia: `${minDur - session.durationSeconds}s por debajo del mínimo`,
                             tieneGPS: !!session.gps,
                             tieneEstabilidad: !!session.estabilidad,
                             tieneRotativo: !!session.rotativo,
@@ -710,7 +711,7 @@ export class UnifiedFileProcessorV2 {
                         newInvalidSessions.push({
                             ...session,
                             isValid: false,
-                            invalidReason: `Duración < ${config.minSessionDuration}s (${session.durationSeconds}s)`
+                            invalidReason: `Duración < ${minDur}s (${session.durationSeconds}s)`
                         });
                         return false;
                     }
@@ -719,12 +720,13 @@ export class UnifiedFileProcessorV2 {
             }
 
             if (config.maxSessionDuration && config.maxSessionDuration > 0) {
+                const maxDur = config.maxSessionDuration;
                 validationResult.validSessions = validationResult.validSessions.filter(session => {
-                    if (session.durationSeconds > config.maxSessionDuration) {
+                    if (session.durationSeconds > maxDur) {
                         newInvalidSessions.push({
                             ...session,
                             isValid: false,
-                            invalidReason: `Duración > ${config.maxSessionDuration}s (${session.durationSeconds}s)`
+                            invalidReason: `Duración > ${maxDur}s (${session.durationSeconds}s)`
                         });
                         return false;
                     }

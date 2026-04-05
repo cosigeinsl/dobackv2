@@ -1,4 +1,4 @@
-import { Organization, User, UserRole } from '@prisma/client';
+import { Organization, Prisma, User, UserRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -221,7 +221,9 @@ export class AdminService {
         why?: string;
         organizationId: string;
     }): Promise<unknown> {
-        return prisma.auditLog.create({ data });
+        return prisma.auditLog.create({
+            data: { ...data, what: data.what as Prisma.InputJsonValue }
+        });
     }
 
     // ─── Stats ────────────────────────────────────────────────────────────────

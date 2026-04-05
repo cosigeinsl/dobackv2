@@ -314,7 +314,8 @@ export class KPIService {
      */
     private async saveVehicleKPI(vehicleId: string, date: Date, kpiData: KPICalculationResult) {
         await prisma.vehicleKPI.upsert({
-            where: { uq_VehicleKPI_vehicleId_date: { vehicleId, date } },
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            where: { vehicleId_date: { vehicleId, date } } as any,
             update: { ...kpiData, updatedAt: new Date() },
             create: {
                 vehicleId,

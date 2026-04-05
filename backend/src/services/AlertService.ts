@@ -140,7 +140,7 @@ export class AlertService {
                 });
 
                 // Batch: all ingestionJobs for this org's vehicles in one query
-                let allIngestionJobs: Array<{ vehicleId: string; fileType: string; status: string }> = [];
+                let allIngestionJobs: Array<{ vehicleId: string | null; fileType: string; status: string }> = [];
                 try {
                     allIngestionJobs = await prisma.ingestionJob.findMany({
                         where: {

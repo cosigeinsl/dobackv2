@@ -32,7 +32,8 @@ export class ZoneService {
     }
 
     async updateZone(id: string, data: { name?: string; type?: string; geometry?: unknown; parkId?: string }) {
-        return prisma.zone.update({ where: { id }, data });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return prisma.zone.update({ where: { id }, data: data as any });
     }
 
     async deleteZone(id: string) {

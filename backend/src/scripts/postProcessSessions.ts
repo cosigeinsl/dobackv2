@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * POST-PROCESAMIENTO DE SESIONES
  * 

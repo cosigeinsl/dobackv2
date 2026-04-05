@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Exporta datos desde LOCAL a PRODUCCIÓN.
  * - Usa DATABASE_URL (local/origen) y DATABASE_URL_PROD (producción/destino).

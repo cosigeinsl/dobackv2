@@ -344,17 +344,17 @@ export class UploadPostProcessor {
             // 🚦 Validación: detectar eventos guardados sin GPS válido
             // ✅ NUEVO: Eventos sin GPS son válidos ahora (Opción C implementada)
             const eventsWithGps = savedEvents.filter(e => {
-                const hasValidCoords = e.lat && e.lon && e.lat !== 0 && e.lon !== 0;
-                const inValidRange = hasValidCoords && 
-                    e.lat >= 35 && e.lat <= 45 && 
-                    e.lon >= -10 && e.lon <= 5;
+                const hasValidCoords = e.lat != null && e.lon != null && e.lat !== 0 && e.lon !== 0;
+                const inValidRange = hasValidCoords &&
+                    e.lat! >= 35 && e.lat! <= 45 &&
+                    e.lon! >= -10 && e.lon! <= 5;
                 return inValidRange;
             });
             const eventsWithoutGps = savedEvents.filter(e => {
-                const hasValidCoords = e.lat && e.lon && e.lat !== 0 && e.lon !== 0;
-                const inValidRange = hasValidCoords && 
-                    e.lat >= 35 && e.lat <= 45 && 
-                    e.lon >= -10 && e.lon <= 5;
+                const hasValidCoords = e.lat != null && e.lon != null && e.lat !== 0 && e.lon !== 0;
+                const inValidRange = hasValidCoords &&
+                    e.lat! >= 35 && e.lat! <= 45 &&
+                    e.lon! >= -10 && e.lon! <= 5;
                 return !inValidRange;
             });
             

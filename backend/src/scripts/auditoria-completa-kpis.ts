@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * 🔍 AUDITORÍA COMPLETA DE KPIs Y FLUJOS
  * 

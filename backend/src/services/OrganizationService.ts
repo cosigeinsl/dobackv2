@@ -49,16 +49,6 @@ export class OrganizationService {
         return prisma.organization.findUnique({ where: { id }, select: select as Record<string, boolean> });
     }
 
-    async updateOrganizationConfig(
-        organizationId: string,
-        data: Record<string, unknown>
-    ) {
-        return prisma.organizationConfig.update({
-            where: { organizationId },
-            data: { ...data, updatedAt: new Date() }
-        });
-    }
-
     async updateOrganization(
         id: string,
         data: Partial<Organization>
@@ -67,7 +57,7 @@ export class OrganizationService {
     }
 
     async getAllOrganizations(organizationId?: string): Promise<Organization[]> {
-        return prisma.organization.findMany(organizationId ? { where: { id: organizationId } } : {});
+        return prisma.organization.findMany(organizationId ? { where: { id: organizationId } } : undefined);
     }
 
     async getOrganizations(params: GetOrganizationsParams): Promise<Organization[]> {

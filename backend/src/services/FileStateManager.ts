@@ -111,7 +111,7 @@ export class FileStateManager {
      */
     async getPendingFiles(organizationId: string, vehicleId?: string): Promise<FileState[]> {
         try {
-            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
+            const whereClause: Prisma.FileStateWhereInput = {
                 organizationId: organizationId,
                 processingStatus: 'PENDING'
             };
@@ -149,7 +149,7 @@ export class FileStateManager {
      */
     async getCANFilesNeedingDecoding(organizationId: string, vehicleId?: string): Promise<FileState[]> {
         try {
-            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
+            const whereClause: Prisma.FileStateWhereInput = {
                 organizationId: organizationId,
                 fileType: 'CAN',
                 decodedStatus: 'NOT_DECODED',
@@ -304,7 +304,7 @@ export class FileStateManager {
      */
     async getProcessingStats(organizationId: string, vehicleId?: string): Promise<ProcessingStats> {
         try {
-            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
+            const whereClause: Prisma.FileStateWhereInput = {
                 organizationId: organizationId
             };
 
@@ -491,7 +491,7 @@ export class FileStateManager {
         limit?: number;
     }): Promise<FileState[]> {
         try {
-            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
+            const whereClause: Prisma.FileStateWhereInput = {
                 organizationId: criteria.organizationId
             };
 

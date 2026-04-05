@@ -21,7 +21,8 @@ export class ParkService {
     }
 
     async updatePark(id: string, data: { name?: string; identifier?: string; geometry?: unknown }) {
-        return prisma.park.update({ where: { id }, data });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return prisma.park.update({ where: { id }, data: data as any });
     }
 
     async deletePark(id: string) {

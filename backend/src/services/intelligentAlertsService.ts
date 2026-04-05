@@ -314,7 +314,7 @@ class IntelligentAlertsService extends EventEmitter {
                         }
                         break;
                     case 'lt':
-                        if (typeof fieldValue !== 'number' && !(fieldValue instanceof Date) || fieldValue >= condition.value) {
+                        if (typeof fieldValue !== 'number' && !(fieldValue instanceof Date) || condition.value == null || fieldValue >= condition.value) {
                             ruleTriggered = false;
                         }
                         break;

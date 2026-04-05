@@ -56,7 +56,7 @@ export class UsuarioService {
     }
 
     async listarUsuarios(organizationId?: string): Promise<any[]> {
-        return prisma.user.findMany(organizationId ? { where: { organizationId } } : {});
+        return prisma.user.findMany(organizationId ? { where: { organizationId } } : undefined);
     }
 
     async actualizarUsuario(id: string, data: Partial<any>): Promise<any | null> {

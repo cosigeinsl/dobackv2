@@ -353,4 +353,9 @@ export class DailyProcessingService {
     }
 }
 
-export const dailyProcessingService = new DailyProcessingService();
+export const dailyProcessingService = new DailyProcessingService({
+    baseDataPath: process.env.DATA_BASE_PATH ?? '/data',
+    organizationId: process.env.DEFAULT_ORGANIZATION_ID ?? '',
+    scheduleTime: '0 2 * * *',
+    enabled: false
+});

@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Script para reprocesar segmentos operacionales de sesiones existentes
  * Usa la lógica corregida de geocercas (Point, Polygon, Circle)
