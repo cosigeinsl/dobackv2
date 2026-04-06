@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import useTheme from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
 
 const IngestionStatusPage: React.FC = () => {

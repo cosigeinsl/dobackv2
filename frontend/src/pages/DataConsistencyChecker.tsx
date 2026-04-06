@@ -31,7 +31,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import useTheme from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';

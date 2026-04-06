@@ -23,7 +23,7 @@ import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import useTheme from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../components/PageHeader';
 import { useVehicleLocations } from '../hooks/useVehicleLocations';

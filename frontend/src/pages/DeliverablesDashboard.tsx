@@ -298,7 +298,10 @@ function VehicleRow({
 
   return (
     <>
-      <tr className={vehicle.review ? '' : 'bg-yellow-50'} onClick={onSelect} className="cursor-pointer hover:bg-gray-50">
+      <tr
+        onClick={onSelect}
+        className={`cursor-pointer hover:bg-gray-50 ${vehicle.review ? '' : 'bg-yellow-50'}`}
+      >
         <td className="px-4 py-3">
           <div className="font-medium text-gray-900">{vehicle.name}</div>
           <div className="text-sm text-gray-500">{vehicle.licensePlate}</div>

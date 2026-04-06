@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import useTheme from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
 import { useAuth } from '../contexts/AuthContext';
