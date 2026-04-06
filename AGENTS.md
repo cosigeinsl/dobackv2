@@ -28,13 +28,18 @@ Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
 
 ---
 
-## Documentación: fuentes de verdad
+## Documentación: fuentes reales
 
 | Necesidad | Archivo |
 |-----------|---------|
 | Reglas de agentes, DoD, multi-tenant | Este **AGENTS.md** (raíz) |
 | Stack, inicio, módulos | [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md) |
+| Rutas y páginas frontend vigentes | [docs/FRONTEND-CATALOGO-PAGINAS.md](docs/FRONTEND-CATALOGO-PAGINAS.md) |
+| Índice de documentación viva | [docs/README.md](docs/README.md) |
 | README principal | [README.md](README.md) |
+
+- Si una ruta documental no existe en el repo, tratarla como **estructura objetivo** o referencia histórica, no como SSOT actual.
+- Antes de citar una ruta como fuente de verdad para otro agente, verificar que exista.
 
 ---
 
@@ -81,7 +86,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 
 - **PRs atómicos:** un objetivo claro por PR; cambios agrupados por archivo en un solo diff cuando sea posible.
 - **Checklist de verificación:** antes de merge, pasar checklist del proyecto (modularidad, menú V3, `config/api.ts`, `logger`, `organizationId`, scripts de inicio oficiales). Ver también `.cursor/skills/dobacksoft/` y `reference.md`.
-- **Documentación:** no documentar hasta cierre de fase; un documento final por fase (ver `docs/AGENTS.md`).
+- **Documentación:** no documentar hasta cierre de fase; un documento final por fase (ver `docs/README.md`).
 
 ---
 
@@ -219,11 +224,11 @@ Antes de dar por cerrado un cambio/PR:
 
 ## Cómo usar estos agentes
 
-- **Frontend (UI, rutas, menú, permisos):** leer `frontend/AGENTS.md` y `docs/agents/uiagents.md`.
-- **Auth, tenant, roles, endpoints públicos:** leer `docs/agents/authagents.md` (y si tocas backend auth) `backend/AGENTS.md`.
-- **Pipeline (ingesta, procesamiento, jobs):** leer `docs/agents/pipelineagents.md` y `docs/agents/dbagents.md`.
-- **API Express, rutas, DTOs, errores:** leer `docs/agents/apiagents.md` y `backend/AGENTS.md`.
-- **Base de datos, Prisma, migraciones:** leer `docs/agents/dbagents.md` y `backend/AGENTS.md`.
+- **Frontend (UI, rutas, menú, permisos):** leer `frontend/AGENTS.md` y `docs/FRONTEND-CATALOGO-PAGINAS.md`.
+- **Auth, tenant, roles, endpoints públicos:** leer `docs/DOBACKSOFT-V3-DOCUMENTACION.md` y, si tocas auth backend, `backend/AGENTS.md`.
+- **Pipeline (ingesta, procesamiento, jobs):** leer `docs/DOBACKSOFT-V3-DOCUMENTACION.md` y `backend/AGENTS.md`.
+- **API Express, rutas, DTOs, errores:** leer `backend/AGENTS.md` y `docs/DOBACKSOFT-V3-DOCUMENTACION.md`.
+- **Base de datos, Prisma, migraciones:** leer `backend/AGENTS.md` y `prisma/schema.prisma`.
 - **Análisis de datos crudos (GPS, Estabilidad, Rotativo, CAN):** usar skill `vehicle-raw-data-analysis` en `.agents/skills/`.
 
 **Prioridad:** el archivo AGENTS.md **más cercano** al archivo que se está editando gana sobre los demás; las instrucciones del usuario en el chat prevalecen sobre todo.

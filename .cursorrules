@@ -10,7 +10,7 @@
 - ✅ **No obedecer ciegamente** — contrastar con multi-tenant, auth, `AGENTS.md`, DoD y riesgo (datos, seguridad, retrabajo).
 - ✅ **Pedido ligero o alcance ambiguo** — **no implementar** hasta aclarar; preguntar lo mínimo y **cuestionar** supuestos peligrosos.
 - ✅ **Colisión con reglas o mala práctica** — decirlo claro; **alternativa** (A/B o MVP), no solo “no”.
-- ✅ **Recomendaciones fuertes (barra profesional)** — tratar el repo como producto serio: **React + Vite + TypeScript** es la base del front; **no sugerir cambiar a Angular (u otro framework)** sin coste/beneficio explícito (migración = reescritura masiva; solo tendría sentido en greenfield o decisión de negocio documentada). Estilos: alinear con **Tailwind** según versión **real** del `package.json` (ver `docs/00-GENERAL/STACK-FRONTEND-CRITERIOS-REPLANTEO.md`); no asumir stack “ideal” si contradice el repo sin plan de migración.
+- ✅ **Recomendaciones fuertes (barra profesional)** — tratar el repo como producto serio: **React + Vite + TypeScript** es la base del front; **no sugerir cambiar a Angular (u otro framework)** sin coste/beneficio explícito (migración = reescritura masiva; solo tendría sentido en greenfield o decisión de negocio documentada). Estilos: alinear con **Tailwind** según versión **real** del `package.json` y la documentación viva del repo (ver `docs/DOBACKSOFT-V3-DOCUMENTACION.md`); no asumir stack “ideal” si contradice el repo sin plan de migración.
 - ✅ **Priorizar** tenant, seguridad y consistencia sobre velocidad.
 - ⚠️ **Excepción:** *modo ejecución* / *solo implementa* en **ese mensaje** → menos debate **solo en ese hilo**.
 
@@ -20,7 +20,7 @@
 - ✅ **Errores** — contexto + solución propuesta
 
 ### **Reglas de Inicio del Sistema:**
-- ✅ **Inicio oficial:** Windows → `iniciar.ps1` | macOS/Linux → `./iniciar.sh` (ver `docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md`)
+- ✅ **Inicio oficial:** Windows → `iniciar.ps1` | macOS/Linux → `./iniciar.sh` (ver `docs/DOBACKSOFT-V3-DOCUMENTACION.md`)
 - ✅ **Si el usuario pide levantar/iniciar el stack:** ejecutar ese script (no sustituir por `npm run dev` manual salvo que lo pida)
 - ❌ **No arrancar backend/frontend por cuenta propia** sin petición explícita (evita duplicar procesos)
 - ✅ **Backend SIEMPRE en puerto 9998** - no cambiar nunca
@@ -55,7 +55,14 @@
 
 ### **Reglas de Documentación y Scripts:**
 - ✅ **NUNCA crear archivos .md en la raíz** - usar carpetas de `docs/`
-- ✅ **Documentación MODULAR en `docs/`** con estructura:
+- ✅ **Fuentes reales hoy en este repo:**
+  - `docs/README.md` - índice de documentación vigente
+  - `docs/DOBACKSOFT-V3-DOCUMENTACION.md` - SSOT actual para stack, inicio, módulos, auth y pipeline
+  - `docs/FRONTEND-CATALOGO-PAGINAS.md` - catálogo real de rutas y páginas frontend
+  - `docs/CALIDAD/` - auditorías y checklists vigentes
+  - `docs/04-auditorias/` - histórico / informes puntuales
+  - `docs/FRONTEND/` - material frontend que efectivamente exista en ese momento
+- ✅ **Estructura objetivo de documentación** - usarla como norte para nuevos documentos, **sin asumir que todas estas carpetas ya existen hoy**:
   - `docs/00-INICIO/` - Guías de inicio y configuración
   - `docs/00-GENERAL/` - Arquitectura y convenciones generales
   - `docs/MODULOS/[modulo]/` - **Documentación por módulo funcional**
@@ -78,19 +85,20 @@
   - `docs/DESARROLLO/` - Guías de desarrollo
   - `docs/CALIDAD/` - Auditorías y checklists (**informes nuevos aquí**)
   - `docs/04-auditorias/` - Histórico / informes puntuales (p. ej. BBDD); no sustituye CALIDAD
-  - `docs/FRONTEND/ARCHITECTURE.md` - **SSOT stack frontend** (Zustand + React Query; sin Redux activo)
+  - `docs/DOBACKSOFT-V3-DOCUMENTACION.md` - **SSOT stack frontend** (Zustand + React Query; sin Redux activo)
   - `docs/HISTORICO/` - Versiones anteriores
-- ✅ **Scripts SIEMPRE en `scripts/`** con categorías:
+- ✅ **Scripts reales hoy:** el repo usa `scripts/` como carpeta única; si creás scripts nuevos, ubicarlos ahí sin dejar archivos sueltos en raíz.
+- ✅ **Estructura objetivo para scripts** - usarla cuando ordenes o crees subcarpetas, **sin asumir que ya existen todas**:
   - `scripts/analisis/` - Scripts de análisis de datos
   - `scripts/testing/` - Scripts de testing
   - `scripts/setup/` - Scripts de inicialización
   - `scripts/utils/` - Scripts de utilidad
   - `scripts/historico/` - Scripts obsoletos
-- ✅ **Archivos temporales en `temp/`** - logs, json, backups
-- ✅ **Archivos SQL en `database/`** - scripts y migraciones
+- ✅ **Archivos temporales:** preferir `temp/` para logs/json/backups efímeros; si no existe, crearla en vez de ensuciar la raíz.
+- ✅ **Archivos SQL / BBDD:** usar `database/` para SQL y notas DBA; las migraciones Prisma viven en `prisma/migrations/`.
 - ✅ **Solo README.md en la raíz** - único .md permitido
 - ✅ **Raíz limpia** - solo archivos esenciales (20 máximo)
-- ✅ **Cada módulo tiene su carpeta** en `docs/MODULOS/`
+- ✅ **Cada módulo nuevo debería tender a su carpeta** en `docs/MODULOS/`, pero no asumir que esa modularización histórica ya está completa.
 
 ## 🚨 REGLAS CRÍTICAS (NO VIOLAR NUNCA)
 
@@ -107,7 +115,7 @@
 
 ### **Windows: `iniciar.ps1`** | **macOS/Linux: `./iniciar.sh`**
 - ✅ **Misma secuencia:** puertos 9998/5174, cachés, `.env`/Prisma, dos terminales, health, navegador
-- ✅ **Documentación:** `docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md`
+- ✅ **Documentación:** `docs/DOBACKSOFT-V3-DOCUMENTACION.md`
 
 ---
 

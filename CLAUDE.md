@@ -1,10 +1,10 @@
 # DobackSoft — DobackSoft V3
 
-## Overview
+## Resumen
 
 Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN/GPS). Gestiona flotas por organización: ingesta de archivos de sesiones, procesamiento de eventos, KPIs operativos, geocercas, reportes PDF y exportación. Producto comercial en estado activo (v3.0.0 backend). El módulo de formación/training es un submódulo separado dentro del mismo repo.
 
-## Tech Stack
+## Stack
 
 - **Backend:** Node.js + Express 4, TypeScript 5.8, Prisma 6 (ORM), PostgreSQL 17 + PostGIS
 - **Frontend:** React 18, Vite 6, TypeScript 5.8, Tailwind CSS 4, Zustand (stores puntuales), React Query 5
@@ -16,17 +16,21 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 - **Testing:** Jest 29 (backend, unit + integration), Playwright 1.52 (E2E frontend)
 - **Infra:** Docker Compose (PostgreSQL + PostGIS, Redis, Valhalla, backend, frontend)
 
-## Documentación (SSOT)
+## Documentación: fuentes reales
 
 | Qué | Dónde |
 |-----|--------|
 | Reglas multi-tenant, auth, DoD, Prisma | [AGENTS.md](AGENTS.md) (raíz) |
-| Stack y estado frontend (Zustand, Query, Context) | [docs/FRONTEND/ARCHITECTURE.md](docs/FRONTEND/ARCHITECTURE.md) |
-| Inicio del sistema | [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
+| Stack y estado frontend (Zustand, Query, Context) | [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md) |
+| Inicio del sistema | [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md) |
+| Rutas y páginas frontend vigentes | [docs/FRONTEND-CATALOGO-PAGINAS.md](docs/FRONTEND-CATALOGO-PAGINAS.md) |
+| Índice de documentación viva | [docs/README.md](docs/README.md) |
 | Auditorías recientes | `docs/CALIDAD/` |
 | Informes históricos / BBDD legado | `docs/04-auditorias/` |
 
-## Directory Structure
+## Estructura Actual Verificada
+
+Rutas verificadas hoy en el repo. No asumir carpetas aspiracionales fuera de esta lista sin comprobarlas primero.
 
 ```
 /
@@ -49,25 +53,29 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 │           └── api.ts    # ÚNICO lugar de URLs/endpoints — NUNCA hardcodear
 ├── prisma/
 │   └── schema.prisma     # Schema Prisma (raíz del repo, no en backend/)
-├── apps/
-│   └── artificial-world/ # App experimental separada (Vite + React)
-├── config/
-│   └── development/      # docker-compose variants (dev, test, ci, staging, prod)
-├── scripts/              # Scripts de auditoría, guardrails, testing E2E, demo
+├── scripts/              # Scripts operativos, auditoría, verificación y utilidades (hoy mayormente flat)
+├── database/             # SQL y notas DBA
+├── docs/                 # Documentación viva + auditorías + material visual
 ├── docker-compose.yml    # Stack completo producción
 ├── docker-compose.dev.yml
-├── playwright.e2e.config.ts  # Config E2E raíz (testDir: scripts/testing)
+├── playwright.e2e.config.ts  # Config E2E raíz
 ├── AGENTS.md             # Instrucciones principales para agentes
-└── AI_CONTEXT.md         # Resumen rápido de reglas críticas
+└── docs/README.md        # Índice de documentación del proyecto
 ```
 
-## Skills to Auto-Load
+## Estructura Objetivo
+
+- `docs/00-*`, `docs/MODULOS/*`, `docs/API/`, `docs/DESARROLLO/`, `docs/INFRAESTRUCTURA/`: trátalo como estructura deseada para nueva documentación, no como garantía de existencia actual.
+- `scripts/testing`, `scripts/setup`, `scripts/utils`, etc.: son una taxonomía útil, pero hoy el repo sigue usando `scripts/` de forma bastante plana.
+- Antes de citar una ruta de docs o scripts como fuente de verdad, verificá que exista.
+
+## Skills Recomendados
 
 - `~/.claude/skills/react-19/SKILL.md` — frontend components y hooks (React 18, compatible)
 - `~/.claude/skills/typescript/SKILL.md` — todo el código TypeScript (frontend + backend)
 - `~/.claude/skills/tailwind-4/SKILL.md` — estilos con TailwindCSS en frontend
 - `~/.claude/skills/zod-4/SKILL.md` — validaciones (Zod usado en backend)
-- `~/.claude/skills/playwright/SKILL.md` — tests E2E en scripts/testing/ y frontend/tests/
+- `~/.claude/skills/playwright/SKILL.md` — tests E2E y automatización Playwright del repo
 - `.agents/skills/supabase-postgres-best-practices/SKILL.md` — queries y schema Prisma/PostgreSQL
 - `.agents/skills/vercel-react-best-practices/SKILL.md` — patrones React en frontend
 - `.agents/skills/systematic-debugging/SKILL.md` — debugging de bugs complejos
@@ -75,7 +83,7 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 - `.cursor/rules/gentleman-dobacksoft.mdc` — tono Gentleman + jerarquía DobackSoft (**siempre** en Cursor)
 - `.cursor/skills/gentleman-dobacksoft/SKILL.md` — detalle Gentleman.Dots / instalación
 
-## Project Conventions
+## Convenciones del Proyecto
 
 *(Detalle completo en [AGENTS.md](AGENTS.md).)*
 
@@ -113,10 +121,10 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 
 **Módulo formación:**
 - Subdirectorio `training/` dentro de controllers/routes/services del backend
-- Frontend en `frontend/src/pages/formacion/`
+- En frontend, verificar rutas y pantallas vigentes en `docs/FRONTEND-CATALOGO-PAGINAS.md`; no asumir un path fijo sin comprobarlo
 - Auth separada con `training_token` JWT propio
 
-## Key Entry Points
+## Puntos de Entrada Clave
 
 - `backend/src/index.ts` — arranque Express, registro de rutas
 - `backend/src/app.ts` — configuración de la app (middlewares, cors, helmet)
@@ -129,13 +137,13 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 - `prisma/schema.prisma` — modelo de datos completo
 - `docker-compose.yml` — stack de producción (PostgreSQL+PostGIS, Redis, Valhalla, backend, frontend)
 
-## Important Notes
+## Notas Operativas
 
-- **Inicio por plataforma:** Windows → `iniciar.ps1`; macOS/Linux → `./iniciar.sh` (paridad con el .ps1). Ver [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
+- **Inicio por plataforma:** Windows → `iniciar.ps1`; macOS/Linux → `./iniciar.sh` (paridad con el .ps1). Ver [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md).
 - **Valhalla:** servicio de map-matching y speed limits. Usa OSM data de Madrid/España. Arranque lento (hasta 600s de start_period en Docker). Si no está disponible, el sistema cae back a límites estáticos.
 - **PostGIS:** la imagen Docker es `postgis/postgis:17-3.5` — se necesita PostGIS para geofences y geoprocesamiento.
 - **Schema drift risk:** el schema Prisma está en raíz pero el cliente se genera en `backend/node_modules/.prisma/client`. Nunca olvidar `prisma:generate` después de cambiar el schema.
-- **Console.log debt:** RESUELTO en frontend — Logger utility integrado, solo 2 archivos con `console.*` (ambos justificados). Ver `docs/BACKLOG-CONSOLE-LOG.md`. No agregar `console.log` directo en código de producto.
+- **Console.log debt:** no agregar `console.log` directo en código de producto; usar `logger` y verificar el estado real en el código antes de afirmar que la deuda está cerrada o documentada en un archivo concreto.
 - **TypeScript any debt:** ~1.151 ocurrencias en 215 archivos del BACKEND (no frontend). No agregar `: any` sin justificación explícita.
 - **E2E requiere stack levantado:** levantar con `iniciar.ps1` o `./iniciar.sh` (el agente puede ejecutar `./iniciar.sh` si el usuario lo pide).
 - **DoD antes de merge:** `tsc` sin errores + grep de secretos + health 200 + prisma migrate status limpio.

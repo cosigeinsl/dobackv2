@@ -1,0 +1,13 @@
+#!/bin/bash
+# Create architecture layers
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"rectangle","x":80,"y":120,"width":180,"height":90,"fillStyle":"solid","backgroundColor":"#16213e","strokeColor":"#4ecca3","strokeWidth":3}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"text","x":90,"y":145,"width":160,"height":45,"text":"FRONTEND\n\nReact 18 • Vite 6\n92 pages • 343 components","fontSize":13,"fontFamily":"Consolas","textAlign":"center","color":"#eaeaea"}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"rectangle","x":280,"y":120,"width":180,"height":90,"fillStyle":"solid","backgroundColor":"#16213e","strokeColor":"#4ecca3","strokeWidth":3}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"text","x":290,"y":145,"width":160,"height":45,"text":"API LAYER\n\nExpress 4.x • TS 5.8\n122 routes • 70 controllers","fontSize":13,"fontFamily":"Consolas","textAlign":"center","color":"#eaeaea"}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"rectangle","x":480,"y":120,"width":180,"height":90,"fillStyle":"solid","backgroundColor":"#16213e","strokeColor":"#4ecca3","strokeWidth":3}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"text","x":490,"y":145,"width":160,"height":45,"text":"SERVICE LAYER\n\n275 Services\nCore Domain Logic","fontSize":13,"fontFamily":"Consolas","textAlign":"center","color":"#eaeaea"}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"rectangle","x":680,"y":120,"width":180,"height":90,"fillStyle":"solid","backgroundColor":"#16213e","strokeColor":"#4ecca3","strokeWidth":3}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"text","x":690,"y":145,"width":160,"height":45,"text":"DATA LAYER\n\nPrisma 6.19 • PostgreSQL\n94 models • 39 enums","fontSize":13,"fontFamily":"Consolas","textAlign":"center","color":"#eaeaea"}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"rectangle","x":880,"y":120,"width":180,"height":90,"fillStyle":"solid","backgroundColor":"#16213e","strokeColor":"#4ecca3","strokeWidth":3}'
+curl -s -X POST http://localhost:3000/api/elements -H "Content-Type: application/json" -d '{"type":"text","x":890,"y":145,"width":160,"height":45,"text":"INFRA\n\nRedis 7 • BullMQ 5\nValhalla • Docker","fontSize":13,"fontFamily":"Consolas","textAlign":"center","color":"#eaeaea"}'
+echo "Done"

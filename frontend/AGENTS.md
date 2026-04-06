@@ -1,6 +1,6 @@
 # Frontend — AGENTS.md
 
-Instrucciones para agentes que trabajan en el frontend de DobackSoft V3. Ver también raíz `AGENTS.md` y `docs/agents/uiagents.md`.
+Instrucciones para agentes que trabajan en el frontend de DobackSoft V3. Ver también raíz `AGENTS.md` y `docs/FRONTEND-CATALOGO-PAGINAS.md`.
 
 ---
 
@@ -11,7 +11,7 @@ Instrucciones para agentes que trabajan en el frontend de DobackSoft V3. Ver tam
 - **Lenguaje:** TypeScript
 - **Estilos:** Tailwind CSS 4 (`@tailwindcss/vite`), MUI (Material-UI)
 - **Mapas:** Leaflet, TomTom (según reglas proyecto)
-- **Estado:** React Query (servidor), Zustand (`alertStore`, `stabilityStore`, `telemetryStore`), Context (auth, filtros). **SSOT:** [docs/FRONTEND/ARCHITECTURE.md](../docs/FRONTEND/ARCHITECTURE.md).
+- **Estado:** React Query (servidor), Zustand (`alertStore`, `stabilityStore`, `telemetryStore`), Context (auth, filtros). **SSOT:** [docs/DOBACKSOFT-V3-DOCUMENTACION.md](../docs/DOBACKSOFT-V3-DOCUMENTACION.md).
 
 ---
 

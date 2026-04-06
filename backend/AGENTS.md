@@ -1,6 +1,6 @@
 # Backend — AGENTS.md
 
-Instrucciones para agentes que trabajan en el backend de DobackSoft V3. Ver también raíz `AGENTS.md` y `docs/agents/apiagents.md`, `docs/agents/authagents.md`, `docs/agents/dbagents.md`.
+Instrucciones para agentes que trabajan en el backend de DobackSoft V3. Ver también raíz `AGENTS.md`, `docs/DOBACKSOFT-V3-DOCUMENTACION.md` y `prisma/schema.prisma`.
 
 ---
 
