@@ -86,7 +86,7 @@ interface VehicleStat {
 interface ReportJobDTO {
     id: string;
     orgId: string;
-    createdBy: string;
+    createdBy: string | null;
     createdAt: string;
     scheduledAt?: string;
     status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';

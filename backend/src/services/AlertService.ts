@@ -106,23 +106,26 @@ export class AlertService {
             const alerts: unknown[] = [];
             const expectedFileTypes = this.EXPECTED_FILE_TYPES;
 
-            // Iterar por organización para aislamiento multi-tenant
-            const organizations = await prisma.organization.findMany({
-                select: { id: true }
+            // Obtener todos los vehículos activos en una sola query (evita N+1 por org)
+            const allActiveVehicles = await prisma.vehicle.findMany({
+                where: {
+                    active: true,
+                    status: 'ACTIVE'
+                },
+                include: {
+                    Organization: true
+                }
             });
 
-            for (const org of organizations) {
-                const vehicles = await prisma.vehicle.findMany({
-                    where: {
-                        organizationId: org.id,
-                        active: true,
-                        status: 'ACTIVE'
-                    },
-                    include: {
-                        Organization: true
-                    }
-                });
+            // Agrupar por organización para aislamiento multi-tenant
+            const vehiclesByOrg = new Map<string, typeof allActiveVehicles>();
+            for (const v of allActiveVehicles) {
+                const orgVehicles = vehiclesByOrg.get(v.organizationId) || [];
+                orgVehicles.push(v);
+                vehiclesByOrg.set(v.organizationId, orgVehicles);
+            }
 
+            for (const [orgId, vehicles] of vehiclesByOrg) {
                 if (vehicles.length === 0) continue;
                 const vehicleIds = vehicles.map(v => v.id);
 
@@ -144,7 +147,7 @@ export class AlertService {
                 try {
                     allIngestionJobs = await prisma.ingestionJob.findMany({
                         where: {
-                            organizationId: org.id,
+                            organizationId: orgId,
                             vehicleId: { in: vehicleIds },
                             fileName: { contains: dayToken },
                             status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
@@ -156,13 +159,13 @@ export class AlertService {
                         }
                     });
                 } catch (err: unknown) {
-                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes (batch org)', { orgId: org.id, error: err instanceof Error ? err.message : String(err) });
+                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes (batch org)', { orgId, error: err instanceof Error ? err.message : String(err) });
                 }
 
                 // Batch: all existing missingFileAlerts for this org's vehicles in one query
                 const allExistingAlerts = await prisma.missingFileAlert.findMany({
                     where: {
-                        organizationId: org.id,
+                        organizationId: orgId,
                         vehicleId: { in: vehicleIds },
                         date: checkDate
                     }
@@ -283,7 +286,7 @@ export class AlertService {
             }
 
             logger.info('✅ Verificación de archivos completada', {
-                organizationsChecked: organizations.length,
+                organizationsChecked: vehiclesByOrg.size,
                 alertsCreated: alerts.length,
                 date: checkDate.toISOString()
             });

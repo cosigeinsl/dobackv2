@@ -2,6 +2,7 @@ import { useTelemetryStore } from '../store/telemetryStore';
 import { TelemetryData } from '../types';
 import { apiService } from './api';
 import { logger } from '../utils/logger';
+import { API_CONFIG } from '../config/api';
 class TelemetryService {
   private ws: WebSocket | null = null;
   private reconnectAttempts = 0;
@@ -14,7 +15,7 @@ class TelemetryService {
     }
 
     try {
-      this.ws = new WebSocket(`ws://localhost:8080/telemetry/${vehicleId}`);
+      this.ws = new WebSocket(`${API_CONFIG.WS_BASE_URL}/telemetry/${vehicleId}`);
 
       this.ws.onopen = () => {
         logger.info('WebSocket connection established');

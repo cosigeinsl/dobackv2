@@ -59,32 +59,34 @@ export class TemporalCorrelationService {
 
         logger.info(`Sesiones encontradas: ${sesiones.length}`);
 
-        // 2. Verificar qué tipo de datos tiene cada sesión
-        const sesionesCorrelacionadas: SesionCorrelacionada[] = [];
+        // 2. Verificar qué tipo de datos tiene cada sesión (batched, evita N+1)
+        const sessionIds = sesiones.map(s => s.id);
+        const [gpsCounts, estabilidadCounts, rotativoCounts] = await Promise.all([
+            prisma.gpsMeasurement.groupBy({ by: ['sessionId'], where: { sessionId: { in: sessionIds } }, _count: { id: true } }),
+            prisma.stabilityMeasurement.groupBy({ by: ['sessionId'], where: { sessionId: { in: sessionIds } }, _count: { id: true } }),
+            prisma.rotativoMeasurement.groupBy({ by: ['sessionId'], where: { sessionId: { in: sessionIds } }, _count: { id: true } })
+        ]);
+        const gpsMap = new Map(gpsCounts.map(r => [r.sessionId, r._count.id]));
+        const estMap = new Map(estabilidadCounts.map(r => [r.sessionId, r._count.id]));
+        const rotMap = new Map(rotativoCounts.map(r => [r.sessionId, r._count.id]));
 
-        for (const sesion of sesiones) {
-            const [gpsCount, estabilidadCount, rotativoCount] = await Promise.all([
-                prisma.gpsMeasurement.count({ where: { sessionId: sesion.id } }),
-                prisma.stabilityMeasurement.count({ where: { sessionId: sesion.id } }),
-                prisma.rotativoMeasurement.count({ where: { sessionId: sesion.id } })
-            ]);
-
+        const sesionesCorrelacionadas: SesionCorrelacionada[] = sesiones.map(sesion => {
             const duracion = sesion.endTime
                 ? (sesion.endTime.getTime() - sesion.startTime.getTime()) / 1000
                 : 0;
 
-            sesionesCorrelacionadas.push({
+            return {
                 sessionId: sesion.id,
                 vehicleId: sesion.vehicleId,
                 startTime: sesion.startTime,
                 endTime: sesion.endTime || sesion.startTime,
-                tieneGPS: gpsCount > 0,
-                tieneEstabilidad: estabilidadCount > 0,
-                tieneRotativo: rotativoCount > 0,
+                tieneGPS: (gpsMap.get(sesion.id) || 0) > 0,
+                tieneEstabilidad: (estMap.get(sesion.id) || 0) > 0,
+                tieneRotativo: (rotMap.get(sesion.id) || 0) > 0,
                 calidadGPS: (sesion as { DataQualityMetrics?: { porcentajeGPSValido?: number } }).DataQualityMetrics?.porcentajeGPSValido || 0,
                 duracionSegundos: duracion
-            });
-        }
+            };
+        });
 
         logger.info(`Correlación completada: ${sesionesCorrelacionadas.length} sesiones`);
 

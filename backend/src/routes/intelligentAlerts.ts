@@ -5,13 +5,14 @@
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { FireAlert, intelligentAlertsService } from '../services/intelligentAlertsService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Aplicar middleware de autenticación a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * GET /api/intelligent-alerts/active

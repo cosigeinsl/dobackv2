@@ -72,8 +72,8 @@ model AdvancedVehicleKPI {
   calculatedAt                         DateTime     @default(now())
   isValid                              Boolean      @default(true)
   calculationVersion                   String       @default("1.0")
-  Organization                         Organization @relation(fields: [organizationId], references: [id])
-  Vehicle                              Vehicle      @relation(fields: [vehicleId], references: [id])
+  Organization                         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle                              Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, date])
   @@index([calculatedAt])
@@ -102,7 +102,7 @@ model ArchivoSubido {
   porcentajeValido    Float?   @default(0.0)
   problemasDetectados Json?    @default("[]")
   Session             Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id])
+  Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id], onDelete: SetNull)
 
   @@index([sessionId], map: "idx_ArchivoSubido_sessionId")
   @@index([vehiculoId], map: "idx_ArchivoSubido_vehiculoId")
@@ -180,10 +180,10 @@ model Evidence {
   validated              Json?
   metadata               Json?
   createdAt              DateTime              @default(now())
-  stability_events       stability_events?     @relation(fields: [eventId], references: [id], map: "Evidence_eventId_fkey")
-  GpsMeasurement         GpsMeasurement?       @relation(fields: [gpsMeasurementId], references: [id], map: "Evidence_gpsMeasurementId_fkey")
+  stability_events       stability_events?     @relation(fields: [eventId], references: [id], onDelete: Cascade, map: "Evidence_eventId_fkey")
+  GpsMeasurement         GpsMeasurement?       @relation(fields: [gpsMeasurementId], references: [id], onDelete: SetNull, map: "Evidence_gpsMeasurementId_fkey")
   Session                Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  StabilityMeasurement   StabilityMeasurement? @relation(fields: [stabilityMeasurementId], references: [id], map: "Evidence_stabilityMeasurementId_fkey")
+  StabilityMeasurement   StabilityMeasurement? @relation(fields: [stabilityMeasurementId], references: [id], onDelete: SetNull, map: "Evidence_stabilityMeasurementId_fkey")
 
   @@index([sessionId])
   @@index([eventId])
@@ -209,9 +209,9 @@ model Lens {
   createdBy        String?
   parentLensId     String?
 
-  Organization     Organization?      @relation(fields: [organizationId], references: [id])
+  Organization     Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   stability_events stability_events[]
-  ParentLens       Lens?              @relation("LensHistory", fields: [parentLensId], references: [id])
+  ParentLens       Lens?              @relation("LensHistory", fields: [parentLensId], references: [id], onDelete: SetNull)
   ChildLenses      Lens[]             @relation("LensHistory")
 
   @@unique([name, version])
@@ -232,7 +232,7 @@ model AuditLog {
   confidence     Float?
   organizationId String?
   sessionId      String?
-  Organization   Organization? @relation(fields: [organizationId], references: [id])
+  Organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   Session        Session?      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([decision])
@@ -255,9 +255,9 @@ model EjecucionEvento {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime
   AccionDisparada AccionDisparada[]
-  GestorDeEvento  GestorDeEvento    @relation(fields: [eventId], references: [id])
+  GestorDeEvento  GestorDeEvento    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle         Vehicle           @relation(fields: [vehicleId], references: [id])
+  Vehicle         Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   InformeGenerado InformeGenerado[]
 
   @@index([eventId], map: "idx_EjecucionEvento_eventId")
@@ -279,9 +279,9 @@ model Event {
   source         String?
   zoneId         String?
   parkId         String?
-  Organization   Organization   @relation(fields: [organizationId], references: [id])
-  Park           Park?          @relation(fields: [parkId], references: [id])
-  Zone           Zone?          @relation(fields: [zoneId], references: [id])
+  Organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Park           Park?          @relation(fields: [parkId], references: [id], onDelete: SetNull)
+  Zone           Zone?          @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   EventVehicle   EventVehicle[]
 
   @@index([status])
@@ -329,7 +329,7 @@ model EventoVariableVisible {
   orden          Int
   createdAt      DateTime       @default(now())
   updatedAt      DateTime
-  GestorDeEvento GestorDeEvento @relation(fields: [eventoId], references: [id])
+  GestorDeEvento GestorDeEvento @relation(fields: [eventoId], references: [id], onDelete: Cascade)
 
   @@index([eventoId], map: "idx_EventoVariableVisible_eventoId")
 }
@@ -393,7 +393,7 @@ model Geofence {
   createdAt                        DateTime                 @default(now())
   updatedAt                        DateTime
   geometry_postgis                 Unsupported("geometry")?
-  Organization                     Organization             @relation(fields: [organizationId], references: [id])
+  Organization                     Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   GeofenceEvent                    GeofenceEvent[]
   GeofenceVehicleState             GeofenceVehicleState[]
 
@@ -421,10 +421,10 @@ model GeofenceEvent {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime
   sessionId      String?
-  Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
-  Organization   Organization        @relation(fields: [organizationId], references: [id])
-  Session        Session?            @relation(fields: [sessionId], references: [id])
-  Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
+  Geofence       Geofence            @relation(fields: [geofenceId], references: [id], onDelete: Cascade)
+  Organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Session        Session?            @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([geofenceId])
   @@index([sessionId])
@@ -468,7 +468,7 @@ model GeofenceVehicleState {
   ruleStates     Json         @default("{}")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime
-  Geofence       Geofence?    @relation(fields: [geofenceId], references: [id])
+  Geofence       Geofence?    @relation(fields: [geofenceId], references: [id], onDelete: SetNull)
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, organizationId])
@@ -485,7 +485,7 @@ model GestorDeEvento {
   logicOperator         EventLogicOperator      @default(AND)
   timeWindowStart       DateTime?
   timeWindowEnd         DateTime?
-  createdById           String
+  createdById           String?
   createdAt             DateTime                @default(now())
   updatedAt             DateTime
   version               String                  @default("1.0.0")
@@ -494,7 +494,7 @@ model GestorDeEvento {
   EjecucionEvento       EjecucionEvento[]
   EventCondition        EventCondition[]
   EventoVariableVisible EventoVariableVisible[]
-  User                  User                    @relation(fields: [createdById], references: [id])
+  User                  User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gestorevento_organization")
   GestorDeEventoVehicle GestorDeEventoVehicle[]
 
@@ -538,7 +538,7 @@ model GpsMeasurement {
   confidence     Float?
   Evidence       Evidence[]
   Session        Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Organization   Organization?             @relation(fields: [organizationId], references: [id])
+  Organization   Organization?             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
@@ -548,7 +548,7 @@ model GpsMeasurement {
 
 model InformeGenerado {
   id                String           @id @default(dbgenerated("gen_random_uuid()"))
-  userId            String
+  userId            String?
   sessionId         String?
   vehicleId         String?
   sugerenciaIAId    String?
@@ -559,11 +559,11 @@ model InformeGenerado {
   generadoEn        DateTime         @default(now())
   createdAt         DateTime         @default(now())
   updatedAt         DateTime
-  EjecucionEvento   EjecucionEvento? @relation(fields: [ejecucionEventoId], references: [id])
+  EjecucionEvento   EjecucionEvento? @relation(fields: [ejecucionEventoId], references: [id], onDelete: SetNull)
   Session           Session?         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id])
-  User              User             @relation(fields: [userId], references: [id])
-  Vehicle           Vehicle?         @relation(fields: [vehicleId], references: [id])
+  SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id], onDelete: SetNull)
+  User              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  Vehicle           Vehicle?         @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@index([ejecucionEventoId], map: "idx_InformeGenerado_ejecucionEventoId")
   @@index([sessionId], map: "idx_InformeGenerado_sessionId")
@@ -592,7 +592,7 @@ model IngestionJob {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime
   Organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id])
+  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([fileHash, organizationId])
   @@index([organizationId, detectedAt])
@@ -609,7 +609,7 @@ model LogAuditoria {
   entityId  String?
   details   String
   createdAt DateTime @default(now())
-  User      User?    @relation(fields: [userId], references: [id])
+  User      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId], map: "idx_LogAuditoria_userId")
 }
@@ -629,8 +629,8 @@ model MaintenanceRecord {
   partes      Json?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime
-  User        User?               @relation(fields: [userId], references: [id])
-  Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
+  User        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([userId], map: "idx_MaintenanceRecord_userId")
   @@index([vehicleId], map: "idx_MaintenanceRecord_vehicleId")
@@ -672,7 +672,7 @@ model MissingFileAlert {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime
   Organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  User            User?         @relation(fields: [resolvedBy], references: [id])
+  User            User?         @relation(fields: [resolvedBy], references: [id], onDelete: SetNull)
   Vehicle         Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, vehicleId, date])
@@ -739,7 +739,7 @@ model Notification {
   receivedAt DateTime?
   createdAt  DateTime            @default(now())
   updatedAt  DateTime
-  User       User                @relation(fields: [userId], references: [id])
+  User       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId], map: "idx_Notification_userId")
 }
@@ -875,7 +875,7 @@ model OrganizationConfig {
   automatedReportsRecipients String[]       @default([])
   fleetmindEnabled           Boolean        @default(true)
   fleetmindWeights           Json?
-  Organization               Organization   @relation(fields: [organizationId], references: [id])
+  Organization               Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 model Park {
@@ -889,7 +889,7 @@ model Park {
   geometry_postgis String?
   Event            Event[]
   GeofenceRule     GeofenceRule[]
-  Organization     Organization   @relation(fields: [organizationId], references: [id])
+  Organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   ParkKPI          ParkKPI[]
   Session          Session[]
   Vehicle          Vehicle[]
@@ -908,7 +908,7 @@ model ParkKPI {
   totalEventsModerate Int
   createdAt           DateTime @default(now())
   updatedAt           DateTime
-  Park                Park     @relation(fields: [parkId], references: [id])
+  Park                Park     @relation(fields: [parkId], references: [id], onDelete: Cascade)
 
   @@index([parkId], map: "idx_ParkKPI_parkId")
 }
@@ -1006,7 +1006,7 @@ model RealtimePosition {
   speed     Float?
   hdop      Float?
   source    String
-  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([vehicleId], map: "idx_RealtimePosition_vehicleId")
 }
@@ -1014,7 +1014,7 @@ model RealtimePosition {
 model Report {
   id             String       @id @default(dbgenerated("gen_random_uuid()"))
   organizationId String
-  requestedById  String
+  requestedById  String?
   filePath       String?
   sizeBytes      Int?
   params         Json
@@ -1023,8 +1023,8 @@ model Report {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime
   sha256         String?
-  Organization   Organization @relation(fields: [organizationId], references: [id])
-  User           User         @relation(fields: [requestedById], references: [id])
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  User           User?        @relation(fields: [requestedById], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([status])
@@ -1042,7 +1042,7 @@ model RotativoMeasurement {
   updatedAt      DateTime?     @default(now()) @db.Timestamp(6)
   key            Int?
   Session        Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rotativomeasurement_sessionid_fkey")
-  Organization   Organization? @relation(fields: [organizationId], references: [id])
+  Organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, timestamp], map: "rotativomeasurement_sessionid_timestamp_unique")
   @@index([sessionId])
@@ -1090,7 +1090,7 @@ model ScheduledReport {
 model Session {
   id                         String                    @id @default(dbgenerated("gen_random_uuid()"))
   vehicleId                  String
-  userId                     String
+  userId                     String?
   endTime                    DateTime?
   startTime                  DateTime
   createdAt                  DateTime                  @default(now())
@@ -1130,15 +1130,15 @@ model Session {
   OperationalKey             OperationalKey[]
   ProcessingLog              ProcessingLog[]
   RotativoMeasurement        RotativoMeasurement[]
-  conductores                conductores?              @relation(fields: [conductorId], references: [id], onUpdate: NoAction)
-  Organization               Organization              @relation(fields: [organizationId], references: [id])
-  Park                       Park?                     @relation(fields: [parkId], references: [id])
+  conductores                conductores?              @relation(fields: [conductorId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  Organization               Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Park                       Park?                     @relation(fields: [parkId], references: [id], onDelete: SetNull)
   trainingInvalidatedBy      TrainingUser?             @relation("TrainingInvalidatedBy", fields: [trainingInvalidatedById], references: [id])
   trainingRoute              TrainingRoute?            @relation("TrainingRouteSessions", fields: [trainingRouteId], references: [id])
   trainingStudent            TrainingUser?             @relation("TrainingStudentSessions", fields: [trainingStudentId], references: [id])
-  User                       User                      @relation(fields: [userId], references: [id])
-  Vehicle                    Vehicle                   @relation(fields: [vehicleId], references: [id])
-  Zone                       Zone?                     @relation(fields: [zoneId], references: [id])
+  User                       User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  Vehicle                    Vehicle                   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Zone                       Zone?                     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   SessionProcessingReport    SessionProcessingReport?
   SessionUploadLog           SessionUploadLog[]
   TrainingUploadLog          TrainingUploadLog[]
@@ -1271,7 +1271,7 @@ model TrainingAuditLog {
   metadata            Json                @default("{}")
   createdAt           DateTime            @default(now())
   organizationId      String?
-  Actor               TrainingUser?       @relation("AuditActor", fields: [actorTrainingUserId], references: [id])
+  Actor               TrainingUser?       @relation("AuditActor", fields: [actorTrainingUserId], references: [id], onDelete: SetNull)
   Organization        Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([action])
@@ -1357,7 +1357,7 @@ model SessionUploadLog {
   error     String?
   source    String
   Session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  User      User     @relation(fields: [userId], references: [id])
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([sessionId], map: "idx_SessionUploadLog_sessionId")
   @@index([userId], map: "idx_SessionUploadLog_userId")
@@ -1400,7 +1400,7 @@ model StabilityMeasurement {
   organizationId      String?
   Evidence            Evidence[]
   Session             Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Organization        Organization? @relation(fields: [organizationId], references: [id])
+  Organization        Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
   @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
@@ -1421,7 +1421,7 @@ model SugerenciaIA {
   updatedAt       DateTime
   InformeGenerado InformeGenerado[]
   Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id])
+  Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([sessionId], map: "idx_SugerenciaIA_sessionId")
   @@index([vehicleId], map: "idx_SugerenciaIA_vehicleId")
@@ -1481,7 +1481,7 @@ model UserConfig {
   timezone                String   @default("UTC")
   createdAt               DateTime @default(now())
   updatedAt               DateTime
-  User                    User     @relation(fields: [userId], references: [id])
+  User                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Vehicle {
@@ -1518,9 +1518,9 @@ model Vehicle {
   TrainingKiosks          TrainingKiosk[]         @relation("TrainingKioskVehicle")
   TrainingRoutesAsVehicle TrainingRoute[]         @relation("TrainingRouteVehicle")
   TrainingUsersAsDefault  TrainingUser[]          @relation("TrainingUserDefaultVehicle")
-  Organization            Organization            @relation(fields: [organizationId], references: [id])
-  Park                    Park?                   @relation(fields: [parkId], references: [id])
-  User                    User?                   @relation(fields: [userId], references: [id])
+  Organization            Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Park                    Park?                   @relation(fields: [parkId], references: [id], onDelete: SetNull)
+  User                    User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
   VehicleConfiguration    VehicleConfiguration?
   VehicleKPI              VehicleKPI[]
   daily_kpi               daily_kpi[]
@@ -1555,7 +1555,7 @@ model VehicleConfiguration {
   k4                  Float?    @default(1.1)
   firmwareVersion     String?
   calibrationDate     DateTime?
-  Vehicle             Vehicle   @relation(fields: [vehicleId], references: [id])
+  Vehicle             Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 }
 
 model VehicleKPI {
@@ -1570,7 +1570,7 @@ model VehicleKPI {
   timeInWorkshop   Int
   createdAt        DateTime @default(now())
   updatedAt        DateTime
-  Vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
+  Vehicle          Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, date], map: "uq_VehicleKPI_vehicleId_date")
   @@index([vehicleId], map: "idx_VehicleKPI_vehicleId")
@@ -1589,8 +1589,8 @@ model Zone {
   Event            Event[]
   GeofenceRule     GeofenceRule[]
   Session          Session[]
-  Organization     Organization   @relation(fields: [organizationId], references: [id])
-  Park             Park?          @relation(fields: [parkId], references: [id])
+  Organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Park             Park?          @relation(fields: [parkId], references: [id], onDelete: SetNull)
   ZoneAudit        ZoneAudit[]
 
   @@index([organizationId], map: "idx_Zone_organizationId")
@@ -1600,13 +1600,13 @@ model Zone {
 model ZoneAudit {
   id         String   @id @default(dbgenerated("gen_random_uuid()"))
   zoneId     String
-  userId     String
+  userId     String?
   timestamp  DateTime @default(now())
   changeType String
   oldValue   Json?
   newValue   Json?
-  User       User     @relation(fields: [userId], references: [id])
-  Zone       Zone     @relation(fields: [zoneId], references: [id])
+  User       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  Zone       Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
 
   @@index([userId], map: "idx_ZoneAudit_userId")
   @@index([zoneId], map: "idx_ZoneAudit_zoneId")
@@ -1657,7 +1657,7 @@ model case_studies {
   created_at          DateTime?             @default(now()) @db.Timestamp(6)
   updated_at          DateTime?             @default(now()) @db.Timestamp(6)
   correct_answers     Json?
-  User                User?                 @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  User                User?                 @relation(fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
   Organization        Organization          @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   Session             Session?              @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   conductor_exercises conductor_exercises[]
@@ -1689,8 +1689,8 @@ model daily_kpi {
   clave5Minutes        Int          @default(0)
   createdAt            DateTime     @default(now())
   updatedAt            DateTime
-  Organization         Organization @relation(fields: [organizationId], references: [id])
-  Vehicle              Vehicle      @relation(fields: [vehicleId], references: [id])
+  Organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle              Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, date])
   @@index([date])
@@ -1738,7 +1738,7 @@ model error_events {
 model evaluations {
   id                  String               @id @default(dbgenerated("(gen_random_uuid())::text"))
   session_id          String
-  instructor_id       String
+  instructor_id       String?
   conductor_id        String?
   conductor_name      String?              @db.VarChar(200)
   score               Int
@@ -1756,8 +1756,8 @@ model evaluations {
   created_at          DateTime?            @default(now()) @db.Timestamp(6)
   updated_at          DateTime?            @default(now()) @db.Timestamp(6)
   exercise_id         String?
-  conductor_exercises conductor_exercises? @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
-  User                User                 @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
+  conductor_exercises conductor_exercises? @relation(fields: [exercise_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  User                User?                @relation(fields: [instructor_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
   Organization        Organization         @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   Session             Session              @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1948,9 +1948,9 @@ model SpeedViolation {
   speedQuality                        String?      @db.VarChar(10)
   valhallaRoadClass                   String?
   durationConsecutiveIntervalsSeconds Int?
-  Organization                        Organization @relation(fields: [organizationId], references: [id])
+  Organization                        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Session                             Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle                             Vehicle      @relation(fields: [vehicleId], references: [id])
+  Vehicle                             Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, violationType, timestamp(sort: Desc)], map: "idx_speed_org_type_time")
   @@index([sessionId], map: "idx_speed_violations_session")
@@ -1988,7 +1988,7 @@ model stability_events {
   lensId             String?
   Evidence           Evidence[]
   Session            Session                   @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
-  Lens               Lens?                     @relation(fields: [lensId], references: [id], map: "stability_events_lensId_fkey")
+  Lens               Lens?                     @relation(fields: [lensId], references: [id], onDelete: SetNull, map: "stability_events_lensId_fkey")
 
   @@unique([session_id, dedupeKey], map: "unique_event_per_session_dedup")
   @@index([dedupeKey], map: "idx_stability_events_dedupekey")
@@ -2043,8 +2043,8 @@ model conductor_exercises {
   updated_at        DateTime?     @default(now()) @db.Timestamp(6)
   case_studies      case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_exercises_case_study_id_fkey")
   Organization      Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_exercises_organization_id_fkey")
-  User_reviewed_by  User?         @relation("conductor_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onUpdate: NoAction, map: "student_exercises_reviewed_by_fkey")
-  User_conductor_id User?         @relation("conductor_exercises_conductor_idToUser", fields: [conductor_id], references: [id], onUpdate: NoAction, map: "student_exercises_student_id_fkey")
+  User_reviewed_by  User?         @relation("conductor_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "student_exercises_reviewed_by_fkey")
+  User_conductor_id User?         @relation("conductor_exercises_conductor_idToUser", fields: [conductor_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "student_exercises_student_id_fkey")
   evaluations       evaluations[]
 
   @@index([case_study_id], map: "idx_conductor_exercises_case")
@@ -2102,7 +2102,7 @@ model conductores {
   Session            Session[]
   conductor_badges   conductor_badges[]
   conductor_progress conductor_progress?
-  User               User?               @relation(fields: [instructor_id], references: [id], onUpdate: NoAction, map: "students_instructor_id_fkey")
+  User               User?               @relation(fields: [instructor_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "students_instructor_id_fkey")
   Organization       Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "students_organization_id_fkey")
 
   @@index([instructor_id], map: "idx_conductores_instructor")
@@ -2476,7 +2476,7 @@ model SessionEvaluation {
   overrideReason   String?
 
   trainingSession  TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
-  overriddenByUser TrainingUser?   @relation("SessionEvaluationOverride", fields: [overriddenBy], references: [id])
+  overriddenByUser TrainingUser?   @relation("SessionEvaluationOverride", fields: [overriddenBy], references: [id], onDelete: SetNull)
 
   createdAt        DateTime @default(now())
 
