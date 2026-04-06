@@ -1,26 +1,21 @@
 /**
- * Servicio de cálculo de KPIs
- * 
+ * Servicio de cálculo de KPIs — LEGACY (usado por PDFExportController)
+ *
+ * @deprecated Este módulo calcula KPIs desde mediciones raw con queries pesados.
+ * El sistema AdvancedKPICalculationService ya precomputa estos datos en la ingesta.
+ *
+ * MIGRACIÓN PENDIENTE:
+ * - PDFExportController.ts usa calcularKPIsCompletos() para generar reportes PDF
+ * - El output shape es muy específico (states, activity, stability, quality, etc.)
+ * - Para migrar: leer de advancedVehicleKPI + formatear al shape esperado por PDFs
+ * - Mantener hasta que el sistema de PDF lea de advancedVehicleKPI directamente
+ *
+ * Consumidores:
+ * - controllers/PDFExportController.ts → calcularKPIsCompletos()
+ * - scripts/analisis-profundo-doback028-octubre.ts (script de análisis)
+ *
  * Calcula KPIs basándose en análisis de 93 archivos reales (sin estimaciones arbitrarias).
- * 
- * Validaciones y optimizaciones:
- * - Distancia: Fórmula Haversine (precisa para coordenadas geográficas)
- * - Velocidades: Filtradas > 200 km/h (datos corruptos GPS)
- * - GPS sin datos: Retorna estructura válida con alert 'SIN_GPS'
- * - Alertas automáticas: GPS < 30% → CRITICAL, 30-50% → WARNING
- * - Performance: Cache + cálculos paralelos (~25s para 62 sesiones)
- * 
- * KPIs calculados:
- * 1. Kilómetros recorridos (Haversine + interpolación inteligente)
- * 2. Tiempo rotativo ON/OFF
- * 3. Índice estabilidad (SI promedio)
- * 4. Horas de conducción
- * 5. Claves operacionales (0-5)
- * 6. Disponibilidad
- * 
- * Casos verificados:
- * - DOBACK028: 62 sesiones → ~25s (cache + paralelo)
- * - DOBACK026: Sin GPS → fallback con alert
+ * Cache + cálculos paralelos (~25s para 62 sesiones)
  */
 
 // import { prisma } from '../config/prisma'; // Comentado para usar importación dinámica

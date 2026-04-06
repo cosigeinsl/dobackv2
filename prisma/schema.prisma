@@ -826,6 +826,10 @@ model Organization {
   GpsMeasurement        GpsMeasurement[]
   StabilityMeasurement  StabilityMeasurement[]
   RotativoMeasurement   RotativoMeasurement[]
+  DeliverableVehicle    DeliverableVehicle[]
+  DailyReview           DailyReview[]
+  Incident              Incident[]
+  WeeklyReport          WeeklyReport[]
 }
 
 model ObservabilitySettings {
@@ -2565,4 +2569,111 @@ enum EventSnapshotTrigger {
   MANUAL_REPROCESS
   ADMIN_OVERRIDE
   SYSTEM_MIGRATION
+}
+
+enum DeliverableStatus {
+  OK
+  REVISAR
+  ERROR
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+model DeliverableVehicle {
+  id              String   @id @default(dbgenerated("gen_random_uuid()"))
+  name            String
+  licensePlate    String
+  identifier     String
+  organizationId String
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  Organization    Organization         @relation(fields: [organizationId], references: [id])
+  dailyReviews    DailyReview[]
+  incidents       Incident[]
+
+  @@unique([identifier, organizationId])
+  @@index([organizationId])
+  @@index([active])
+}
+
+model DailyReview {
+  id               String            @id @default(dbgenerated("gen_random_uuid()"))
+  reviewDate        DateTime          @db.Date
+  vehicleId         String
+  fileUploaded      DeliverableStatus @default(REVISAR)
+  fileSizeStatus    DeliverableStatus @default(REVISAR)
+  stabilityStatus   DeliverableStatus @default(REVISAR)
+  eventsStatus      DeliverableStatus @default(REVISAR)
+  gpsStatus         DeliverableStatus @default(REVISAR)
+  rotativeStatus    DeliverableStatus @default(REVISAR)
+  canStatus         DeliverableStatus @default(REVISAR)
+  overallStatus     DeliverableStatus @default(REVISAR)
+  incidentsText     String?
+  actionsText       String?
+  reviewedBy        String?
+  reviewedAt        DateTime?
+  organizationId    String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  DeliverableVehicle DeliverableVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, reviewDate])
+  @@index([organizationId, reviewDate])
+  @@index([vehicleId])
+  @@index([overallStatus])
+}
+
+model Incident {
+  id              String          @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId        String
+  date            DateTime         @db.Date
+  severity        IncidentSeverity
+  description     String
+  action          String?
+  status          IncidentStatus   @default(OPEN)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  closedAt        DateTime?
+  closedBy        String?
+  organizationId  String
+  DeliverableVehicle DeliverableVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, date])
+  @@index([vehicleId])
+  @@index([status])
+  @@index([severity])
+}
+
+model WeeklyReport {
+  id              String   @id @default(dbgenerated("gen_random_uuid()"))
+  weekStartDate   DateTime @db.Date
+  weekEndDate     DateTime @db.Date
+  workSummary     String
+  incidentsSummary String
+  openIncidents   String
+  workPlan        String
+  generatedBy     String?
+  generatedAt     DateTime @default(now())
+  organizationId  String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  Organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, weekStartDate])
+  @@index([organizationId])
+  @@index([weekStartDate])
 }

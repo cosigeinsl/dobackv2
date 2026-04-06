@@ -116,7 +116,11 @@ router.use('/eventos', authenticate, requireOrg, gestorDeEventosRouter);
 // ============================================================================
 router.use('/vehicles', authenticate, requireOrg, vehiclesRoutes);
 
+// RUTAS DE ENTREGABLES (control diario/semanal)
 // ============================================================================
+import deliverablesRoutes from './deliverables';
+router.use('/deliverables', authenticate, requireOrg, deliverablesRoutes);
+
 // RUTAS DE LENS (umbrales de detección — versionado con audit trail)
 // ============================================================================
 import lensRoutes from './lens';
