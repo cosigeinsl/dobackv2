@@ -23,14 +23,16 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
-import { API_CONFIG } from '../config/api';
-import { t } from "../i18n";
-import { apiService } from '../services/api';
 
 const CATEGORIES = ['Todos', 'Estabilidad', 'Seguridad', 'Mecánica'];
 
 const KnowledgeBase: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const [selectedCategory, setSelectedCategory] = useState('Todos');
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
     const [documents, setDocuments] = useState<any[]>([]);

@@ -30,6 +30,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
@@ -67,6 +69,9 @@ interface ComparisonData {
 }
 
 export const DataConsistencyChecker: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const { user: _user } = useAuth();
     const { vehicles } = useGlobalFilters();
 
@@ -322,7 +327,7 @@ export const DataConsistencyChecker: React.FC = () => {
 
     return (
         <Box sx={{ p: 3 }}>
-            <Typography variant="h4" gutterBottom>
+            <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
                 🔍 Verificador de Consistencia de Datos
             </Typography>
             <Typography variant="body2" color="text.secondary" gutterBottom>

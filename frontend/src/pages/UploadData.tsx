@@ -23,6 +23,8 @@ import { styled } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import BackButton from '../components/BackButton';
 import MassUpload from '../components/MassUpload';
@@ -141,6 +143,10 @@ const LinearProgress = ({ value }: { value: number }) => (
 );
 
 const UploadData = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+    
     const [activeStep, setActiveStep] = useState(0);
     const [selectedTab, setSelectedTab] = useState(0);
     const [uploadType, setUploadType] = useState<DataTypeValue>('stability');

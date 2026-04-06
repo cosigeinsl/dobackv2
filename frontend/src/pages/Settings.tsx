@@ -25,6 +25,7 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useState } from 'react';
 import BackButton from '../components/BackButton';
 import { t } from "../i18n";
@@ -81,7 +82,9 @@ const defaultFormValues: FormValues = {
 };
 
 const Settings = () => {
-    const _theme = useTheme();
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const [tabValue, setTabValue] = useState(0);
     const [formValues, setFormValues] = useState<FormValues>(defaultFormValues);
     const [loading, setLoading] = useState(true);
@@ -165,7 +168,7 @@ const Settings = () => {
                 <Alert severity="error" onClose={() => setSaveError(null)}>{saveError}</Alert>
             </Snackbar>
             <BackButton sx={{ mb: 2 }} />
-            <Typography variant="h4" gutterBottom fontWeight="bold">
+            <Typography variant={isMobile ? "h5" : "h4"} gutterBottom fontWeight="bold">
                 {t('configuracion')}</Typography>
             {loading && (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>

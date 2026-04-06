@@ -27,84 +27,15 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
 
-interface SystemStatus {
-    timestamp: string;
-    services: {
-        backend: ServiceStatus;
-        database: ServiceStatus;
-        cronJobs: ServiceStatus;
-    };
-    statistics: {
-        users: UserStatistics;
-        alerts: AlertStatistics;
-        reports: ReportStatistics;
-    };
-    performance: {
-        uptime: number;
-        cpu: CpuInfo;
-        memory: MemoryInfo;
-        responseTime: number;
-    };
-    logs: RecentLog[];
-}
-
-interface ServiceStatus {
-    status: 'healthy' | 'degraded' | 'down';
-    message: string;
-    lastCheck: string;
-}
-
-interface UserStatistics {
-    total: number;
-    byRole: {
-        ADMIN: number;
-        MANAGER: number;
-        OPERATOR: number;
-        VIEWER: number;
-    };
-    activeToday: number;
-}
-
-interface AlertStatistics {
-    total: number;
-    pending: number;
-    resolved: number;
-    ignored: number;
-    critical: number;
-}
-
-interface ReportStatistics {
-    total: number;
-    active: number;
-    executedToday: number;
-    scheduled: number;
-}
-
-interface CpuInfo {
-    model: string;
-    cores: number;
-    usage: number;
-}
-
-interface MemoryInfo {
-    total: number;
-    free: number;
-    used: number;
-    usagePercentage: number;
-}
-
-interface RecentLog {
-    timestamp: string;
-    level: string;
-    message: string;
-    category?: string;
-}
-
 const SystemStatusPage: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const { isAdmin } = usePermissions();
     const [status, setStatus] = useState<SystemStatus | null>(null);
     const [loading, setLoading] = useState(true);
@@ -219,7 +150,7 @@ const SystemStatusPage: React.FC = () => {
         <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
             {/* Header */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                <Typography variant="h4" component="h1">
+                <Typography variant={isMobile ? "h5" : "h4"} component="h1">
                     📊 Estado del Sistema
                 </Typography>
                 <Box>

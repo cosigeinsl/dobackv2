@@ -28,6 +28,7 @@ import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { SelectChangeEvent } from '@mui/material/Select';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -83,6 +84,7 @@ interface OptimizationSuggestion {
 
 const RouteAnalysis: React.FC = () => {
     const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const navigate = useNavigate();
 
     // Estados

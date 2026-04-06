@@ -3,6 +3,8 @@ import EmailIcon from '@mui/icons-material/Email';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import React from 'react';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
 
@@ -15,6 +17,9 @@ import AutomatedReportsManagement from '../components/admin/AutomatedReportsMana
  * Accesible desde el menú de usuario → "Reportes Automatizados"
  */
 const AutomatedReportsPage: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     // Logs de debug solo en desarrollo
     if (process.env.NODE_ENV === 'development') {
         logger.info('🚀 AutomatedReportsPage se está renderizando');

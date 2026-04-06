@@ -3,6 +3,8 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmergencyModulesStatus } from '../components/emergency/EmergencyModulesStatus';
@@ -11,6 +13,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
 
 const EmergencyModules: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const navigate = useNavigate();
     const { isAuthenticated } = useAuth();
 

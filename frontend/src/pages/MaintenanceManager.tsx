@@ -43,6 +43,8 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { es } from 'date-fns/locale';
@@ -125,6 +127,9 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const MaintenanceManager: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const _navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(0);
 
@@ -378,7 +383,7 @@ const MaintenanceManager: React.FC = () => {
             <Container maxWidth="xl" sx={{ py: 4 }}>
                 {/* Header */}
                 <Box sx={{ mb: 4 }}>
-                    <Typography variant="h4" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
+                    <Typography variant={isMobile ? "h5" : "h4"} component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
                         <BuildIcon sx={{ mr: 2, fontSize: 40 }} />
                         Gestión de Mantenimiento - Bomberos Madrid
                     </Typography>

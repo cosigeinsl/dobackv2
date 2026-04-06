@@ -50,6 +50,8 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppMode } from '../contexts/AppModeContext';
@@ -123,6 +125,10 @@ function sliceProcessingRecentItems(payload: unknown, limit: number): Processing
 }
 
 const Perfil = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+    
     const { user, logout, switchRole, refreshProfile } = useAuth();
     const { viewMode: orgViewMode, anonymize: orgAnonymize, organizationId } = useAppMode();
     const navigate = useNavigate();

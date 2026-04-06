@@ -1,4 +1,4 @@
-import { Card, CardContent, CircularProgress, Grid } from '@mui/material';
+import { Card, CardContent, CircularProgress, Grid, useMediaQuery, useTheme } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
@@ -22,10 +22,16 @@ interface TrendsData {
 const CHART_COLORS = ['#1890ff', '#52c41a', '#722ed1', '#fa8c16', '#eb2f96'];
 
 const Analytics: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+  
   const [data, setData] = useState<TrendsData['timeSeries']>([]);
   const [summary, setSummary] = useState<TrendsData['summary']>({ ltr: 0.5, ssf: 0.5, drs: 0.5 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const chartHeight = isMobile ? 250 : isTablet ? 350 : 400;
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +94,7 @@ const Analytics: React.FC = () => {
               ) : (
                 <>
                   {data.length > 0 && (
-                    <ResponsiveContainer width="100%" height={400}>
+                    <ResponsiveContainer width="100%" height={chartHeight}>
                       <LineChart data={chartData} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="date" name="Fecha" />

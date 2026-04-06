@@ -18,6 +18,8 @@ import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { GeofenceEventsTable } from '../components/geofences/GeofenceEventsTable';
 import { GeofenceFilters } from '../components/geofences/GeofenceFilters';
@@ -95,6 +97,9 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const GeofencesManager: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const [activeTab, setActiveTab] = useState(0);
     const helpers = useGeofenceHelpers();
 

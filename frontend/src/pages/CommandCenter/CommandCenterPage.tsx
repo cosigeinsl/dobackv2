@@ -8,8 +8,13 @@ import { logger } from '../../utils/logger';
 import { FleetMap } from './FleetMap';
 import { FleetOverviewCards } from './FleetOverviewCards';
 import { VehicleListSidebar } from './VehicleListSidebar';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 
 const CommandCenterPage: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    
     // WebSocket lifecycle
     useCommandCenterWS();
 

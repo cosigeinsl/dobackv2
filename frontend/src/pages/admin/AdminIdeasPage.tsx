@@ -13,6 +13,8 @@ import ListItem from '@mui/material/ListItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React from 'react';
 
 interface IdeaItem {
@@ -44,6 +46,9 @@ const IDEAS_INICIALES: IdeaItem[] = [
 ];
 
 const AdminIdeasPage: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const getStatusLabel = (status: IdeaItem['status']) => {
         switch (status) {
             case 'en-progreso':

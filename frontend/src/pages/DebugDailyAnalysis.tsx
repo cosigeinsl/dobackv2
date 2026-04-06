@@ -51,6 +51,8 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import 'leaflet/dist/leaflet.css';
 import React, { lazy, Suspense, useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
@@ -380,6 +382,10 @@ interface DebugMetrics {
 
 
 const DebugDailyAnalysis: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+    
     const { user } = useAuth();
     const [files, setFiles] = useState<FileInfo[]>([]);
     const [analyzing, setAnalyzing] = useState(false);

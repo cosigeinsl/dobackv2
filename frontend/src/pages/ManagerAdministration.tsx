@@ -41,6 +41,8 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import useTheme from '@mui/material/styles';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { GeofencesManagement } from '../components/admin/GeofencesManagement';
@@ -95,10 +97,14 @@ interface ManagerUser {
 }
 
 const ManagerAdministration: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
+    
     const { user } = useAuth();
     const { anonymize } = useAppMode();
     const { isManager } = usePermissions();
-    const [activeTab, setActiveTab] = useState(0);
+    const [activeTab, setActiveTab] = useState(isMobile ? 0 : 0);
 
     // Estado para perfil
     const [profile, setProfile] = useState({
@@ -341,7 +347,7 @@ const ManagerAdministration: React.FC = () => {
         <FilteredPageWrapper>
             <Container maxWidth="xl">
                 <Box sx={{ py: 3 }}>
-                    <Typography variant="h4" gutterBottom>
+                    <Typography variant={isMobile ? "h5" : "h4"} gutterBottom>
                         ⚙️ Administración
                     </Typography>
                     <Typography variant="body1" color="textSecondary" sx={{ mb: 3 }}>

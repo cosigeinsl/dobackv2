@@ -39,6 +39,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
@@ -84,6 +86,9 @@ interface VehicleSummary {
 }
 
 const DailyIngestionSummary: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const { user } = useAuth();
     const [summary, setSummary] = useState<DailySummary | null>(null);
     const [loading, setLoading] = useState(true);

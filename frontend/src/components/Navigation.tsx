@@ -265,7 +265,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <OperationsIcon fontSize="small" />,
             // ✅ SOLO ADMIN (MANAGERS no tienen acceso)
             allowedRoles: [UserRole.ADMIN],
-            requiredPermission: Permission.OPERATIONS_VIEW,
         },
         {
             text: 'Reportes',
@@ -273,7 +272,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <ReportIcon fontSize="small" />,
             // ✅ SOLO ADMIN (MANAGERS no tienen acceso)
             allowedRoles: [UserRole.ADMIN],
-            requiredPermission: Permission.REPORTS_VIEW,
         },
         {
             text: 'Alertas',
@@ -303,7 +301,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <AdminIcon fontSize="small" />,
             // ✅ SOLO ADMIN
             allowedRoles: [UserRole.ADMIN],
-            requiredPermission: Permission.SYSTEM_VIEW_CONFIG,
         },
         {
             text: 'Base de Conocimiento',
@@ -311,7 +308,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <KnowledgeIcon fontSize="small" />,
             // ✅ SOLO ADMIN
             allowedRoles: [UserRole.ADMIN],
-            requiredPermission: Permission.KNOWLEDGE_BASE_VIEW,
         },
         {
             text: 'Mi Cuenta',
@@ -517,11 +513,12 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             title: 'Operaciones',
             icon: <OperationsIcon fontSize="small" />,
             items: [
-                { text: 'Operaciones', path: '/operations', icon: <OperationsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.OPERATIONS_VIEW },
-                { text: '  → Eventos', path: '/operations/eventos', icon: <EventIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.OPERATIONS_VIEW },
-                { text: '  → Alertas', path: '/operations/alertas', icon: <BellIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.ALERTS_VIEW },
+                { text: 'Operaciones', path: '/operations', icon: <OperationsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: '  → Eventos', path: '/operations/eventos', icon: <EventIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: '  → Alertas', path: '/operations/alertas', icon: <BellIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: '  → Mantenimiento', path: '/operations/mantenimiento', icon: <MaintenanceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: '  → Estado Ingesta', path: '/operations/ingestion', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Control Entregables', path: '/entregables', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Análisis de rutas', path: '/route-analysis', icon: <RouteAnalysisIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
@@ -558,9 +555,9 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <AdminIcon fontSize="small" />,
             items: [
                 { text: 'Administración', path: '/administration', icon: <ManagementIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Config. Sistema', path: '/admin', icon: <AdminIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.SYSTEM_VIEW_CONFIG },
+                { text: 'Config. Sistema', path: '/admin', icon: <AdminIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Observabilidad', path: '/observability', icon: <ObservabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Base de Conocimiento', path: '/knowledge-base', icon: <KnowledgeIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.KNOWLEDGE_BASE_VIEW },
+                { text: 'Base de Conocimiento', path: '/knowledge-base', icon: <KnowledgeIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Diagnósticos', path: '/diagnostics', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Estado del sistema', path: '/system-status', icon: <SystemStatusIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
@@ -643,25 +640,40 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     // M3-4: Menú ADMIN — exactamente 6 bloques MVP (Vehículos, Geofences, Usuarios/Org, Ingesta, Diagnóstico, Reportes)
     const adminMenuMvpCategories: NavCategory[] = useMemo(() => [
         {
+            id: 'centro-control', title: 'Centro de Control', icon: <DashboardIcon fontSize="small" />, items: [
+                { text: 'Centro de Mando', path: '/command-center', icon: <DashboardIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Panel de Control', path: '/dashboard', icon: <DashboardIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Gestión de Datos', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
             id: 'vehiculos', title: 'Vehículos', icon: <VehiclesIcon fontSize="small" />, items: [
                 { text: 'Vehículos', path: '/vehicles', icon: <VehiclesIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
             id: 'geofences', title: 'Geofences', icon: <GeofenceIcon fontSize="small" />, items: [
-                { text: 'Geocercas', path: '/geofences', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.GEOFENCES_VIEW },
+                { text: 'Geocercas', path: '/geofences', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
             id: 'usuarios-org', title: 'Usuarios/Org', icon: <ManagementIcon fontSize="small" />, items: [
                 { text: 'Administración', path: '/administration', icon: <ManagementIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Config. Sistema', path: '/admin', icon: <AdminIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
             id: 'ingesta', title: 'Ingesta', icon: <CloudUploadIcon fontSize="small" />, items: [
-                { text: 'Subir Archivos', path: '/upload', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.SESSIONS_UPLOAD },
-                { text: 'Ingesta Automática', path: '/ingestion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER], requiredPermission: Permission.SESSIONS_UPLOAD },
-                { text: 'Gestión de Datos', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Subir Archivos', path: '/upload', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Ingesta Automática', path: '/ingestion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
+            ]
+        },
+        {
+            id: 'operaciones', title: 'Operaciones', icon: <OperationsIcon fontSize="small" />, items: [
+                { text: 'Operaciones', path: '/operations', icon: <OperationsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Alertas', path: '/alerts', icon: <BellIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Reportes', path: '/reports', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Analytics', path: '/analytics', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
@@ -669,13 +681,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Diagnósticos', path: '/diagnostics', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Observabilidad', path: '/observability', icon: <ObservabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Estado del sistema', path: '/system-status', icon: <SystemStatusIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Panel de Operaciones', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-            ]
-        },
-        {
-            id: 'reportes', title: 'Reportes', icon: <ReportIcon fontSize="small" />, items: [
-                { text: 'Reportes', path: '/reports', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
-                { text: 'Analytics', path: '/analytics', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
     ], []);
@@ -695,8 +700,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             .filter(cat => cat.items.length > 0);
     }, [isAdmin, adminMenuMvpCategories, user?.role, hasPermission]);
 
-    // Solo CMadrid ADMIN ve menú categorizado completo; Demo/Formación siempre menú simplificado
-    const useCategorizedMenu = isAdmin && !isDemoOrFormacionOrg && filteredNavCategories.length > 0;
+    // ✅ Menú ADMIN siempre visible (CMadrid)
+    const useCategorizedMenu = isAdmin;
 
     // Para ADMIN: en barra solo Inicio + Panel + Menú (el resto va dentro del dropdown "Menú")
     const barCategories = useMemo(() => {

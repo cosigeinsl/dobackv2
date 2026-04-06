@@ -34,6 +34,7 @@ const UnifiedAI = lazy(() => import('./pages/UnifiedAI'));
 const _UnifiedReports = lazy(() => import('./pages/UnifiedReports'));
 const UnifiedAdmin = lazy(() => import('./pages/UnifiedAdmin'));
 const UnifiedOperations = lazy(() => import('./pages/UnifiedOperations'));
+const DeliverablesDashboard = lazy(() => import('./pages/DeliverablesDashboard'));
 const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
@@ -872,6 +873,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <CommandCenterPage />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/entregables" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <DeliverablesDashboard />
                         </Suspense>
                     </ProtectedRoute>
                 } />

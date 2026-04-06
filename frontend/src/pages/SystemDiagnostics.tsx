@@ -15,6 +15,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useState } from 'react';
 
 interface DiagnosticResult {
@@ -44,6 +46,9 @@ interface KPIData {
 }
 
 const SystemDiagnostics: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    
     const { user } = useAuth();
     const organizationId = getOrganizationId(user?.organizationId);
     const [filtersResult, setFiltersResult] = useState<string>('');
