@@ -1,6 +1,7 @@
 import { createServer } from 'http';
 import { app } from './config/server';
 import { initializeCronJobs, stopAllCronJobs } from './cron';
+import { initDailyProcessingService, stopDailyProcessingService } from './scripts/init-daily-processing';
 import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
 import { commandCenterService } from './services/CommandCenterService';
@@ -46,6 +47,19 @@ const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, async () => {
     logger.info(`🚀 Servidor iniciado en ${HOST}:${PORT}`);
     initializeCronJobs();
+
+    // LEGACY: DailyProcessingService está hardcodeado a la org "CMadrid" y a
+    // un path del filesystem fijo (`backend/data/datosDoback/CMadrid`). Usa
+    // IndependentDataProcessor (legacy), no UnifiedFileProcessorV2. Si la org
+    // o el path no existen, sale silenciosamente con un warn. Wire-up
+    // intencional para activar el sistema existente sin reescribir; el cron
+    // moderno (cron/index.ts cada 6h) ya cubre la ingesta general.
+    // TODO(pipeline-audit): hacerlo multi-tenant o eliminar a favor de cron general.
+    initDailyProcessingService().catch((err) => {
+        logger.warn('DailyProcessingService no se pudo iniciar (legacy, no bloqueante)', {
+            error: err instanceof Error ? err.message : String(err)
+        });
+    });
 
     // Start Command Center (GPS pipeline + Redis subscriptions)
     commandCenterService.start().catch((err) => {
@@ -118,6 +132,11 @@ async function gracefulShutdown(signal: string) {
 
     // 2. Stop cron jobs so no new work is scheduled
     stopAllCronJobs();
+    await stopDailyProcessingService().catch((err) => {
+        logger.warn('Error deteniendo DailyProcessingService (no bloqueante)', {
+            error: err instanceof Error ? err.message : String(err)
+        });
+    });
 
     // 3. Close BullMQ workers so in-flight jobs finish and queues drain
     await Promise.all([

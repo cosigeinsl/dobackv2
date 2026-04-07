@@ -25,12 +25,35 @@ interface SmokeFile {
 
 async function pickSmokeOrgAndVehicle(): Promise<{ orgId: string; vehicleId: string } | null> {
     // Buscamos cualquier vehicle activo de cualquier org para no inventar IDs.
-    const vehicle = await prisma.vehicle.findFirst({
+    const existing = await prisma.vehicle.findFirst({
         where: { active: true },
         select: { id: true, organizationId: true, identifier: true, name: true }
     });
-    if (!vehicle) return null;
-    return { orgId: vehicle.organizationId, vehicleId: vehicle.id };
+    if (existing) {
+        return { orgId: existing.organizationId, vehicleId: existing.id };
+    }
+
+    // Si no hay vehicles, intentamos crear uno mínimo en cualquier org existente.
+    const org = await prisma.organization.findFirst({ select: { id: true, name: true } });
+    if (!org) return null;
+
+    const stamp = Date.now().toString(36);
+    const created = await prisma.vehicle.create({
+        data: {
+            name: `SMOKE-${stamp}`,
+            model: 'SmokeTest',
+            licensePlate: `SMOKE-${stamp}`,
+            identifier: `SMOKE${stamp.toUpperCase()}`,
+            organizationId: org.id,
+            type: 'FIRE_TRUCK',
+            status: 'ACTIVE',
+            active: true,
+            updatedAt: new Date()
+        },
+        select: { id: true, organizationId: true }
+    });
+    console.log(`▶ No había vehicles, creado smoke vehicle: ${created.id} en org ${org.name}`);
+    return { orgId: created.organizationId, vehicleId: created.id };
 }
 
 async function main() {
