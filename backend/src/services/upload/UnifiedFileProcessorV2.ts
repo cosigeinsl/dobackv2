@@ -38,6 +38,9 @@ import {
     actualizarEstadoVehiculo,
     generarPuntosGPSInferidos
 } from './ProcessorVehicleState';
+import { ProcessingTrackingService } from '../ProcessingTrackingService';
+
+type TrackedFileType = 'CAN' | 'ESTABILIDAD' | 'GPS' | 'ROTATIVO';
 
 /**
  * Genera un UUID determinístico a partir de un string
@@ -127,6 +130,7 @@ interface GrupoArchivos {
 
 export class UnifiedFileProcessorV2 {
     private vehicleStates: Record<string, VehicleStateInfo> = {};
+    private trackingService = new ProcessingTrackingService();
 
     /**
      * Procesa un conjunto de archivos (entrada principal)
@@ -528,6 +532,65 @@ export class UnifiedFileProcessorV2 {
             organizationId
         );
 
+        // PIPELINE TRACKING: registrar inicio de procesamiento por cada archivo del grupo.
+        // Cada archivo del grupo recibe su propio ProcessingEvent. Los updates de fase
+        // se aplican a TODOS los eventos del grupo (las fases son compartidas en este flujo).
+        const groupStartedAt = Date.now();
+        const trackingEventIds = new Map<TrackedFileType, string>();
+        const filesPresent: Array<{ type: TrackedFileType; bufferKey: 'estabilidad' | 'gps' | 'rotativo' | 'can' }> = [
+            { type: 'ESTABILIDAD', bufferKey: 'estabilidad' },
+            { type: 'GPS', bufferKey: 'gps' },
+            { type: 'ROTATIVO', bufferKey: 'rotativo' },
+            { type: 'CAN', bufferKey: 'can' }
+        ];
+        for (const { type, bufferKey } of filesPresent) {
+            if (!grupo.archivos[bufferKey]) continue;
+            try {
+                const fileName = `${type}_${grupo.vehiculo}_${grupo.fecha}.txt`;
+                const eventId = await this.trackingService.startProcessing({
+                    fileName,
+                    filePath: `upload://${organizationId}/${grupo.vehiculo}/${grupo.fecha}/${type}.txt`,
+                    fileType: type,
+                    vehicleId,
+                    organizationId,
+                    metadata: {
+                        step: 'ingestion',
+                        groupKey: `${grupo.vehiculo}_${grupo.fecha}`,
+                        userId
+                    }
+                });
+                trackingEventIds.set(type, eventId);
+            } catch (trackingErr) {
+                // Tracking nunca debe romper el pipeline real.
+                logger.warn('pipeline.tracking.start_failed', {
+                    fileType: type,
+                    vehicleId,
+                    organizationId,
+                    error: trackingErr instanceof Error ? trackingErr.message : String(trackingErr)
+                });
+            }
+        }
+
+        // Helper interno: actualiza el progreso de TODOS los eventos del grupo con
+        // un step name + metadata de la fase actual. Tracking-failures son no-bloqueantes.
+        const trackStep = async (
+            step: 'validation' | 'processing.parsing' | 'processing.correlation' | 'result',
+            metadata: Record<string, unknown> = {}
+        ): Promise<void> => {
+            for (const eventId of trackingEventIds.values()) {
+                try {
+                    await this.trackingService.updateProgress(eventId, 0, { step, ...metadata });
+                } catch (trackingErr) {
+                    logger.warn('pipeline.tracking.update_failed', {
+                        eventId,
+                        step,
+                        error: trackingErr instanceof Error ? trackingErr.message : String(trackingErr)
+                    });
+                }
+            }
+        };
+
+        try {
         // PASO 3.2: Detectar sesiones en cada archivo usando parsers robustos
         // #region agent log - Session detection start
         debugLogBefore(
@@ -593,6 +656,12 @@ export class UnifiedFileProcessorV2 {
         );
         // #endregion
 
+        await trackStep('processing.parsing', {
+            estSessionsCount: estSessions.length,
+            gpsSessionsCount: gpsSessions.length,
+            rotSessionsCount: rotSessions.length
+        });
+
         // PASO 3.3: Correlacionar sesiones temporalmente
         // #region agent log - Temporal correlation start
         debugLogBefore(
@@ -628,6 +697,11 @@ export class UnifiedFileProcessorV2 {
         );
         // #endregion
 
+        await trackStep('processing.correlation', {
+            correlatedSessionsCount: correlationResult.correlatedSessions.length,
+            rejectedSessionsCount: (correlationResult as { rejectedSessions?: unknown[] }).rejectedSessions?.length || 0
+        });
+
         // PASO 3.4: Validar sesiones
         // #region agent log - Session validation start
         debugLogBefore(
@@ -654,6 +728,11 @@ export class UnifiedFileProcessorV2 {
             'F'
         );
         // #endregion
+
+        await trackStep('validation', {
+            validSessionsCount: validationResult.validSessions.length,
+            invalidSessionsCount: validationResult.invalidSessions.length
+        });
 
         // ✅ Aplicar filtros de configuración
         if (config) {
@@ -1060,7 +1139,7 @@ export class UnifiedFileProcessorV2 {
             });
         }
 
-        return {
+        const groupResult: ProcessingResult = {
             filesProcessed: [
                 grupo.archivos.estabilidad,
                 grupo.archivos.gps,
@@ -1086,6 +1165,53 @@ export class UnifiedFileProcessorV2 {
             ],
             warnings: correlationResult.warnings
         };
+
+        // PIPELINE TRACKING: marcar todos los eventos del grupo como COMPLETED.
+        const groupProcessingTime = Date.now() - groupStartedAt;
+        const completeMetadata = {
+            step: 'result',
+            sesionesCreadas: sesionesCreadasCount,
+            sesionesOmitidas: validationResult.invalidSessions.length,
+            sesionesRechazadasPorFiltro,
+            sessionIds,
+            problemasCount: groupResult.problemas.length,
+            warningsCount: (groupResult.warnings || []).length
+        };
+        for (const eventId of trackingEventIds.values()) {
+            try {
+                await this.trackingService.completeProcessing(
+                    eventId,
+                    estadisticas.totalMediciones,
+                    groupProcessingTime,
+                    completeMetadata
+                );
+            } catch (trackingErr) {
+                logger.warn('pipeline.tracking.complete_failed', {
+                    eventId,
+                    error: trackingErr instanceof Error ? trackingErr.message : String(trackingErr)
+                });
+            }
+        }
+
+        return groupResult;
+        } catch (groupError) {
+            // PIPELINE TRACKING: marcar todos los eventos del grupo como FAILED y propagar.
+            const errorMessage = groupError instanceof Error ? groupError.message : String(groupError);
+            for (const eventId of trackingEventIds.values()) {
+                try {
+                    await this.trackingService.failProcessing(eventId, errorMessage, 'GROUP_PROCESSING_ERROR', {
+                        step: 'failed',
+                        groupKey: `${grupo.vehiculo}_${grupo.fecha}`
+                    });
+                } catch (trackingErr) {
+                    logger.warn('pipeline.tracking.fail_failed', {
+                        eventId,
+                        error: trackingErr instanceof Error ? trackingErr.message : String(trackingErr)
+                    });
+                }
+            }
+            throw groupError;
+        }
     }
 
     /**
