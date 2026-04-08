@@ -279,11 +279,11 @@ export async function processPendingJobs(
                 const hasEstabilidad = activeFileTypes.has('ESTABILIDAD');
                 const hasGPS = activeFileTypes.has('GPS');
                 const hasRotativo = activeFileTypes.has('ROTATIVO');
-                const hasAllRequired = hasRotativo && hasGPS && hasEstabilidad;
+                // ROTATIVO es opcional — solo GPS + ESTABILIDAD son obligatorios
+                const hasAllRequired = hasGPS && hasEstabilidad;
 
                 if (!hasAllRequired) {
                     const missing: string[] = [];
-                    if (!hasRotativo) missing.push('ROTATIVO');
                     if (!hasGPS) missing.push('GPS');
                     if (!hasEstabilidad) missing.push('ESTABILIDAD');
 
