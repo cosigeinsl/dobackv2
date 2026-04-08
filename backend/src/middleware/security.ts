@@ -26,7 +26,7 @@ export const securityHeaders = helmet({
 });
 
 // Rate limiting para autenticación (en desarrollo más permisivo para evitar 429 al probar login)
-const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 500;
+const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 10000;
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: authMaxAttempts,
@@ -46,7 +46,7 @@ export const authLimiter = rateLimit({
 // Rate limiting para API general
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: process.env.NODE_ENV === 'development' ? 2000 : 100, // 2000 en dev, 100 en prod
+  max: process.env.NODE_ENV === 'development' ? 50000 : 100, // 50000 en dev, 100 en prod
   message: { error: 'Demasiadas peticiones, intenta de nuevo en 15 minutos' },
   standardHeaders: true,
   legacyHeaders: false,

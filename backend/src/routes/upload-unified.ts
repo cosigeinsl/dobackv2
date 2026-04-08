@@ -223,6 +223,102 @@ router.post(
                     segmentsGenerated: postProcessResult.segmentsGenerated,
                     duration: postProcessResult.duration
                 });
+
+                // Update ProcessingEvent metadata with post-processing results
+                // (severity breakdown, incidents by type, speed violations)
+                // This runs AFTER events and violations have been generated.
+                if (resultado.sessionIds.length > 0) {
+                    try {
+                        const [sevCounts, typeSevCounts, speedViolations] = await Promise.all([
+                            prisma.stability_events.groupBy({
+                                by: ['severity'],
+                                where: { session_id: { in: resultado.sessionIds } },
+                                _count: { severity: true }
+                            }),
+                            prisma.stability_events.groupBy({
+                                by: ['type', 'severity'],
+                                where: { session_id: { in: resultado.sessionIds } },
+                                _count: { id: true }
+                            }),
+                            prisma.speedViolation.findMany({
+                                where: { sessionId: { in: resultado.sessionIds } },
+                                select: { speed: true, speedLimit: true, excess: true, roadType: true }
+                            })
+                        ]);
+
+                        const severityBreakdown = { leve: 0, moderada: 0, grave: 0 };
+                        for (const row of sevCounts) {
+                            const sev = (row.severity || 'LEVE').toUpperCase();
+                            if (sev === 'GRAVE') severityBreakdown.grave = row._count.severity;
+                            else if (sev === 'MODERADA') severityBreakdown.moderada = row._count.severity;
+                            else severityBreakdown.leve = row._count.severity;
+                        }
+
+                        const incidentsByType = typeSevCounts.map(row => ({
+                            type: row.type,
+                            severity: (row.severity || 'LEVE').toUpperCase(),
+                            count: row._count.id
+                        }));
+
+                        let speedViolationsSummary;
+                        if (speedViolations.length > 0) {
+                            const byRoadType: Record<string, number> = {};
+                            let totalExcess = 0, maxExcess = 0, maxSpeed = 0;
+                            for (const v of speedViolations) {
+                                const rt = v.roadType || 'desconocida';
+                                byRoadType[rt] = (byRoadType[rt] || 0) + 1;
+                                totalExcess += v.excess ?? 0;
+                                if ((v.excess ?? 0) > maxExcess) maxExcess = v.excess ?? 0;
+                                if ((v.speed ?? 0) > maxSpeed) maxSpeed = v.speed ?? 0;
+                            }
+                            speedViolationsSummary = {
+                                total: speedViolations.length,
+                                byRoadType,
+                                avgExcess: Math.round(totalExcess / speedViolations.length),
+                                maxExcess: Math.round(maxExcess),
+                                maxSpeed: Math.round(maxSpeed)
+                            };
+                        }
+
+                        // Update all ProcessingEvents for this group
+                        const postMetadata = {
+                            severityBreakdown,
+                            incidentsByType,
+                            ...(speedViolationsSummary && { speedViolations: speedViolationsSummary })
+                        };
+                        await prisma.processingEvent.updateMany({
+                            where: { id: { in: resultado.sessionIds.length > 0 ? undefined as never : [] }, organizationId: req.orgId, metadata: { path: ['groupKey'], not: null } },
+                            data: {}
+                        }).catch(() => {});
+
+                        // Update each event with the post-processing metadata
+                        const recentEvents = await prisma.processingEvent.findMany({
+                            where: { organizationId: req.orgId },
+                            orderBy: { timestamp: 'desc' },
+                            take: 10,
+                            select: { id: true, metadata: true }
+                        });
+                        for (const evt of recentEvents) {
+                            const meta = (evt.metadata as Record<string, unknown>) || {};
+                            if (meta.sessionIds && Array.isArray(meta.sessionIds)) {
+                                const hasOverlap = (meta.sessionIds as string[]).some(id => resultado.sessionIds.includes(id));
+                                if (hasOverlap) {
+                                    await prisma.processingEvent.update({
+                                        where: { id: evt.id },
+                                        data: { metadata: { ...meta, ...postMetadata } }
+                                    });
+                                }
+                            }
+                        }
+                        logger.info('✅ ProcessingEvent metadata updated with post-processing results', {
+                            severity: severityBreakdown,
+                            incidentTypes: incidentsByType.length,
+                            speedViolations: speedViolationsSummary?.total ?? 0
+                        });
+                    } catch (metaErr: unknown) {
+                        logger.warn('⚠️ Error updating ProcessingEvent metadata post-processing:', metaErr instanceof Error ? metaErr.message : String(metaErr));
+                    }
+                }
             } catch (error: unknown) {
                 const message = error instanceof Error ? error.message : String(error);
                 logger.error('❌ Error en post-procesamiento:', error);

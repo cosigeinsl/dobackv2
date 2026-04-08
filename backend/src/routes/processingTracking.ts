@@ -30,6 +30,13 @@ router.get('/health', processingTrackingController.getProcessingHealth);
 router.get('/events', processingTrackingController.getRecentEvents);
 
 /**
+ * GET /api/processing/incidents
+ * Incidentes individuales (stability_events + speed_violations) por sessionIds.
+ * Query: sessionIds, severity, type, page, limit
+ */
+router.get('/incidents', processingTrackingController.getIncidents);
+
+/**
  * GET /api/processing/files
  * Archivos subidos recientes (ArchivoSubido) de la organización del token
  */

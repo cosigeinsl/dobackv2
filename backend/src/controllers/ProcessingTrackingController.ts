@@ -11,7 +11,7 @@ export class ProcessingTrackingController {
      */
     getProcessingStats = async (req: Request, res: Response) => {
         try {
-            const { startDate, endDate } = req.query;
+            const { startDate, endDate, vehicleId, fileType } = req.query;
             const organizationId = req.orgId;
 
             if (!organizationId) {
@@ -26,7 +26,12 @@ export class ProcessingTrackingController {
                 end: new Date(endDate as string)
             } : undefined;
 
-            const stats = await this.trackingService.getProcessingStatistics(organizationId, timeRange);
+            const filters = {
+                ...(vehicleId && { vehicleId: String(vehicleId) }),
+                ...(fileType && { fileType: String(fileType) })
+            };
+
+            const stats = await this.trackingService.getProcessingStatistics(organizationId, timeRange, Object.keys(filters).length > 0 ? filters : undefined);
 
             res.json({
                 success: true,
@@ -49,6 +54,7 @@ export class ProcessingTrackingController {
      */
     getProcessingHealth = async (req: Request, res: Response) => {
         try {
+            const { startDate, endDate } = req.query;
             const organizationId = req.orgId;
 
             if (!organizationId) {
@@ -58,7 +64,12 @@ export class ProcessingTrackingController {
                 });
             }
 
-            const health = await this.trackingService.getProcessingHealth(organizationId);
+            const timeRange = startDate && endDate ? {
+                start: new Date(startDate as string),
+                end: new Date(endDate as string)
+            } : undefined;
+
+            const health = await this.trackingService.getProcessingHealth(organizationId, timeRange);
 
             res.json({
                 success: true,
@@ -81,7 +92,7 @@ export class ProcessingTrackingController {
      */
     getRecentEvents = async (req: Request, res: Response) => {
         try {
-            const { limit = '50' } = req.query;
+            const { page, limit, startDate, endDate, vehicleId, status, fileType } = req.query;
             const organizationId = req.orgId;
 
             if (!organizationId) {
@@ -91,14 +102,23 @@ export class ProcessingTrackingController {
                 });
             }
 
-            const events = await this.trackingService.getRecentProcessingEvents(
+            const result = await this.trackingService.getRecentProcessingEvents(
                 organizationId,
-                parseInt(limit as string)
+                {
+                    page: page ? parseInt(page as string) : undefined,
+                    limit: limit ? parseInt(limit as string) : undefined,
+                    startDate: startDate ? new Date(startDate as string) : undefined,
+                    endDate: endDate ? new Date(endDate as string) : undefined,
+                    vehicleId: vehicleId ? String(vehicleId) : undefined,
+                    status: status ? String(status) : undefined,
+                    fileType: fileType ? String(fileType) : undefined
+                }
             );
 
             res.json({
                 success: true,
-                data: events,
+                data: result.data,
+                pagination: result.pagination,
                 timestamp: new Date().toISOString()
             });
 
@@ -167,6 +187,49 @@ export class ProcessingTrackingController {
                 'Eliminación de archivo desde seguimiento no está disponible. Gestione archivos desde ingesta o administración.',
             code: 'PROCESSING_FILE_DELETE_NOT_IMPLEMENTED'
         });
+    };
+
+    /**
+     * GET /api/processing/incidents
+     * Devuelve incidentes individuales (stability_events + speed_violations)
+     * para drill-down desde el dashboard.
+     * Query: sessionIds (comma-separated), severity, type, page, limit
+     */
+    getIncidents = async (req: Request, res: Response) => {
+        try {
+            const { sessionIds, severity, type, page, limit } = req.query;
+
+            if (!sessionIds || typeof sessionIds !== 'string') {
+                return res.status(400).json({
+                    success: false,
+                    error: 'sessionIds (comma-separated) is required'
+                });
+            }
+
+            const ids = sessionIds.split(',').map(s => s.trim()).filter(Boolean);
+            if (ids.length === 0) {
+                return res.status(400).json({ success: false, error: 'No valid sessionIds provided' });
+            }
+
+            const result = await this.trackingService.getIncidentsBySessions(ids, {
+                severity: severity ? String(severity) : undefined,
+                type: type ? String(type) : undefined,
+                page: page ? parseInt(page as string) : undefined,
+                limit: limit ? parseInt(limit as string) : undefined
+            });
+
+            res.json({
+                success: true,
+                data: result,
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error obteniendo incidentes', { error });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al obtener incidentes'
+            });
+        }
     };
 
     /**

@@ -238,6 +238,58 @@ export async function guardarSesion(
         }
     }
 
+    // PARSE ESTABILIDAD — MUST happen BEFORE the transaction so medicionesEstabilidad is populated
+    if (session.estabilidad && grupo.archivos.estabilidad) {
+        try {
+            const result = parseEstabilidadRobust(grupo.archivos.estabilidad, baseDate);
+            let medicionesSesion = result.mediciones.filter(m =>
+                m.timestamp >= session.startTime && m.timestamp <= session.endTime
+            );
+            logger.info(`   📊 Estabilidad sesión ${session.sessionNumber}: ${medicionesSesion.length} mediciones (de ${result.mediciones.length} total)`);
+            if (medicionesSesion.length >= 10 && process.env.DRIFT_CORRECTION_ENABLED === 'true') {
+                const { analyzeRollDrift, applyDriftCorrection } = await import('../../utils/driftCorrection');
+                const rollSamples = medicionesSesion.map(m => ({
+                    timestamp: m.timestamp.getTime(),
+                    roll: m.roll
+                }));
+                const analysis = analyzeRollDrift(rollSamples, 10);
+                if (analysis.hasDrift) {
+                    const corrected = applyDriftCorrection(rollSamples, analysis, false);
+                    medicionesSesion = medicionesSesion.map((m, i) => ({
+                        ...m,
+                        roll: corrected[i]?.roll ?? m.roll
+                    }));
+                    logger.debug(`   📐 Drift corregido en sesión ${session.sessionNumber}: ${analysis.driftDegrees.toFixed(1)}°`);
+                }
+            }
+            if (medicionesSesion.length > 0) {
+                medicionesEstabilidad.push(...medicionesSesion);
+            }
+        } catch (error) {
+            logger.error(`   ⚠️ Error parseando Estabilidad para sesión ${session.sessionNumber}:`, error);
+            hasErrors = true;
+            errors.push(`Error parseando Estabilidad: ${error.message}`);
+        }
+    }
+
+    // PARSE ROTATIVO — MUST happen BEFORE the transaction so medicionesRotativo is populated
+    if (session.rotativo && grupo.archivos.rotativo) {
+        try {
+            const result = parseRotativoRobust(grupo.archivos.rotativo, baseDate);
+            const medicionesSesion = result.mediciones.filter(m =>
+                m.timestamp >= session.startTime && m.timestamp <= session.endTime
+            );
+            logger.info(`   📊 Rotativo sesión ${session.sessionNumber}: ${medicionesSesion.length} mediciones`);
+            if (medicionesSesion.length > 0) {
+                medicionesRotativo.push(...medicionesSesion);
+            }
+        } catch (error) {
+            logger.error(`   ⚠️ Error parseando Rotativo para sesión ${session.sessionNumber}:`, error);
+            hasErrors = true;
+            errors.push(`Error parseando Rotativo: ${error.message}`);
+        }
+    }
+
     if (puntosGPS.length === 0 && !vehicleState.lastKnownPosition) {
         logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa`);
         return {
@@ -591,53 +643,9 @@ export async function guardarSesion(
         }
     }
 
-    if (session.estabilidad && grupo.archivos.estabilidad) {
-        try {
-            const result = parseEstabilidadRobust(grupo.archivos.estabilidad, baseDate);
-            let medicionesSesion = result.mediciones.filter(m =>
-                m.timestamp >= session.startTime && m.timestamp <= session.endTime
-            );
-            if (medicionesSesion.length >= 10 && process.env.DRIFT_CORRECTION_ENABLED === 'true') {
-                const { analyzeRollDrift, applyDriftCorrection } = await import('../../utils/driftCorrection');
-                const rollSamples = medicionesSesion.map(m => ({
-                    timestamp: m.timestamp.getTime(),
-                    roll: m.roll
-                }));
-                const analysis = analyzeRollDrift(rollSamples, 10);
-                if (analysis.hasDrift) {
-                    const corrected = applyDriftCorrection(rollSamples, analysis, false);
-                    medicionesSesion = medicionesSesion.map((m, i) => ({
-                        ...m,
-                        roll: corrected[i]?.roll ?? m.roll
-                    }));
-                    logger.debug(`   📐 Drift corregido en sesión ${session.sessionNumber}: ${analysis.driftDegrees.toFixed(1)}°`);
-                }
-            }
-            if (medicionesSesion.length > 0) {
-                medicionesEstabilidad.push(...medicionesSesion);
-            }
-        } catch (error) {
-            logger.error(`   ⚠️ Error parseando Estabilidad para sesión ${session.sessionNumber}:`, error);
-            hasErrors = true;
-            errors.push(`Error parseando Estabilidad: ${error.message}`);
-        }
-    }
-
-    if (session.rotativo && grupo.archivos.rotativo) {
-        try {
-            const result = parseRotativoRobust(grupo.archivos.rotativo, baseDate);
-            const medicionesSesion = result.mediciones.filter(m =>
-                m.timestamp >= session.startTime && m.timestamp <= session.endTime
-            );
-            if (medicionesSesion.length > 0) {
-                medicionesRotativo.push(...medicionesSesion);
-            }
-        } catch (error) {
-            logger.error(`   ⚠️ Error parseando Rotativo para sesión ${session.sessionNumber}:`, error);
-            hasErrors = true;
-            errors.push(`Error parseando Rotativo: ${error.message}`);
-        }
-    }
+    // NOTE: Estabilidad + Rotativo parsing was here but has been moved BEFORE the transaction
+    // (after GPS parsing) so that medicionesEstabilidad and medicionesRotativo are populated
+    // when the transaction inserts them. See "PARSE ESTABILIDAD" and "PARSE ROTATIVO" blocks above.
 
     if (metrics) {
         metrics.parseTime += Date.now() - parseStart;

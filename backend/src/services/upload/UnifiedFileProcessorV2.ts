@@ -573,13 +573,25 @@ export class UnifiedFileProcessorV2 {
 
         // Helper interno: actualiza el progreso de TODOS los eventos del grupo con
         // un step name + metadata de la fase actual. Tracking-failures son no-bloqueantes.
+        // También registra phaseTimings acumulativo para el dashboard.
+        // Phase timing: tracks how long each pipeline phase takes.
+        // The PREVIOUS phase's duration is calculated when the NEXT phase starts.
+        const phaseTimings: Record<string, number> = {};
+        let lastPhaseTs = groupStartedAt;
+        let lastPhaseName = 'ingestion';
         const trackStep = async (
             step: 'validation' | 'processing.parsing' | 'processing.correlation' | 'result',
             metadata: Record<string, unknown> = {}
         ): Promise<void> => {
+            const now = Date.now();
+            // Record the PREVIOUS phase duration
+            phaseTimings[lastPhaseName] = now - lastPhaseTs;
+            const normalizedStep = step.replace('processing.', '');
+            lastPhaseName = normalizedStep;
+            lastPhaseTs = now;
             for (const eventId of trackingEventIds.values()) {
                 try {
-                    await this.trackingService.updateProgress(eventId, 0, { step, ...metadata });
+                    await this.trackingService.updateProgress(eventId, 0, { step, phaseTimings: { ...phaseTimings }, ...metadata });
                 } catch (trackingErr) {
                     logger.warn('pipeline.tracking.update_failed', {
                         eventId,
@@ -1168,14 +1180,117 @@ export class UnifiedFileProcessorV2 {
 
         // PIPELINE TRACKING: marcar todos los eventos del grupo como COMPLETED.
         const groupProcessingTime = Date.now() - groupStartedAt;
+        // Finalize phase timings: record the last phase (result) duration
+        phaseTimings[lastPhaseName] = Date.now() - lastPhaseTs;
+        phaseTimings.result = 0; // result is instantaneous (it's the completion event)
+        // Query severity breakdown from stability_events for the sessions we just created
+        // Query severity + type breakdown from stability_events
+        let severityBreakdown: { leve: number; moderada: number; grave: number } | undefined;
+        let incidentsByType: Array<{ type: string; severity: string; count: number }> | undefined;
+        // Query speed violations
+        let speedViolations: { total: number; byRoadType: Record<string, number>; avgExcess: number; maxExcess: number; maxSpeed: number } | undefined;
+
+        if (sessionIds.length > 0) {
+            try {
+                // Severity totals
+                const sevCounts = await prisma.stability_events.groupBy({
+                    by: ['severity'],
+                    where: { session_id: { in: sessionIds } },
+                    _count: { severity: true }
+                });
+                severityBreakdown = { leve: 0, moderada: 0, grave: 0 };
+                for (const row of sevCounts) {
+                    const sev = (row.severity || 'LEVE').toUpperCase();
+                    if (sev === 'GRAVE') severityBreakdown.grave = row._count.severity;
+                    else if (sev === 'MODERADA') severityBreakdown.moderada = row._count.severity;
+                    else severityBreakdown.leve = row._count.severity;
+                }
+
+                // Incidents grouped by type + severity
+                const typeSevCounts = await prisma.stability_events.groupBy({
+                    by: ['type', 'severity'],
+                    where: { session_id: { in: sessionIds } },
+                    _count: { id: true }
+                });
+                incidentsByType = typeSevCounts.map(row => ({
+                    type: row.type,
+                    severity: (row.severity || 'LEVE').toUpperCase(),
+                    count: row._count.id
+                }));
+            } catch (sevErr) {
+                logger.warn('pipeline.tracking.severity_query_failed', {
+                    error: sevErr instanceof Error ? sevErr.message : String(sevErr)
+                });
+            }
+
+            // Speed violations
+            try {
+                const violations = await prisma.speedViolation.findMany({
+                    where: { sessionId: { in: sessionIds } },
+                    select: { speed: true, speedLimit: true, excess: true, roadType: true }
+                });
+                if (violations.length > 0) {
+                    const byRoadType: Record<string, number> = {};
+                    let totalExcess = 0;
+                    let maxExcess = 0;
+                    let maxSpeed = 0;
+                    for (const v of violations) {
+                        const rt = v.roadType || 'desconocida';
+                        byRoadType[rt] = (byRoadType[rt] || 0) + 1;
+                        const exc = v.excess ?? 0;
+                        totalExcess += exc;
+                        if (exc > maxExcess) maxExcess = exc;
+                        if ((v.speed ?? 0) > maxSpeed) maxSpeed = v.speed ?? 0;
+                    }
+                    speedViolations = {
+                        total: violations.length,
+                        byRoadType,
+                        avgExcess: Math.round(totalExcess / violations.length),
+                        maxExcess: Math.round(maxExcess),
+                        maxSpeed: Math.round(maxSpeed)
+                    };
+                }
+            } catch (spdErr) {
+                logger.warn('pipeline.tracking.speed_violations_query_failed', {
+                    error: spdErr instanceof Error ? spdErr.message : String(spdErr)
+                });
+            }
+        }
+
         const completeMetadata = {
             step: 'result',
+            phaseTimings: { ...phaseTimings },
             sesionesCreadas: sesionesCreadasCount,
             sesionesOmitidas: validationResult.invalidSessions.length,
             sesionesRechazadasPorFiltro,
             sessionIds,
+            // Counts (backward compatible)
             problemasCount: groupResult.problemas.length,
-            warningsCount: (groupResult.warnings || []).length
+            warningsCount: (groupResult.warnings || []).length,
+            // Detail arrays — the real operational data
+            problemas: groupResult.problemas,           // { archivo, error, tipo }[]
+            warnings: groupResult.warnings || [],       // string[]
+            // Estadísticas desglosadas (no solo totalMediciones)
+            estadisticas: {
+                gpsValido: estadisticas.gpsValido,
+                gpsInterpolado: estadisticas.gpsInterpolado,
+                gpsSinSenal: estadisticas.gpsSinSenal,
+                estabilidadValida: estadisticas.estabilidadValida,
+                rotativoValido: estadisticas.rotativoValido,
+                totalMediciones: estadisticas.totalMediciones
+            },
+            // Correlation quality metrics
+            correlationStats: correlationResult?.stats ? {
+                avgTimeDiff: correlationResult.stats.avgTimeDiff,
+                maxTimeDiff: correlationResult.stats.maxTimeDiff,
+                minTimeDiff: correlationResult.stats.minTimeDiff
+            } : undefined,
+            // Severity breakdown from stability_events (LEVE/MODERADA/GRAVE)
+            severityBreakdown,
+            // Incidents by type+severity (drillable)
+            incidentsByType,
+            // Speed violations from speed_violations table
+            speedViolations
         };
         for (const eventId of trackingEventIds.values()) {
             try {

@@ -34,6 +34,7 @@
     "validate:post-upload": "ts-node --transpile-only scripts/validate-post-upload.ts",
     "pipeline:smoke": "ts-node --transpile-only src/scripts/pipeline-tracking-smoke.ts",
     "pipeline:trail": "ts-node --transpile-only src/scripts/pipeline-tracking-trail.ts",
+    "pipeline:integration": "ts-node --transpile-only src/scripts/pipeline-processor-integration.ts",
     "maintenance:analyze-stale": "ts-node --transpile-only scripts/run-analyze-stale-tables.ts",
     "ensure:road-speed-limits": "ts-node --transpile-only scripts/ensure-road-speed-limits-schema.ts",
     "import:osm-madrid": "ts-node --transpile-only scripts/import-osm-madrid-speed-limits.ts",

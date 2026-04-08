@@ -239,16 +239,19 @@ export class ProcessingTrackingService {
     /**
      * Obtiene estadísticas de procesamiento
      */
-    async getProcessingStatistics(organizationId: string, timeRange?: { start: Date; end: Date }): Promise<ProcessingStatistics> {
+    async getProcessingStatistics(
+        organizationId: string,
+        timeRange?: { start: Date; end: Date },
+        filters?: { vehicleId?: string; status?: string; fileType?: string }
+    ): Promise<ProcessingStatistics> {
         try {
-            const whereClause = {
+            const whereClause: Record<string, unknown> = {
                 organizationId,
                 ...(timeRange && {
-                    timestamp: {
-                        gte: timeRange.start,
-                        lte: timeRange.end
-                    }
-                })
+                    timestamp: { gte: timeRange.start, lte: timeRange.end }
+                }),
+                ...(filters?.vehicleId && { vehicleId: filters.vehicleId }),
+                ...(filters?.fileType && { fileType: filters.fileType })
             };
 
             // Estadísticas básicas
@@ -279,7 +282,8 @@ export class ProcessingTrackingService {
             });
 
             const errorBreakdown = errorEvents.reduce((acc, event) => {
-                const errorKey = event.errorCode || 'UNKNOWN_ERROR';
+                const errorKey = event.errorCode
+                    || (event.errorMessage ? event.errorMessage.slice(0, 60) : 'SIN_DETALLE');
                 acc[errorKey] = (acc[errorKey] || 0) + 1;
                 return acc;
             }, {} as Record<string, number>);
@@ -325,15 +329,14 @@ export class ProcessingTrackingService {
     /**
      * Evalúa la salud del sistema de procesamiento
      */
-    async getProcessingHealth(organizationId: string): Promise<ProcessingHealth> {
+    async getProcessingHealth(organizationId: string, timeRange?: { start: Date; end: Date }): Promise<ProcessingHealth> {
         try {
-            const last24Hours = new Date();
-            last24Hours.setHours(last24Hours.getHours() - 24);
-
-            const stats = await this.getProcessingStatistics(organizationId, {
-                start: last24Hours,
+            const effectiveRange = timeRange ?? {
+                start: new Date(Date.now() - 24 * 60 * 60 * 1000),
                 end: new Date()
-            });
+            };
+
+            const stats = await this.getProcessingStatistics(organizationId, effectiveRange);
 
             const issues: string[] = [];
             const recommendations: string[] = [];
@@ -349,7 +352,8 @@ export class ProcessingTrackingService {
             }
 
             // Evaluar throughput
-            const throughput = stats.totalFiles / 24; // archivos por hora
+            const rangeHours = Math.max(1, (effectiveRange.end.getTime() - effectiveRange.start.getTime()) / (60 * 60 * 1000));
+            const throughput = stats.totalFiles / rangeHours; // archivos por hora
             if (throughput < 1) {
                 issues.push('Throughput muy bajo: menos de 1 archivo por hora');
                 recommendations.push('Optimizar procesamiento y revisar recursos del sistema');
@@ -393,22 +397,57 @@ export class ProcessingTrackingService {
     }
 
     /**
-     * Obtiene eventos de procesamiento recientes
+     * Obtiene eventos de procesamiento con paginación y filtros opcionales
      */
-    async getRecentProcessingEvents(organizationId: string, limit: number = 50): Promise<ProcessingEvent[]> {
+    async getRecentProcessingEvents(
+        organizationId: string,
+        options: {
+            page?: number;
+            limit?: number;
+            startDate?: Date;
+            endDate?: Date;
+            vehicleId?: string;
+            status?: string;
+            fileType?: string;
+        } = {}
+    ): Promise<{
+        data: (ProcessingEvent & { vehicleName?: string })[];
+        pagination: { page: number; limit: number; total: number; totalPages: number };
+    }> {
         try {
-            const events = await prisma.processingEvent.findMany({
-                where: { organizationId },
-                orderBy: { timestamp: 'desc' },
-                take: limit
-            });
+            const page = Math.max(1, options.page ?? 1);
+            const limit = Math.min(200, Math.max(1, options.limit ?? 25));
+            const skip = (page - 1) * limit;
 
-            return events.map(event => ({
+            const where: Record<string, unknown> = { organizationId };
+            if (options.startDate || options.endDate) {
+                where.timestamp = {
+                    ...(options.startDate && { gte: options.startDate }),
+                    ...(options.endDate && { lte: options.endDate })
+                };
+            }
+            if (options.vehicleId) where.vehicleId = options.vehicleId;
+            if (options.status) where.status = options.status;
+            if (options.fileType) where.fileType = options.fileType;
+
+            const [total, events] = await Promise.all([
+                prisma.processingEvent.count({ where }),
+                prisma.processingEvent.findMany({
+                    where,
+                    orderBy: { timestamp: 'desc' },
+                    skip,
+                    take: limit,
+                    include: { Vehicle: { select: { name: true } } }
+                })
+            ]);
+
+            const data = events.map(event => ({
                 id: event.id,
                 fileName: event.fileName,
                 filePath: event.filePath,
                 fileType: event.fileType as unknown as ProcessingEvent['fileType'],
                 vehicleId: event.vehicleId,
+                vehicleName: event.Vehicle?.name ?? undefined,
                 organizationId: event.organizationId,
                 status: event.status as unknown as ProcessingEvent['status'],
                 dataPointsProcessed: event.dataPointsProcessed,
@@ -417,8 +456,12 @@ export class ProcessingTrackingService {
                 errorCode: event.errorCode,
                 metadata: event.metadata,
                 timestamp: event.timestamp
-            })) as unknown as ProcessingEvent[];
+            })) as unknown as (ProcessingEvent & { vehicleName?: string })[];
 
+            return {
+                data,
+                pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
+            };
         } catch (error) {
             logger.error('Error obteniendo eventos recientes', { error, organizationId });
             throw error;
@@ -516,6 +559,83 @@ export class ProcessingTrackingService {
                 file_size: 0
             };
         });
+    }
+
+    /**
+     * Devuelve incidentes individuales de stability_events + speed_violations
+     * para un conjunto de sessionIds. Usado por el dashboard para drill-down.
+     */
+    async getIncidentsBySessions(
+        sessionIds: string[],
+        options: { severity?: string; type?: string; page?: number; limit?: number } = {}
+    ): Promise<{
+        stabilityEvents: Array<{
+            id: string; timestamp: string; type: string; severity: string;
+            speed: number | null; lat: number | null; lon: number | null;
+            rotativoState: number | null; turn_direction: string | null;
+            lateral_accel: number | null; longitudinal_accel: number | null;
+            vertical_accel: number | null; angular_velocity: number | null;
+            details: unknown; session_id: string;
+        }>;
+        speedViolations: Array<{
+            id: string; timestamp: string; speed: number; speedLimit: number;
+            excess: number; violationType: string; roadType: string;
+            lat: number; lon: number; rotativoOn: boolean; sessionId: string;
+        }>;
+        pagination: { page: number; limit: number; totalStability: number; totalSpeed: number };
+    }> {
+        const page = Math.max(1, options.page ?? 1);
+        const limit = Math.min(200, Math.max(1, options.limit ?? 50));
+        const skip = (page - 1) * limit;
+
+        const stabWhere: Record<string, unknown> = { session_id: { in: sessionIds } };
+        if (options.severity) stabWhere.severity = options.severity;
+        if (options.type) stabWhere.type = options.type;
+
+        const [totalStability, stabEvents] = await Promise.all([
+            prisma.stability_events.count({ where: stabWhere }),
+            prisma.stability_events.findMany({
+                where: stabWhere,
+                orderBy: { timestamp: 'asc' },
+                skip,
+                take: limit,
+                select: {
+                    id: true, timestamp: true, type: true, severity: true,
+                    speed: true, lat: true, lon: true, rotativoState: true,
+                    turn_direction: true, lateral_accel: true, longitudinal_accel: true,
+                    vertical_accel: true, angular_velocity: true, details: true, session_id: true
+                }
+            })
+        ]);
+
+        const spdWhere: Record<string, unknown> = { sessionId: { in: sessionIds } };
+        const [totalSpeed, spdEvents] = await Promise.all([
+            prisma.speedViolation.count({ where: spdWhere }),
+            prisma.speedViolation.findMany({
+                where: spdWhere,
+                orderBy: { timestamp: 'asc' },
+                skip,
+                take: limit,
+                select: {
+                    id: true, timestamp: true, speed: true, speedLimit: true,
+                    excess: true, violationType: true, roadType: true,
+                    lat: true, lon: true, rotativoOn: true, sessionId: true
+                }
+            })
+        ]);
+
+        return {
+            stabilityEvents: stabEvents.map(e => ({
+                ...e,
+                timestamp: e.timestamp.toISOString(),
+                severity: e.severity || 'LEVE'
+            })),
+            speedViolations: spdEvents.map(e => ({
+                ...e,
+                timestamp: e.timestamp.toISOString()
+            })),
+            pagination: { page, limit, totalStability, totalSpeed }
+        };
     }
 
     /**
