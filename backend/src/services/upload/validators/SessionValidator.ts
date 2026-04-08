@@ -32,8 +32,10 @@ export class SessionValidator {
             errors.push('Falta archivo ESTABILIDAD (requerido)');
         }
 
+        // ROTATIVO es opcional a nivel de SessionValidator
+        // La configuración del usuario/vehículo decide si es obligatorio
         if (!session.rotativo) {
-            errors.push('Falta archivo ROTATIVO (requerido)');
+            warnings.push('ROTATIVO no disponible');
         }
 
         // GPS es opcional a nivel de SessionValidator
