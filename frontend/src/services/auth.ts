@@ -137,6 +137,10 @@ class AuthService {
     } catch (error) {
       logger.error('Error en login', error);
       this.clearAuth();
+      const axiosErr = error as AxiosError;
+      if (axiosErr.response?.status === 429) {
+        throw new Error('Demasiados intentos de inicio de sesión. Esperá 15 minutos antes de volver a intentar.');
+      }
       throw error instanceof Error ? error : new Error('Error en login');
     }
   }

@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 // Límite para autenticación (solo en producción; en desarrollo no se limita)
 const authLimiterMiddleware = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
-    max: 20,
+    max: 40,
     message: {
         error: 'Too many login attempts, please try again later.'
     },
