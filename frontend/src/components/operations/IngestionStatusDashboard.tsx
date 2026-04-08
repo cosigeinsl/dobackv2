@@ -88,6 +88,16 @@ interface Props {
 const REFRESH_MS = 30_000;
 const DEFAULT_PAGE_SIZE = 25;
 
+const TH: React.CSSProperties & Record<string, unknown> = {
+    background: '#0d47a1',
+    fontWeight: 700,
+    fontSize: '0.7rem',
+    color: '#fff',
+    py: 0.5,
+    px: 1,
+    whiteSpace: 'nowrap',
+};
+
 const PIPELINE_PHASES = ['ingestion', 'parsing', 'correlation', 'validation', 'result'] as const;
 const PHASE_LABELS: Record<string, string> = {
     ingestion: 'Ingesta', parsing: 'Parsing', correlation: 'Correlación',
@@ -369,17 +379,17 @@ const IncidentsDrilldown: React.FC<{
                         <Table size="small" stickyHeader>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Hora</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Tipo</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Severidad</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Velocidad</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Rotativo</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Acel. lateral</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Acel. long.</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Acel. vert.</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Vel. angular</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Giro</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Ubicación</TableCell>
+                                    <TableCell sx={TH}>Hora</TableCell>
+                                    <TableCell sx={TH}>Tipo</TableCell>
+                                    <TableCell sx={TH}>Severidad</TableCell>
+                                    <TableCell sx={TH} align="right">Velocidad</TableCell>
+                                    <TableCell sx={TH}>Rotativo</TableCell>
+                                    <TableCell sx={TH} align="right">Acel. lateral</TableCell>
+                                    <TableCell sx={TH} align="right">Acel. long.</TableCell>
+                                    <TableCell sx={TH} align="right">Acel. vert.</TableCell>
+                                    <TableCell sx={TH} align="right">Vel. angular</TableCell>
+                                    <TableCell sx={TH}>Giro</TableCell>
+                                    <TableCell sx={TH}>Ubicación</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -446,13 +456,13 @@ const IncidentsDrilldown: React.FC<{
                         <Table size="small" stickyHeader>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Hora</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Velocidad</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Límite</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }} align="right">Exceso</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Tipo vía</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Rotativo</TableCell>
-                                    <TableCell sx={{ fontSize: '0.7rem', py: 0.5 }}>Ubicación</TableCell>
+                                    <TableCell sx={TH}>Hora</TableCell>
+                                    <TableCell sx={TH} align="right">Velocidad</TableCell>
+                                    <TableCell sx={TH} align="right">Límite</TableCell>
+                                    <TableCell sx={TH} align="right">Exceso</TableCell>
+                                    <TableCell sx={TH}>Tipo vía</TableCell>
+                                    <TableCell sx={TH}>Rotativo</TableCell>
+                                    <TableCell sx={TH}>Ubicación</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1113,14 +1123,14 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                             <Table size="small">
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell padding="checkbox" />
-                                        <TableCell>Grupo</TableCell>
-                                        <TableCell>Vehículo</TableCell>
-                                        <TableCell>Estado</TableCell>
-                                        <TableCell>Archivos</TableCell>
-                                        <TableCell align="right">Mediciones</TableCell>
-                                        <TableCell align="right">Duración</TableCell>
-                                        <TableCell>Cuándo</TableCell>
+                                        <TableCell padding="checkbox" sx={TH} />
+                                        <TableCell sx={TH}>Grupo</TableCell>
+                                        <TableCell sx={TH}>Vehículo</TableCell>
+                                        <TableCell sx={TH}>Estado</TableCell>
+                                        <TableCell sx={TH}>Archivos</TableCell>
+                                        <TableCell sx={TH} align="right">Mediciones</TableCell>
+                                        <TableCell sx={TH} align="right">Duración</TableCell>
+                                        <TableCell sx={TH}>Cuándo</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -1198,13 +1208,13 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                                                                 <Table size="small" sx={{ bgcolor: 'background.paper', borderRadius: 1 }}>
                                                                     <TableHead>
                                                                         <TableRow>
-                                                                            <TableCell>Tipo</TableCell>
-                                                                            <TableCell>Archivo</TableCell>
-                                                                            <TableCell>Estado</TableCell>
-                                                                            <TableCell align="right">Mediciones</TableCell>
-                                                                            <TableCell align="right">Duración</TableCell>
-                                                                            <TableCell align="right">Sesiones</TableCell>
-                                                                            <TableCell>Error</TableCell>
+                                                                            <TableCell sx={TH}>Tipo</TableCell>
+                                                                            <TableCell sx={TH}>Archivo</TableCell>
+                                                                            <TableCell sx={TH}>Estado</TableCell>
+                                                                            <TableCell sx={TH} align="right">Mediciones</TableCell>
+                                                                            <TableCell sx={TH} align="right">Duración</TableCell>
+                                                                            <TableCell sx={TH} align="right">Sesiones</TableCell>
+                                                                            <TableCell sx={TH}>Error</TableCell>
                                                                         </TableRow>
                                                                     </TableHead>
                                                                     <TableBody>
