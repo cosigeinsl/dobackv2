@@ -62,6 +62,7 @@ ENV/
 .claude/
 .idea/
 .vscode/
+.obsidian/
 *.swp
 *.swo
 
