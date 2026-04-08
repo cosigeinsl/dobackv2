@@ -601,18 +601,6 @@ model IngestionJob {
   @@index([vehicleId])
 }
 
-model LogAuditoria {
-  id        String   @id @default(dbgenerated("gen_random_uuid()"))
-  userId    String?
-  action    String
-  entity    String
-  entityId  String?
-  details   String
-  createdAt DateTime @default(now())
-  User      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([userId], map: "idx_LogAuditoria_userId")
-}
 
 model MaintenanceRecord {
   id          String              @id @default(dbgenerated("gen_random_uuid()"))
@@ -1139,7 +1127,6 @@ model Session {
   User                       User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
   Vehicle                    Vehicle                   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   Zone                       Zone?                     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
-  SessionProcessingReport    SessionProcessingReport?
   SessionUploadLog           SessionUploadLog[]
   TrainingUploadLog          TrainingUploadLog[]
   StabilityMeasurement       StabilityMeasurement[]
@@ -1325,28 +1312,6 @@ model TrainingExamConfig {
   @@index([trainingRouteId])
 }
 
-model SessionProcessingReport {
-  id                 String   @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId          String   @unique
-  filesProcessed     Json
-  gpsMetrics         Json
-  stabilityMetrics   Json
-  rotativoMetrics    Json
-  eventsDetected     Json
-  status             String
-  warnings           String[]
-  errors             String[]
-  processingStarted  DateTime
-  processingEnded    DateTime
-  processingDuration Int
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime
-  Session            Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@index([createdAt])
-  @@index([sessionId])
-  @@index([status])
-}
 
 model SessionUploadLog {
   id        String   @id @default(dbgenerated("gen_random_uuid()"))
@@ -1448,7 +1413,6 @@ model User {
   viewModeOverride                                String?
   GestorDeEvento                                  GestorDeEvento[]
   InformeGenerado                                 InformeGenerado[]
-  LogAuditoria                                    LogAuditoria[]
   MaintenanceRecord                               MaintenanceRecord[]
   MissingFileAlert                                MissingFileAlert[]
   Notification                                    Notification[]

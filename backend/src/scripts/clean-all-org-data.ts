@@ -163,9 +163,6 @@ export async function cleanAllOrgData(orgId?: string) {
                 await tx.evidence.deleteMany({
                     where: { sessionId: { in: sessionIds } }
                 });
-                await tx.sessionProcessingReport.deleteMany({
-                    where: { sessionId: { in: sessionIds } }
-                });
                 await tx.sessionUploadLog.deleteMany({
                     where: { sessionId: { in: sessionIds } }
                 });
@@ -303,7 +300,6 @@ export async function cleanAllOrgData(orgId?: string) {
                 await tx.processingReport.deleteMany({ where: { organizationId: orgId } });
                 const userIdsToDelete = (await tx.user.findMany({ where: { organizationId: orgId }, select: { id: true } })).map((u) => u.id);
                 if (userIdsToDelete.length > 0) {
-                    await tx.logAuditoria.deleteMany({ where: { userId: { in: userIdsToDelete } } });
                     await tx.userConfig.deleteMany({ where: { userId: { in: userIdsToDelete } } });
                     await tx.notification.deleteMany({ where: { userId: { in: userIdsToDelete } } });
                 }

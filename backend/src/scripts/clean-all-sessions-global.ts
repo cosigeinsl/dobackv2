@@ -55,7 +55,6 @@ async function main() {
 
             // 2. Evidencia, reportes, logs
             await tx.evidence.deleteMany({});
-            await tx.sessionProcessingReport.deleteMany({});
             await tx.sessionUploadLog.deleteMany({});
             await tx.auditLog.deleteMany({});
             await tx.sugerenciaIA.deleteMany({});

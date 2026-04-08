@@ -698,37 +698,31 @@ router.get('/audit-log/:organizationId', authenticate, requireRole([UserRole.ADM
 
         const where: Record<string, unknown> = {};
 
-        // Si hay organizationId, filtrar por usuarios de esa org
         if (organizationId) {
-            const orgUsers = await prisma.user.findMany({
-                where: { organizationId },
-                select: { id: true }
-            });
-            const userIds = orgUsers.map(u => u.id);
-            where.userId = { in: userIds };
+            where.organizationId = organizationId;
         }
 
         if (type) {
-            where.action = type;
+            where.decision = type;
         }
 
-        const logs = await prisma.logAuditoria.findMany({
+        const logs = await prisma.auditLog.findMany({
             where,
-            orderBy: { createdAt: 'desc' },
+            orderBy: { when: 'desc' },
             take: parseInt(limit as string, 10),
             skip: parseInt(offset as string, 10),
             select: {
                 id: true,
-                action: true,
-                entity: true,
-                entityId: true,
-                userId: true,
-                details: true,
-                createdAt: true
+                decision: true,
+                who: true,
+                what: true,
+                why: true,
+                when: true,
+                organizationId: true
             }
         });
 
-        const total = await prisma.logAuditoria.count({ where });
+        const total = await prisma.auditLog.count({ where });
 
         res.json({
             success: true,

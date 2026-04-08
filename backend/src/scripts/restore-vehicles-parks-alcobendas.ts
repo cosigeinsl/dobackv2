@@ -64,7 +64,6 @@ async function deleteOrgVehiclesAndSessions(orgId: string) {
     }
     await prisma.ejecucionEvento.deleteMany({ where: { sessionId: { in: sessionIds } } });
     await prisma.evidence.deleteMany({ where: { sessionId: { in: sessionIds } } });
-    await prisma.sessionProcessingReport.deleteMany({ where: { sessionId: { in: sessionIds } } });
     await prisma.sessionUploadLog.deleteMany({ where: { sessionId: { in: sessionIds } } });
     await prisma.auditLog.deleteMany({ where: { sessionId: { in: sessionIds } } });
     await prisma.sugerenciaIA.deleteMany({ where: { sessionId: { in: sessionIds } } });

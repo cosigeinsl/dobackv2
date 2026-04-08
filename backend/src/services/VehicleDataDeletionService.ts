@@ -63,7 +63,6 @@ export async function deleteAllVehicleData(
                 await tx.gpsMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
                 await tx.canMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
                 await tx.dataQualityMetrics.deleteMany({ where: { sessionId: { in: sessionIds } } });
-                await tx.sessionProcessingReport.deleteMany({ where: { sessionId: { in: sessionIds } } });
                 await tx.sessionUploadLog.deleteMany({ where: { sessionId: { in: sessionIds } } });
                 await tx.auditLog.deleteMany({ where: { sessionId: { in: sessionIds } } });
                 await tx.sugerenciaIA.deleteMany({ where: { sessionId: { in: sessionIds } } });
