@@ -54,8 +54,8 @@ export interface ProcessingResult {
         error: string;
     }[];
 
-    /** Warnings */
-    warnings: string[];
+    /** Warnings (plain strings or enriched objects from correlation) */
+    warnings: (string | { session: number | null; message: string; startTime?: string; endTime?: string; filesInvolved?: (string | null)[] })[];
 
     /** Tiempo de procesamiento (ms) */
     processingTimeMs?: number;
