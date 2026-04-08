@@ -789,8 +789,9 @@ model Organization {
   MissingFileAlert      MissingFileAlert[]
   OrganizationConfig    OrganizationConfig?
   Park                  Park[]
-  ProcessingEvent       ProcessingEvent[]
-  Report                Report[]
+  ProcessingEvent              ProcessingEvent[]
+  ExpectedVsActualComparison   ExpectedVsActualComparison[]
+  Report                       Report[]
   ScheduledReport       ScheduledReport[]
   Session               Session[]
   TrainingAuditLog        TrainingAuditLog[]
@@ -919,10 +920,55 @@ model ProcessingEvent {
   updatedAt           DateTime
   Organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Vehicle             Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  PipelineStep        PipelineStep[]
 
   @@index([organizationId, timestamp])
   @@index([status, timestamp])
   @@index([vehicleId, timestamp])
+}
+
+/// Granular per-phase tracking for a ProcessingEvent.
+/// Each row = one pipeline phase (ingestion, parsing, correlation, validation, result).
+model PipelineStep {
+  id                String          @id @default(dbgenerated("gen_random_uuid()"))
+  processingEventId String
+  phase             String          /// e.g. "ingestion", "processing.parsing", "processing.correlation", "validation", "result"
+  status            ProcessingStatus
+  durationMs        Int?
+  dataPoints        Int?
+  metadata          Json?
+  errorMessage      String?
+  startedAt         DateTime        @default(now())
+  completedAt       DateTime?
+  ProcessingEvent   ProcessingEvent @relation(fields: [processingEventId], references: [id], onDelete: Cascade)
+
+  @@index([processingEventId, startedAt])
+  @@index([phase, status])
+}
+
+/// Compares expected vs actual files/sessions for a vehicle on a given date.
+/// Drives the "missing data" alerts and completeness KPIs.
+model ExpectedVsActualComparison {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId      String
+  organizationId String
+  date           DateTime @db.Date
+  expectedFiles  Json     /// { stability: true, gps: true, rotativo: true, can: false }
+  actualFiles    Json     /// { stability: "filename.csv", gps: null, rotativo: "filename.csv", can: null }
+  sessionId      String?
+  matchStatus    String   /// FULL_MATCH | PARTIAL | MISSING_ALL | UNEXPECTED
+  missingTypes   String[] /// ["gps", "can"]
+  extraTypes     String[] /// types received but not expected
+  notes          String?
+  createdAt      DateTime @default(now())
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Session        Session?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@unique([vehicleId, date])
+  @@index([organizationId, date])
+  @@index([matchStatus, date])
+  @@index([vehicleId, date])
 }
 
 model ProcessingLog {
@@ -1127,8 +1173,9 @@ model Session {
   User                       User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
   Vehicle                    Vehicle                   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   Zone                       Zone?                     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
-  SessionUploadLog           SessionUploadLog[]
-  TrainingUploadLog          TrainingUploadLog[]
+  SessionUploadLog              SessionUploadLog[]
+  ExpectedVsActualComparison    ExpectedVsActualComparison[]
+  TrainingUploadLog             TrainingUploadLog[]
   StabilityMeasurement       StabilityMeasurement[]
   trainingSession            TrainingSession?
   SugerenciaIA               SugerenciaIA[]
@@ -1475,8 +1522,9 @@ model Vehicle {
   MaintenanceRecord       MaintenanceRecord[]
   MaintenanceSchedule     MaintenanceSchedule[]
   MissingFileAlert        MissingFileAlert[]
-  ProcessingEvent         ProcessingEvent[]
-  RealtimePosition        RealtimePosition[]
+  ProcessingEvent                ProcessingEvent[]
+  ExpectedVsActualComparison     ExpectedVsActualComparison[]
+  RealtimePosition               RealtimePosition[]
   Session                 Session[]
   SugerenciaIA            SugerenciaIA[]
   TrainingKiosks          TrainingKiosk[]         @relation("TrainingKioskVehicle")
