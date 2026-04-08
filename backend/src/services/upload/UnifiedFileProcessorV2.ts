@@ -1363,6 +1363,68 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
+        // EXPECTED VS ACTUAL: persist file completeness comparison
+        try {
+            const expectedTypes = ['ESTABILIDAD', 'GPS', 'ROTATIVO'];
+            const actualTypes = [...trackingEventIds.keys()];
+            const actualFiles: Record<string, string | null> = {};
+            const missingTypes: string[] = [];
+            const extraTypes: string[] = [];
+            for (const t of expectedTypes) {
+                if (trackingEventIds.has(t as TrackedFileType)) {
+                    actualFiles[t.toLowerCase()] = `${t}_${grupo.vehiculo}_${grupo.fecha}.txt`;
+                } else {
+                    actualFiles[t.toLowerCase()] = null;
+                    missingTypes.push(t.toLowerCase());
+                }
+            }
+            for (const t of actualTypes) {
+                if (!expectedTypes.includes(t)) {
+                    extraTypes.push(t.toLowerCase());
+                }
+            }
+            const matchStatus = missingTypes.length === 0 && extraTypes.length === 0
+                ? 'FULL_MATCH'
+                : missingTypes.length === expectedTypes.length
+                    ? 'MISSING_ALL'
+                    : extraTypes.length > 0 && missingTypes.length === 0
+                        ? 'UNEXPECTED'
+                        : 'PARTIAL';
+            const [year, month, day] = [
+                parseInt(grupo.fecha.substring(0, 4)),
+                parseInt(grupo.fecha.substring(4, 6)),
+                parseInt(grupo.fecha.substring(6, 8))
+            ];
+            const compDate = new Date(year, month - 1, day);
+            const firstSessionId = sessionIds.length > 0 ? sessionIds[0] : null;
+            await prisma.expectedVsActualComparison.upsert({
+                where: { vehicleId_date: { vehicleId, date: compDate } },
+                create: {
+                    vehicleId,
+                    organizationId,
+                    date: compDate,
+                    expectedFiles: Object.fromEntries(expectedTypes.map(t => [t.toLowerCase(), true])),
+                    actualFiles,
+                    sessionId: firstSessionId,
+                    matchStatus,
+                    missingTypes,
+                    extraTypes
+                },
+                update: {
+                    actualFiles,
+                    sessionId: firstSessionId,
+                    matchStatus,
+                    missingTypes,
+                    extraTypes
+                }
+            });
+        } catch (compErr) {
+            logger.warn('pipeline.expected_vs_actual_failed', {
+                vehicleId,
+                error: compErr instanceof Error ? compErr.message : String(compErr)
+            });
+        }
+
         return groupResult;
         } catch (groupError) {
             // PIPELINE TRACKING: marcar todos los eventos del grupo como FAILED y propagar.
