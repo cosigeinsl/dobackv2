@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express';
 import multer, { MulterError } from 'multer';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
@@ -287,7 +288,7 @@ router.post(
                             ...(speedViolationsSummary && { speedViolations: speedViolationsSummary })
                         };
                         await prisma.processingEvent.updateMany({
-                            where: { id: { in: resultado.sessionIds.length > 0 ? undefined as never : [] }, organizationId: req.orgId, metadata: { path: ['groupKey'], not: null } },
+                            where: { id: { in: resultado.sessionIds.length > 0 ? undefined as never : [] }, organizationId: req.orgId, metadata: { path: ['groupKey'], not: Prisma.AnyNull } },
                             data: {}
                         }).catch(() => {});
 
