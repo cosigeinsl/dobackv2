@@ -204,13 +204,67 @@ async function main() {
         if (e.errorMessage) console.log(`    error: ${e.errorCode} — ${e.errorMessage}`);
     }
 
+    // Verificar PipelineStep records
+    console.log('\n━━━ Verificación en PipelineStep ━━━');
+    const eventIds = events.map(e => e.id);
+    const steps = await prisma.pipelineStep.findMany({
+        where: { processingEventId: { in: eventIds } },
+        orderBy: [{ processingEventId: 'asc' }, { startedAt: 'asc' }]
+    });
+    console.log(`▶ PipelineSteps creados: ${steps.length}`);
+
+    const stepsByEvent = new Map<string, typeof steps>();
+    for (const s of steps) {
+        const list = stepsByEvent.get(s.processingEventId) ?? [];
+        list.push(s);
+        stepsByEvent.set(s.processingEventId, list);
+    }
+    for (const [eventId, eventSteps] of stepsByEvent) {
+        const event = events.find(e => e.id === eventId);
+        const fileType = event?.fileType ?? '?';
+        console.log(`  ${fileType}:`);
+        for (const s of eventSteps) {
+            console.log(`    ${s.phase.padEnd(22)} ${s.status.padEnd(10)} ${s.durationMs ?? 0}ms`);
+        }
+    }
+
+    // Verificar ExpectedVsActualComparison
+    console.log('\n━━━ Verificación en ExpectedVsActualComparison ━━━');
+    const vehicle = await prisma.vehicle.findFirst({
+        where: { name: target.vehicleIdentifier, organizationId: target.orgId },
+        select: { id: true }
+    });
+    if (vehicle) {
+        const [y, m, d] = [
+            parseInt(target.fecha.substring(0, 4)),
+            parseInt(target.fecha.substring(4, 6)),
+            parseInt(target.fecha.substring(6, 8))
+        ];
+        const comp = await prisma.expectedVsActualComparison.findUnique({
+            where: { vehicleId_date: { vehicleId: vehicle.id, date: new Date(y, m - 1, d) } }
+        });
+        if (comp) {
+            console.log(`  matchStatus: ${comp.matchStatus}`);
+            console.log(`  missingTypes: [${comp.missingTypes.join(', ')}]`);
+            console.log(`  extraTypes: [${comp.extraTypes.join(', ')}]`);
+            console.log(`  expectedFiles: ${JSON.stringify(comp.expectedFiles)}`);
+            console.log(`  actualFiles: ${JSON.stringify(comp.actualFiles)}`);
+        } else {
+            console.log('  ⚠ No comparison record found (may be expected if pipeline failed before completion)');
+        }
+    } else {
+        console.log('  ⚠ Vehicle not found in DB');
+    }
+
     // Aserciones finales
     const hasEventPerType = ['ESTABILIDAD', 'GPS', 'ROTATIVO'].every(t => byType.has(t));
     const allTerminal = events.every(e => e.status === 'COMPLETED' || e.status === 'FAILED');
+    const hasSteps = steps.length > 0;
 
     console.log('\n━━━ Aserciones ━━━');
-    console.log(`  1 event per file type (3)   : ${hasEventPerType ? '✓' : '✗'}`);
-    console.log(`  all events in terminal state: ${allTerminal ? '✓' : '✗'}`);
+    console.log(`  1 event per file type (3)      : ${hasEventPerType ? '✓' : '✗'}`);
+    console.log(`  all events in terminal state   : ${allTerminal ? '✓' : '✗'}`);
+    console.log(`  PipelineSteps created (>0)     : ${hasSteps ? '✓' : '✗'} (${steps.length})`);
 
     if (!hasEventPerType || !allTerminal) {
         console.error('\n❌ FAIL — alguna aserción falló');
@@ -221,7 +275,7 @@ async function main() {
     console.log('\n✅ INTEGRATION TEST PASSED');
     console.log('   UnifiedFileProcessorV2 invoca ProcessingTrackingService correctamente.');
     console.log(`   Grupo: ${groupKey}`);
-    console.log(`   Inspecciona con: npm run pipeline:trail -- --vehicle <id>\n`);
+    console.log(`   PipelineSteps: ${steps.length} | Events: ${events.length}`);
 
     await prisma.$disconnect();
 }
