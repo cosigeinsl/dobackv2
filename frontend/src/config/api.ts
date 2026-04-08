@@ -276,6 +276,7 @@ export const INGESTION_ENDPOINTS = {
     /** Regenerar eventos de estabilidad de una sesión (force=true para sobrescribir) */
     REGENERATE_SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/generate-events/session/${sessionId}`,
     BACKUP_DB: `${API_BASE_URL}/api/ingestion/backup-db`,
+    PURGE_ALL_DATA: `${API_BASE_URL}/api/ingestion/purge-all-data`,
 } as const;
 
 // Modo mantenimiento del sistema (GET público, PUT solo ADMIN)

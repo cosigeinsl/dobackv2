@@ -1551,5 +1551,86 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * POST /api/ingestion/purge-all-data
+ * Borra TODAS las mediciones, sesiones, eventos, segmentos, violaciones, KPIs y jobs de ingesta.
+ * Conserva: vehículos, usuarios, organizaciones, geofences, zonas, parques.
+ * Body: { allOrgs?: boolean } — si true (solo ADMIN), purga TODAS las organizaciones.
+ * Sin allOrgs, purga solo la org actual del usuario.
+ */
+router.post('/purge-all-data', async (req: Request, res: Response) => {
+    try {
+        const user = req.user;
+        if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
+
+        const isAdmin = user.role === 'ADMIN';
+        const { allOrgs } = req.body;
+
+        if (allOrgs && !isAdmin) {
+            return res.status(403).json({ success: false, error: 'Solo ADMIN puede purgar todas las organizaciones' });
+        }
+
+        let orgIds: string[];
+        if (allOrgs && isAdmin) {
+            const orgs = await prisma.organization.findMany({ select: { id: true } });
+            orgIds = orgs.map((o) => o.id);
+        } else {
+            const orgId = req.orgId;
+            if (!orgId) return res.status(400).json({ success: false, error: 'Organization context required' });
+            orgIds = [orgId];
+        }
+
+        logger.warn(`[PURGE] Iniciando purga de datos`, {
+            userId: user.id,
+            userEmail: user.email,
+            allOrgs: !!allOrgs,
+            orgCount: orgIds.length,
+        });
+
+        const { deleteSessionsByOrganizations } = await import('../services/SessionDeleteService');
+        const { kpiCacheService } = await import('../services/KPICacheService');
+
+        const deletedCounts = await deleteSessionsByOrganizations({
+            organizationIds: orgIds,
+            actorUserId: user.id,
+            reason: allOrgs ? 'Purga total (todas las orgs) desde UI' : 'Purga de org actual desde UI',
+            source: 'clean-all-sessions',
+        });
+
+        for (const oid of orgIds) {
+            await kpiCacheService.invalidateAllByOrg(oid);
+        }
+
+        // Limpiar DailyProcessingReport y ProcessingEvent también
+        try {
+            await prisma.dailyProcessingReport.deleteMany({
+                where: { organizationId: { in: orgIds } },
+            });
+        } catch { /* tabla puede no existir */ }
+
+        try {
+            // PipelineStep depende de ProcessingEvent, borrar primero
+            await prisma.pipelineStep.deleteMany({});
+            await prisma.processingEvent.deleteMany({
+                where: { organizationId: { in: orgIds } },
+            });
+        } catch { /* tabla puede no existir */ }
+
+        res.json({
+            success: true,
+            message: allOrgs
+                ? `Datos purgados de ${orgIds.length} organizaciones. Vehículos y usuarios conservados.`
+                : 'Datos purgados de la organización. Vehículos y usuarios conservados.',
+            deleted: deletedCounts,
+        });
+    } catch (error) {
+        logger.error('[PURGE] Error en purga de datos', error);
+        res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : 'Error desconocido',
+        });
+    }
+});
+
 export default router;
 

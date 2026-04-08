@@ -1,7 +1,12 @@
 import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import Box from '@mui/material/Box';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -56,6 +61,9 @@ const IngestionDashboardRefactored: React.FC = () => {
     const [regenerateEventsDialogOpen, setRegenerateEventsDialogOpen] = useState(false);
     const [regeneratingEvents, setRegeneratingEvents] = useState(false);
     const [backingUp, setBackingUp] = useState(false);
+    const [purgingData, setPurgingData] = useState(false);
+    const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
+    const [purgeAllOrgs, setPurgeAllOrgs] = useState(false);
     const [organizations, setOrganizations] = useState<OrgOption[]>([]);
     const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
     const [selectedOrgName, setSelectedOrgName] = useState<string>('');
@@ -497,6 +505,41 @@ const IngestionDashboardRefactored: React.FC = () => {
         }
     };
 
+    const handlePurgeData = async () => {
+        try {
+            setPurgingData(true);
+            setPurgeDialogOpen(false);
+            const response = await apiService.post<{ success: boolean; message?: string; deleted?: Record<string, number> }>(
+                INGESTION_ENDPOINTS.PURGE_ALL_DATA,
+                { allOrgs: purgeAllOrgs },
+                { timeout: 600000 }
+            );
+            if (response.success) {
+                const d = (response as { deleted?: Record<string, number> }).deleted || {};
+                const parts = [
+                    d.sessions && `${d.sessions} sesiones`,
+                    d.gps && `${d.gps} GPS`,
+                    d.estabilidad && `${d.estabilidad} estabilidad`,
+                    d.can && `${d.can} CAN`,
+                    d.rotativo && `${d.rotativo} rotativo`,
+                    d.stabilityEvents && `${d.stabilityEvents} eventos`,
+                ].filter(Boolean);
+                setSnackbar({
+                    open: true,
+                    message: `Purga completada: ${parts.join(', ') || 'sin datos'}. Vehículos y usuarios conservados.`,
+                    severity: 'success'
+                });
+                await loadData();
+            }
+        } catch (err: unknown) {
+            logger.error('Error purgando datos', err);
+            setSnackbar({ open: true, message: `Error: ${err instanceof Error ? err.message : String(err)}`, severity: 'error' });
+        } finally {
+            setPurgingData(false);
+            setPurgeAllOrgs(false);
+        }
+    };
+
     const handleDeleteSessions = async () => {
         try {
             setDeletingSessions(true);
@@ -620,7 +663,9 @@ const IngestionDashboardRefactored: React.FC = () => {
                 regeneratingEvents={regeneratingEvents}
                 backingUp={backingUp}
                 deletingSessions={deletingSessions}
+                purgingData={purgingData}
                 isViewingAllOrgs={isViewingAllOrgs}
+                isAdmin={isAdmin}
                 onScanClick={() => {
                     setScanStartDate(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
                     setScanDialogOpen(true);
@@ -637,6 +682,14 @@ const IngestionDashboardRefactored: React.FC = () => {
                     setRegenerateDialogOpen(true);
                 }}
                 onBackupDb={handleBackupDb}
+                onPurgeOrgClick={() => {
+                    setPurgeAllOrgs(false);
+                    setPurgeDialogOpen(true);
+                }}
+                onPurgeAllOrgsClick={() => {
+                    setPurgeAllOrgs(true);
+                    setPurgeDialogOpen(true);
+                }}
                 onDeleteSessionsClick={() => {
                     if (isAdmin && organizations.length > 0) {
                         setSelectedOrgsToDelete(
@@ -729,6 +782,44 @@ const IngestionDashboardRefactored: React.FC = () => {
                 onDeleteVehicleData={handleDeleteVehicleData}
                 onVehicleToDeleteChange={setVehicleToDeleteId}
             />
+
+            <Dialog
+                open={purgeDialogOpen}
+                onClose={() => !purgingData && setPurgeDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle sx={{ color: 'error.main', fontWeight: 700 }}>
+                    {purgeAllOrgs ? 'Purgar TODAS las organizaciones' : 'Purgar organización actual'}
+                </DialogTitle>
+                <DialogContent>
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        <Typography variant="body2" fontWeight="600">
+                            {purgeAllOrgs
+                                ? 'Se borrarán TODOS los datos de mediciones de TODAS las organizaciones.'
+                                : `Se borrarán todos los datos de mediciones de la organización seleccionada.`}
+                        </Typography>
+                    </Alert>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        <strong>Se borra:</strong> sesiones, GPS, estabilidad, CAN, rotativo, eventos, segmentos, violaciones, KPIs, jobs de ingesta, reportes de procesamiento.
+                    </Typography>
+                    <Typography variant="body2" color="success.main" fontWeight="600">
+                        <strong>Se conserva:</strong> vehículos, usuarios, organizaciones, geofences, zonas, parques, configuración. Los archivos locales NO se tocan.
+                    </Typography>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setPurgeDialogOpen(false)} disabled={purgingData}>Cancelar</Button>
+                    <Button
+                        onClick={handlePurgeData}
+                        variant="contained"
+                        color="error"
+                        disabled={purgingData}
+                        startIcon={purgingData ? <CircularProgress size={20} /> : undefined}
+                    >
+                        {purgingData ? 'Purgando...' : purgeAllOrgs ? 'Sí, purgar TODAS' : 'Sí, purgar organización'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <Snackbar
                 open={snackbar.open}

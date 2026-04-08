@@ -26,7 +26,9 @@ interface IngestionActionsProps {
     regeneratingEvents: boolean;
     backingUp: boolean;
     deletingSessions: boolean;
+    purgingData: boolean;
     isViewingAllOrgs: boolean;
+    isAdmin: boolean;
     onScanClick: () => void;
     onProcess: () => void;
     onProcessAll: () => void;
@@ -35,6 +37,8 @@ interface IngestionActionsProps {
     onRegenerateClick: (flow: 'server' | 'stability') => void;
     onBackupDb: () => void;
     onDeleteSessionsClick: () => void;
+    onPurgeOrgClick: () => void;
+    onPurgeAllOrgsClick: () => void;
     onRefresh: () => void;
 }
 
@@ -47,7 +51,9 @@ export const IngestionActions: React.FC<IngestionActionsProps> = ({
     regeneratingEvents,
     backingUp,
     deletingSessions,
+    purgingData,
     isViewingAllOrgs,
+    isAdmin,
     onScanClick,
     onProcess,
     onProcessAll,
@@ -56,9 +62,11 @@ export const IngestionActions: React.FC<IngestionActionsProps> = ({
     onRegenerateClick,
     onBackupDb,
     onDeleteSessionsClick,
+    onPurgeOrgClick,
+    onPurgeAllOrgsClick,
     onRefresh,
 }) => {
-    const isDisabled = scanning || processing || forceRescanning || deletingSessions;
+    const isDisabled = scanning || processing || forceRescanning || deletingSessions || purgingData;
 
     return (
         <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)' }}>
@@ -272,6 +280,48 @@ export const IngestionActions: React.FC<IngestionActionsProps> = ({
                         </Button>
                     </Grid>
                 </Grid>
+
+                <Box sx={{ mt: 2, p: 1.5, bgcolor: 'error.50', borderRadius: 1, border: '2px solid', borderColor: 'error.main' }}>
+                    <Typography variant="subtitle2" color="error.main" fontWeight="700" sx={{ mb: 1 }}>
+                        Purgar datos (subir desde cero)
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+                        Borra sesiones, mediciones, eventos, segmentos, violaciones y KPIs. Conserva vehículos, usuarios y configuración. Los archivos locales NO se tocan.
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                        <Button
+                            variant="contained"
+                            color="error"
+                            size="medium"
+                            startIcon={purgingData ? <CircularProgress size={20} color="inherit" /> : <DeleteIcon />}
+                            onClick={onPurgeOrgClick}
+                            disabled={isDisabled || purgingData || isViewingAllOrgs}
+                            sx={{
+                                background: 'linear-gradient(135deg, #e53935 0%, #c62828 100%)',
+                                '&:hover': { background: 'linear-gradient(135deg, #c62828 0%, #b71c1c 100%)' }
+                            }}
+                        >
+                            {purgingData ? 'Purgando...' : 'Purgar organización actual'}
+                        </Button>
+                        {isAdmin && (
+                            <Button
+                                variant="contained"
+                                color="error"
+                                size="medium"
+                                startIcon={purgingData ? <CircularProgress size={20} color="inherit" /> : <DeleteIcon />}
+                                onClick={onPurgeAllOrgsClick}
+                                disabled={isDisabled || purgingData}
+                                sx={{
+                                    background: 'linear-gradient(135deg, #b71c1c 0%, #880e4f 100%)',
+                                    '&:hover': { background: 'linear-gradient(135deg, #880e4f 0%, #4a148c 100%)' }
+                                }}
+                            >
+                                {purgingData ? 'Purgando...' : 'Purgar TODAS las organizaciones'}
+                            </Button>
+                        )}
+                    </Box>
+                </Box>
+
                 <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
                     <Button
                         variant="outlined"
