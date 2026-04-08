@@ -155,7 +155,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
 
         setLoading(true);
         try {
-            const res = await apiService.get<ProcessingFile[]>('/api/processing/files?limit=100');
+            const res = await apiService.get<ProcessingFile[]>('/api/processing-tracking/files?limit=100');
             if (res.success && Array.isArray(res.data)) {
                 setFiles(res.data);
                 setError(null);
@@ -176,7 +176,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
         if (!user?.organizationId) return;
 
         try {
-            const res = await apiService.get<BackendProcessingStatistics>('/api/processing/stats');
+            const res = await apiService.get<BackendProcessingStatistics>('/api/processing-tracking/stats');
             if (res.success && res.data && typeof res.data === 'object' && 'totalFiles' in res.data) {
                 setStats(adaptBackendStats(res.data as BackendProcessingStatistics));
             } else {
@@ -192,7 +192,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
         if (!user?.organizationId) return;
 
         try {
-            const res = await apiService.get<BackendProcessingEventRow[]>('/api/processing/events?limit=50');
+            const res = await apiService.get<BackendProcessingEventRow[]>('/api/processing-tracking/events?limit=50');
             if (res.success && Array.isArray(res.data)) {
                 setEvents(res.data.map(adaptBackendEvent));
             } else {
