@@ -1189,16 +1189,44 @@ export class UnifiedFileProcessorV2 {
             problemas: [
                 ...validationResult.invalidSessions.map(s => ({
                     archivo: `Sesión ${s.sessionNumber}`,
-                    error: s.invalidReason || 'Desconocido',
-                    tipo: 'INVALIDA_ESTRUCTURA'
+                    error: s.invalidReason || 'Sin detalle de validación',
+                    tipo: 'INVALIDA_ESTRUCTURA',
+                    startTime: s.startTime?.toISOString(),
+                    endTime: s.endTime?.toISOString(),
+                    durationSeconds: s.durationSeconds,
+                    filesInvolved: [
+                        s.estabilidad ? 'ESTABILIDAD' : null,
+                        s.gps ? 'GPS' : null,
+                        s.rotativo ? 'ROTATIVO' : null,
+                    ].filter(Boolean),
                 })),
                 ...sesionesRechazadasDetalle.map(s => ({
                     archivo: `Sesión ${s.sessionNumber}`,
                     error: s.razon,
-                    tipo: 'RECHAZADA_FILTRO_AUTOMATICO'
+                    tipo: 'RECHAZADA_FILTRO_AUTOMATICO',
+                    distancia: s.distancia,
+                    velocidad: s.velocidad,
                 }))
             ],
-            warnings: correlationResult.warnings
+            warnings: (correlationResult.warnings || []).map(w => {
+                const match = w.match(/^Sesi[oó]n\s+(\d+):\s*(.*)/i);
+                if (match) {
+                    const sessionNum = parseInt(match[1]);
+                    const cs = correlationResult.correlatedSessions?.find(s => s.sessionNumber === sessionNum);
+                    return {
+                        session: sessionNum,
+                        message: match[2],
+                        startTime: cs?.startTime?.toISOString(),
+                        endTime: cs?.endTime?.toISOString(),
+                        filesInvolved: cs ? [
+                            cs.estabilidad ? 'ESTABILIDAD' : null,
+                            cs.gps ? 'GPS' : null,
+                            cs.rotativo ? 'ROTATIVO' : null,
+                        ].filter(Boolean) : undefined,
+                    };
+                }
+                return { session: null, message: w };
+            })
         };
 
         // PIPELINE TRACKING: marcar todos los eventos del grupo como COMPLETED.
@@ -1267,11 +1295,30 @@ export class UnifiedFileProcessorV2 {
                     where: { session_id: { in: sessionIds } },
                     _count: { id: true }
                 });
-                incidentsByType = typeSevCounts.map(row => ({
-                    type: row.type,
-                    severity: (row.severity || 'LEVE').toUpperCase(),
-                    count: row._count.id
-                }));
+                // Parse composite types ("SEVERITY:tipo1,tipo2,...") → count each tipo individually
+                const expandedMap = new Map<string, number>();
+                for (const row of typeSevCounts) {
+                    const rawType = row.type;
+                    const severity = (row.severity || 'LEVE').toUpperCase();
+                    const count = row._count.id;
+                    let tipos: string[];
+                    if (rawType.includes(':')) {
+                        const afterColon = rawType.split(':').slice(1).join(':');
+                        tipos = afterColon.split(',').map(t => t.trim()).filter(Boolean);
+                    } else if (rawType.includes(',')) {
+                        tipos = rawType.split(',').map(t => t.trim()).filter(Boolean);
+                    } else {
+                        tipos = [rawType];
+                    }
+                    for (const tipo of tipos) {
+                        const key = `${tipo}|${severity}`;
+                        expandedMap.set(key, (expandedMap.get(key) || 0) + count);
+                    }
+                }
+                incidentsByType = Array.from(expandedMap.entries()).map(([key, count]) => {
+                    const [type, severity] = key.split('|');
+                    return { type, severity, count };
+                });
             } catch (sevErr) {
                 logger.warn('pipeline.tracking.severity_query_failed', {
                     error: sevErr instanceof Error ? sevErr.message : String(sevErr)

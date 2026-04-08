@@ -30,6 +30,20 @@ export interface ProcessingProblem {
     archivo: string;
     error: string;
     tipo: 'INVALIDA_ESTRUCTURA' | 'RECHAZADA_FILTRO_AUTOMATICO';
+    startTime?: string;
+    endTime?: string;
+    durationSeconds?: number;
+    filesInvolved?: string[];
+    distancia?: number;
+    velocidad?: number;
+}
+
+export interface StructuredWarning {
+    session?: number | null;
+    message: string;
+    startTime?: string;
+    endTime?: string;
+    filesInvolved?: string[];
 }
 
 export interface ProcessingEstadisticas {

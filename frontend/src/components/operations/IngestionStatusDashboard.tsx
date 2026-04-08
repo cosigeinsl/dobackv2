@@ -85,7 +85,6 @@ interface Props {
 }
 
 /* ─── Constants ─── */
-const REFRESH_MS = 30_000;
 const DEFAULT_PAGE_SIZE = 25;
 
 const TH: React.CSSProperties & Record<string, unknown> = {
@@ -97,6 +96,21 @@ const TH: React.CSSProperties & Record<string, unknown> = {
     px: 1,
     whiteSpace: 'nowrap',
 };
+
+const ROAD_TYPE_LABELS: Record<string, string> = {
+    AUTOPISTA_AUTOVIA: 'Autovía', AUTOPISTA_URBANA: 'Autopista urbana',
+    CARRETERA_ARCEN_PAVIMENTADO: 'Carretera arcén pavimentado',
+    CARRETERA_ARCEN_NO_PAVIMENTADO: 'Carretera arcén no pavimentado',
+    CONVENCIONAL_SIN_SEPARACION: 'Carretera convencional',
+    VIA_SIN_PAVIMENTAR: 'Vía sin pavimentar',
+    motorway: 'Autopista', trunk: 'Vía rápida', primary: 'Primaria',
+    secondary: 'Secundaria', tertiary: 'Terciaria', residential: 'Residencial',
+    service: 'Servicio', unclassified: 'Sin clasificar',
+    unknown: 'Desconocida', desconocida: 'Desconocida',
+};
+function translateRoadType(raw: string): string {
+    return ROAD_TYPE_LABELS[raw] || raw.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
 
 const PIPELINE_PHASES = ['ingestion', 'parsing', 'correlation', 'validation', 'result'] as const;
 const PHASE_LABELS: Record<string, string> = {
@@ -310,6 +324,16 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
     RIESGO_VUELCO: 'Riesgo de vuelco',
     MANIOBRA_BRUSCA: 'Maniobra brusca',
     INCLINACION_LATERAL_EXCESIVA: 'Inclinación lateral excesiva',
+    VUELCO_FRONTAL_CRITICO: 'Vuelco frontal crítico',
+    VUELCO_INMINENTE: 'Vuelco inminente',
+    DERIVA_PELIGROSA_DERECHA: 'Deriva peligrosa derecha',
+    DERIVA_PELIGROSA_IZQUIERDA: 'Deriva peligrosa izquierda',
+    DERIVA_LATERAL_SIGNIFICATIVA: 'Deriva lateral significativa',
+    CURVA_RAPIDA_DERECHA: 'Curva rápida derecha',
+    CURVA_RAPIDA_IZQUIERDA: 'Curva rápida izquierda',
+    ACELERACION_FUERTE: 'Aceleración fuerte',
+    ZONA_INESTABLE: 'Zona inestable',
+    CAMBIO_CARGA: 'Cambio de carga',
     vuelco_inminente: 'Vuelco inminente',
     transferencia_carga_critica: 'Transferencia de carga crítica',
     suspension_asimetrica: 'Suspensión asimétrica',
@@ -320,11 +344,26 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
     IMPACTO_BACHE_SEVERO: 'Bache severo',
     IMPACTO_BACHE_MODERADO: 'Bache moderado',
     IMPACTO_BACHE_LEVE: 'Bache leve',
-    limite_superado_velocidad: 'Exceso de velocidad'
+    limite_superado_velocidad: 'Exceso de velocidad',
 };
 
+/** Parses composite type "SEVERITY:tipo1,tipo2,..." into individual types */
+function parseCompositeType(type: string): { primary: string; all: string[] } {
+    if (type.includes(':')) {
+        const afterColon = type.split(':').slice(1).join(':');
+        const all = afterColon.split(',').map(t => t.trim()).filter(Boolean);
+        return { primary: all[0] || type, all };
+    }
+    if (type.includes(',')) {
+        const all = type.split(',').map(t => t.trim()).filter(Boolean);
+        return { primary: all[0] || type, all };
+    }
+    return { primary: type, all: [type] };
+}
+
 function normalizeEventType(type: string): string {
-    return EVENT_TYPE_LABELS[type] || type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const { primary } = parseCompositeType(type);
+    return EVENT_TYPE_LABELS[primary] || primary.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 const SEV_COLORS: Record<string, string> = { LEVE: '#4caf50', MODERADA: '#ff9800', GRAVE: '#f44336' };
@@ -401,7 +440,17 @@ const IncidentsDrilldown: React.FC<{
                                                 {new Date(evt.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                                             </TableCell>
                                             <TableCell sx={{ fontSize: '0.75rem', py: 0.3 }}>
-                                                {normalizeEventType(evt.type)}
+                                                {(() => {
+                                                    const parsed = parseCompositeType(evt.type);
+                                                    return (<>
+                                                        {normalizeEventType(parsed.primary)}
+                                                        {parsed.all.length > 1 && (
+                                                            <Tooltip title={parsed.all.map(t => EVENT_TYPE_LABELS[t] || t.replace(/_/g, ' ')).join(' · ')}>
+                                                                <Chip label={`+${parsed.all.length - 1}`} size="small" sx={{ ml: 0.5, height: 16, fontSize: '0.6rem' }} />
+                                                            </Tooltip>
+                                                        )}
+                                                    </>);
+                                                })()}
                                             </TableCell>
                                             <TableCell sx={{ py: 0.3 }}>
                                                 <Chip label={evt.severity} size="small"
@@ -434,7 +483,7 @@ const IncidentsDrilldown: React.FC<{
                                             </TableCell>
                                             <TableCell sx={{ fontSize: '0.7rem', py: 0.3, whiteSpace: 'nowrap' }}>
                                                 {evt.lat != null && evt.lon != null
-                                                    ? `${evt.lat.toFixed(4)}, ${evt.lon.toFixed(4)}`
+                                                    ? <a href={`https://www.google.com/maps?q=${evt.lat},${evt.lon}`} target="_blank" rel="noopener noreferrer" style={{ color: '#1976d2', textDecoration: 'none' }}>{evt.lat.toFixed(4)}, {evt.lon.toFixed(4)}</a>
                                                     : '—'}
                                             </TableCell>
                                         </TableRow>
@@ -480,14 +529,14 @@ const IncidentsDrilldown: React.FC<{
                                         <TableCell align="right" sx={{ fontSize: '0.75rem', py: 0.3, fontWeight: 600, color: 'error.main' }}>
                                             +{v.excess.toFixed(0)} km/h
                                         </TableCell>
-                                        <TableCell sx={{ fontSize: '0.75rem', py: 0.3 }}>{v.roadType}</TableCell>
+                                        <TableCell sx={{ fontSize: '0.75rem', py: 0.3 }}>{translateRoadType(v.roadType)}</TableCell>
                                         <TableCell sx={{ fontSize: '0.75rem', py: 0.3 }}>
                                             <Chip label={v.rotativoOn ? 'Encendido' : 'Apagado'} size="small"
                                                 sx={{ height: 18, fontSize: '0.65rem' }}
                                                 color={v.rotativoOn ? 'warning' : 'default'} />
                                         </TableCell>
                                         <TableCell sx={{ fontSize: '0.7rem', py: 0.3, whiteSpace: 'nowrap' }}>
-                                            {`${v.lat.toFixed(4)}, ${v.lon.toFixed(4)}`}
+                                            <a href={`https://www.google.com/maps?q=${v.lat},${v.lon}`} target="_blank" rel="noopener noreferrer" style={{ color: '#1976d2', textDecoration: 'none' }}>{v.lat.toFixed(4)}, {v.lon.toFixed(4)}</a>
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -505,10 +554,45 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
     const incidents = meta.incidentsByType as IncidentByType[] | undefined;
     const est = meta.estadisticas as ProcessingEstadisticas | undefined;
     const probs = meta.problemas as ProcessingProblem[] | undefined;
-    const warns = meta.warnings as string[] | undefined;
+    const warns = meta.warnings as Array<string | { session?: number | null; message: string; startTime?: string; endTime?: string; filesInvolved?: string[] }> | undefined;
     const corrStats = meta.correlationStats as CorrelationStats | undefined;
-    const spdViolations = meta.speedViolations as SpeedViolationsData | undefined;
+    const spdViolationsStale = meta.speedViolations as SpeedViolationsData | undefined;
     const totalSeverity = sev ? sev.leve + sev.moderada + sev.grave : 0;
+
+    // Compute fresh speed stats from the DB via incidents API
+    const [freshSpeedStats, setFreshSpeedStats] = useState<SpeedViolationsData | null>(null);
+    useEffect(() => {
+        const sessionIds = meta.sessionIds as string[] | undefined;
+        if (!sessionIds?.length) return;
+        processingTrackingApi.getIncidents(sessionIds, { limit: 500 })
+            .then(res => {
+                const data = res?.data as unknown as IncidentsResponse;
+                if (data?.speedViolations?.length) {
+                    const violations = data.speedViolations;
+                    const byRoadType: Record<string, number> = {};
+                    let totalExcess = 0, maxExcess = 0, maxSpeed = 0;
+                    for (const v of violations) {
+                        const rt = v.roadType || 'desconocida';
+                        byRoadType[rt] = (byRoadType[rt] || 0) + 1;
+                        totalExcess += v.excess;
+                        if (v.excess > maxExcess) maxExcess = v.excess;
+                        if (v.speed > maxSpeed) maxSpeed = v.speed;
+                    }
+                    setFreshSpeedStats({
+                        total: data.pagination?.totalSpeed ?? violations.length,
+                        byRoadType,
+                        avgExcess: Math.round(totalExcess / violations.length),
+                        maxExcess: Math.round(maxExcess),
+                        maxSpeed: Math.round(maxSpeed),
+                    });
+                } else if (data?.pagination?.totalSpeed === 0) {
+                    setFreshSpeedStats({ total: 0, byRoadType: {}, avgExcess: 0, maxExcess: 0, maxSpeed: 0 });
+                }
+            })
+            .catch(() => { /* fallback to stale data */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [JSON.stringify(meta.sessionIds)]);
+    const spdViolations = freshSpeedStats || spdViolationsStale;
 
     // Group incidents by severity for drillable display
     const incidentsBySev = useMemo(() => {
@@ -615,7 +699,7 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
                     {Object.keys(spdViolations.byRoadType).length > 0 && (
                         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                             {Object.entries(spdViolations.byRoadType).sort((a, b) => b[1] - a[1]).map(([road, count]) => (
-                                <Chip key={road} label={`${road}: ${count}`} size="small" variant="outlined" color="error" />
+                                <Chip key={road} label={`${translateRoadType(road)}: ${count}`} size="small" variant="outlined" color="error" />
                             ))}
                         </Stack>
                     )}
@@ -700,12 +784,29 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
                             const typeInfo = PROBLEM_TYPE_LABELS[p.tipo] || { label: p.tipo, color: '#999' };
                             return (
                                 <Paper key={i} variant="outlined" sx={{ p: 1, borderLeft: `3px solid ${typeInfo.color}` }}>
-                                    <Stack direction="row" spacing={1} alignItems="center">
+                                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                                         <Chip label={typeInfo.label} size="small" variant="outlined"
                                             sx={{ borderColor: typeInfo.color, color: typeInfo.color, fontSize: '0.7rem' }} />
                                         <Typography variant="body2" fontWeight={600}>{p.archivo}</Typography>
                                         <Typography variant="body2" color="text.secondary">— {p.error}</Typography>
                                     </Stack>
+                                    {(p.startTime || p.durationSeconds != null || p.filesInvolved?.length) && (
+                                        <Stack direction="row" spacing={1} sx={{ mt: 0.5, ml: 1 }} alignItems="center" flexWrap="wrap" useFlexGap>
+                                            {p.startTime && p.endTime && (
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {new Date(p.startTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                                    {' — '}
+                                                    {new Date(p.endTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                                </Typography>
+                                            )}
+                                            {p.durationSeconds != null && (
+                                                <Chip label={formatDuration(p.durationSeconds * 1000)} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
+                                            )}
+                                            {p.filesInvolved?.map(f => (
+                                                <Chip key={f} label={f} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
+                                            ))}
+                                        </Stack>
+                                    )}
                                 </Paper>
                             );
                         })}
@@ -720,11 +821,32 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
                         Advertencias ({warns.length})
                     </Typography>
                     <Stack spacing={0.5}>
-                        {warns.map((w, i) => (
-                            <Alert key={i} severity="warning" variant="outlined" sx={{ py: 0 }}>
-                                <Typography variant="body2">{w}</Typography>
-                            </Alert>
-                        ))}
+                        {warns.map((w, i) => {
+                            const warning = typeof w === 'string' ? { message: w } : w as { session?: number | null; message: string; startTime?: string; endTime?: string; filesInvolved?: string[] };
+                            return (
+                                <Alert key={i} severity="warning" variant="outlined" sx={{ py: 0 }}>
+                                    <Stack spacing={0.3}>
+                                        <Typography variant="body2">
+                                            {warning.session != null && `Sesión ${warning.session}: `}{warning.message}
+                                        </Typography>
+                                        {(warning.startTime || warning.filesInvolved?.length) && (
+                                            <Stack direction="row" spacing={1} alignItems="center">
+                                                {warning.startTime && warning.endTime && (
+                                                    <Typography variant="caption" color="text.secondary">
+                                                        {new Date(warning.startTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                                        {' — '}
+                                                        {new Date(warning.endTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                                    </Typography>
+                                                )}
+                                                {warning.filesInvolved?.map(f => (
+                                                    <Chip key={f} label={f} size="small" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
+                                                ))}
+                                            </Stack>
+                                        )}
+                                    </Stack>
+                                </Alert>
+                            );
+                        })}
                     </Stack>
                 </Box>
             )}
@@ -752,8 +874,6 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
     // Pagination
     const [page, setPage] = useState(0); // MUI uses 0-based
     const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_PAGE_SIZE);
-
-    const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const buildFilters = useCallback((): DashboardFilters => {
         const range = getDateRange(datePreset);
@@ -799,11 +919,9 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
         }
     }, [buildFilters, page, rowsPerPage]);
 
-    // Auto-refresh
+    // Initial fetch (no auto-refresh — use manual refresh button)
     useEffect(() => {
         fetchAll();
-        refreshTimerRef.current = setInterval(() => fetchAll(), REFRESH_MS);
-        return () => { if (refreshTimerRef.current) clearInterval(refreshTimerRef.current); };
     }, [fetchAll]);
 
     // Reset page on filter change
