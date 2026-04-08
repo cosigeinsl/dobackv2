@@ -585,7 +585,30 @@ export class UnifiedFileProcessorV2 {
         ): Promise<void> => {
             const now = Date.now();
             // Record the PREVIOUS phase duration
-            phaseTimings[lastPhaseName] = now - lastPhaseTs;
+            const prevDuration = now - lastPhaseTs;
+            phaseTimings[lastPhaseName] = prevDuration;
+            // Persist PipelineStep for the completed phase
+            for (const eventId of trackingEventIds.values()) {
+                try {
+                    await prisma.pipelineStep.create({
+                        data: {
+                            processingEventId: eventId,
+                            phase: lastPhaseName,
+                            status: 'COMPLETED',
+                            durationMs: prevDuration,
+                            dataPoints: typeof metadata.dataPoints === 'number' ? metadata.dataPoints : undefined,
+                            metadata: Object.keys(metadata).length > 0 ? metadata as Prisma.InputJsonValue : undefined,
+                            startedAt: new Date(lastPhaseTs),
+                            completedAt: new Date(now)
+                        }
+                    });
+                } catch (stepErr) {
+                    logger.warn('pipeline.step.create_failed', {
+                        eventId, phase: lastPhaseName,
+                        error: stepErr instanceof Error ? stepErr.message : String(stepErr)
+                    });
+                }
+            }
             const normalizedStep = step.replace('processing.', '');
             lastPhaseName = normalizedStep;
             lastPhaseTs = now;
@@ -1180,9 +1203,41 @@ export class UnifiedFileProcessorV2 {
 
         // PIPELINE TRACKING: marcar todos los eventos del grupo como COMPLETED.
         const groupProcessingTime = Date.now() - groupStartedAt;
-        // Finalize phase timings: record the last phase (result) duration
-        phaseTimings[lastPhaseName] = Date.now() - lastPhaseTs;
-        phaseTimings.result = 0; // result is instantaneous (it's the completion event)
+        // Finalize phase timings: record the last phase duration + create its PipelineStep
+        const finalPhaseEnd = Date.now();
+        const finalPhaseDuration = finalPhaseEnd - lastPhaseTs;
+        phaseTimings[lastPhaseName] = finalPhaseDuration;
+        phaseTimings.result = 0;
+        for (const eventId of trackingEventIds.values()) {
+            try {
+                await prisma.pipelineStep.create({
+                    data: {
+                        processingEventId: eventId,
+                        phase: lastPhaseName,
+                        status: 'COMPLETED',
+                        durationMs: finalPhaseDuration,
+                        startedAt: new Date(lastPhaseTs),
+                        completedAt: new Date(finalPhaseEnd)
+                    }
+                });
+                await prisma.pipelineStep.create({
+                    data: {
+                        processingEventId: eventId,
+                        phase: 'result',
+                        status: 'COMPLETED',
+                        durationMs: 0,
+                        dataPoints: estadisticas.totalMediciones,
+                        startedAt: new Date(finalPhaseEnd),
+                        completedAt: new Date(finalPhaseEnd)
+                    }
+                });
+            } catch (stepErr) {
+                logger.warn('pipeline.step.final_create_failed', {
+                    eventId,
+                    error: stepErr instanceof Error ? stepErr.message : String(stepErr)
+                });
+            }
+        }
         // Query severity breakdown from stability_events for the sessions we just created
         // Query severity + type breakdown from stability_events
         let severityBreakdown: { leve: number; moderada: number; grave: number } | undefined;
@@ -1312,8 +1367,21 @@ export class UnifiedFileProcessorV2 {
         } catch (groupError) {
             // PIPELINE TRACKING: marcar todos los eventos del grupo como FAILED y propagar.
             const errorMessage = groupError instanceof Error ? groupError.message : String(groupError);
+            const failTs = Date.now();
             for (const eventId of trackingEventIds.values()) {
                 try {
+                    // Record the failed phase as a PipelineStep
+                    await prisma.pipelineStep.create({
+                        data: {
+                            processingEventId: eventId,
+                            phase: lastPhaseName,
+                            status: 'FAILED',
+                            durationMs: failTs - lastPhaseTs,
+                            errorMessage,
+                            startedAt: new Date(lastPhaseTs),
+                            completedAt: new Date(failTs)
+                        }
+                    });
                     await this.trackingService.failProcessing(eventId, errorMessage, 'GROUP_PROCESSING_ERROR', {
                         step: 'failed',
                         groupKey: `${grupo.vehiculo}_${grupo.fecha}`
