@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
+import { UPLOAD_CONFIG } from '../services/upload/UploadConfig';
 import { createLogger } from '../utils/logger';
 import { ProcessingResult } from '../services/upload/types/ProcessingResult';
 
@@ -145,8 +146,6 @@ router.post(
         }));
 
         // ✅ MIGRADO A V2: Procesar con el procesador unificado V2 (más robusto)
-        // Aplicar configuración de producción (UploadConfig) al procesador
-        const { UPLOAD_CONFIG } = await import('../services/upload/UploadConfig');
         const resultado: AugmentedProcessingResult = await unifiedFileProcessorV2.procesarArchivos(
             archivos,
             organizationId,
