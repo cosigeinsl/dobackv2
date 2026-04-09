@@ -227,6 +227,9 @@ const ReportesUnificadosPage: React.FC = () => {
     const [orgIncidentsResult, setOrgIncidentsResult] = useState<{ vehiclesCount?: number } | null>(null);
     const [orgIncidentsError, setOrgIncidentsError] = useState<string | null>(null);
     const [orgIncidentsPreview, setOrgIncidentsPreview] = useState<{ vehicles: number; severityFilter: string } | null>(null);
+    const [orgIncidentsDetailStability, setOrgIncidentsDetailStability] = useState(false);
+    const [orgIncidentsDetailSpeed, setOrgIncidentsDetailSpeed] = useState(false);
+    const [orgIncidentsMonthly, setOrgIncidentsMonthly] = useState(false);
     const [showLabDialog, setShowLabDialog] = useState(false);
     const [labReport, setLabReport] = useState<{ from: string; to: string; vehicles: Array<{ vehicleName: string; speedingLab: Array<Record<string, unknown>> }> } | null>(null);
     const [labLoading, setLabLoading] = useState(false);
@@ -404,6 +407,9 @@ const ReportesUnificadosPage: React.FC = () => {
             setOrgIncidentsResult(null);
             setOrgIncidentsError(null);
             setOrgIncidentsPreview(null);
+            setOrgIncidentsDetailStability(false);
+            setOrgIncidentsDetailSpeed(false);
+            setOrgIncidentsMonthly(false);
             setShowOrgIncidentsDialog(true);
             return;
         }
@@ -417,10 +423,22 @@ const ReportesUnificadosPage: React.FC = () => {
         setOrgIncidentsError(null);
         setOrgIncidentsResult(null);
         try {
-            const body: { from: string; to: string; vehicleIds?: string[]; skipRecalculation?: boolean; severity?: string } = {
+            const body: {
+                from: string;
+                to: string;
+                vehicleIds?: string[];
+                skipRecalculation?: boolean;
+                severity?: string;
+                includeStabilityDetails?: boolean;
+                includeSpeedDetails?: boolean;
+                generateMonthly?: boolean;
+            } = {
                 from: orgIncidentsFrom,
                 to: orgIncidentsTo,
                 skipRecalculation: !withRecalculation,
+                includeStabilityDetails: orgIncidentsDetailStability,
+                includeSpeedDetails: orgIncidentsDetailSpeed,
+                generateMonthly: orgIncidentsMonthly,
             };
             if (orgIncidentsVehicleIds.length > 0) {
                 body.vehicleIds = orgIncidentsVehicleIds;
@@ -435,8 +453,18 @@ const ReportesUnificadosPage: React.FC = () => {
             );
             const blob = response.data as Blob;
             const contentType = response.headers['content-type'] || '';
-            const isPdf = response.status === 200 && (contentType.includes('application/pdf') || (blob.size > 100 && blob.type !== 'application/json'));
-            if (isPdf && blob && blob.size > 0) {
+            const isZip = response.status === 200 && contentType.includes('application/zip');
+            const isPdf = response.status === 200 && (contentType.includes('application/pdf') || (blob.size > 100 && blob.type !== 'application/json' && !isZip));
+            if (isZip && blob && blob.size > 0) {
+                const zipBlob = blob.type === 'application/zip' ? blob : new Blob([blob], { type: 'application/zip' });
+                const url = URL.createObjectURL(zipBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `reportes-${orgIncidentsFrom}-${orgIncidentsTo}.zip`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setOrgIncidentsResult({ vehiclesCount: 0 });
+            } else if (isPdf && blob && blob.size > 0) {
                 const suffix = withRecalculation ? '-recalculo-velocidad' : '';
                 const fileName = `reporte-vehiculos-incidencias-${orgIncidentsFrom}-${orgIncidentsTo}${suffix}.pdf`;
                 const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
@@ -1293,6 +1321,38 @@ const ReportesUnificadosPage: React.FC = () => {
                                 Cargando vehículos...
                             </Typography>
                         )}
+                    </FormGroup>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                        Opciones de detalle
+                    </Typography>
+                    <FormGroup sx={{ mb: 2 }}>
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={orgIncidentsDetailStability}
+                                    onChange={(e) => setOrgIncidentsDetailStability(e.target.checked)}
+                                />
+                            }
+                            label="Incluir detalle de incidencias de estabilidad"
+                        />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={orgIncidentsDetailSpeed}
+                                    onChange={(e) => setOrgIncidentsDetailSpeed(e.target.checked)}
+                                />
+                            }
+                            label="Incluir detalle de violaciones de velocidad"
+                        />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={orgIncidentsMonthly}
+                                    onChange={(e) => setOrgIncidentsMonthly(e.target.checked)}
+                                />
+                            }
+                            label="Generar reportes mensuales (1 por mes + completo en ZIP)"
+                        />
                     </FormGroup>
                     <Box sx={{ mt: 2, mb: 2 }}>
                         <Button

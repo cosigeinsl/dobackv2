@@ -126,6 +126,10 @@ export interface OrgVehiclesFichaPDFConfig {
     organizationName?: string;
     /** Filtro de severidad aplicado a eventos de estabilidad */
     severityFilter?: 'all' | 'moderada_grave' | 'grave';
+    /** Incluir tabla de detalle individual de eventos de estabilidad */
+    includeStabilityDetails?: boolean;
+    /** Incluir tabla de detalle individual de violaciones de velocidad */
+    includeSpeedDetails?: boolean;
 }
 
 // ✅ CORRECCIÓN P0: Funciones auxiliares para generar gráficas reales
@@ -1056,6 +1060,79 @@ export class PDFExportService {
                 .text('Sin datos en el periodo', m + 12, y + 4);
         }
         y += margins.section;
+
+        // D.1) Detalle incidencias de estabilidad (opcional)
+        if (config.includeStabilityDetails && v.stabilityDetails && v.stabilityDetails.length > 0) {
+            if (y > 680) { doc.addPage(); y = m + 20; }
+            y = drawSectionBlockStart(doc, y, 'Detalle incidencias de estabilidad', 'estabilidad', 595);
+            const stabDetailCols = ['Fecha/Hora', 'Tipo', 'Severidad', 'Lat', 'Lon', 'Vel (km/h)'];
+            const stabDetailWidths = [contentWidth * 0.22, contentWidth * 0.20, contentWidth * 0.14, contentWidth * 0.14, contentWidth * 0.14, contentWidth * 0.16];
+            applyTableStyle(doc, stabDetailCols, y, 595, stabDetailWidths);
+            y += 20;
+            for (const evt of v.stabilityDetails) {
+                if (y > 750) { doc.addPage(); y = m + 20; }
+                const sevColor = evt.severity === 'GRAVE' ? '#ef4444' : evt.severity === 'MODERADA' ? '#fb923c' : '#64748b';
+                const ts = evt.timestamp instanceof Date
+                    ? evt.timestamp.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                    : String(evt.timestamp);
+                doc.fontSize(9).fillColor('#0f172a').font('Helvetica');
+                const rowData = [
+                    ts,
+                    evt.type,
+                    evt.severity,
+                    evt.lat != null ? evt.lat.toFixed(5) : '—',
+                    evt.lon != null ? evt.lon.toFixed(5) : '—',
+                    evt.speed != null ? String(Math.round(evt.speed)) : '—',
+                ];
+                // Draw severity cell with color
+                let xPos = m;
+                for (let ci = 0; ci < rowData.length; ci++) {
+                    const cellColor = ci === 2 ? sevColor : '#0f172a';
+                    doc.fontSize(9).fillColor(cellColor).font(ci === 2 ? 'Helvetica-Bold' : 'Helvetica');
+                    doc.text(rowData[ci], xPos + 4, y + 2, { width: stabDetailWidths[ci] - 8, height: 14 });
+                    xPos += stabDetailWidths[ci];
+                }
+                y += 16;
+            }
+            doc.fillColor('#0f172a').font('Helvetica');
+            y += margins.section;
+        }
+
+        // D.2) Detalle violaciones de velocidad (opcional)
+        if (config.includeSpeedDetails && v.speedDetails && v.speedDetails.length > 0) {
+            if (y > 680) { doc.addPage(); y = m + 20; }
+            y = drawSectionBlockStart(doc, y, 'Detalle violaciones de velocidad', 'velocidad', 595);
+            const spdDetailCols = ['Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Severidad', 'Tipo vía'];
+            const spdDetailWidths = [contentWidth * 0.22, contentWidth * 0.13, contentWidth * 0.13, contentWidth * 0.13, contentWidth * 0.14, contentWidth * 0.25];
+            applyTableStyle(doc, spdDetailCols, y, 595, spdDetailWidths);
+            y += 20;
+            for (const viol of v.speedDetails) {
+                if (y > 750) { doc.addPage(); y = m + 20; }
+                const violSeverity = viol.excess > 20 ? 'GRAVE' : viol.excess > 10 ? 'MODERADO' : 'LEVE';
+                const violSevColor = violSeverity === 'GRAVE' ? '#ef4444' : violSeverity === 'MODERADO' ? '#fb923c' : '#64748b';
+                const ts = viol.timestamp instanceof Date
+                    ? viol.timestamp.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                    : String(viol.timestamp);
+                const rowData = [
+                    ts,
+                    `${Math.round(viol.speed)} km/h`,
+                    `${Math.round(viol.speedLimit)} km/h`,
+                    `+${Math.round(viol.excess)} km/h`,
+                    violSeverity,
+                    viol.roadType,
+                ];
+                let xPos = m;
+                for (let ci = 0; ci < rowData.length; ci++) {
+                    const cellColor = ci === 4 ? violSevColor : '#0f172a';
+                    doc.fontSize(9).fillColor(cellColor).font(ci === 4 ? 'Helvetica-Bold' : 'Helvetica');
+                    doc.text(rowData[ci], xPos + 4, y + 2, { width: spdDetailWidths[ci] - 8, height: 14 });
+                    xPos += spdDetailWidths[ci];
+                }
+                y += 16;
+            }
+            doc.fillColor('#0f172a').font('Helvetica');
+            y += margins.section;
+        }
 
         // E) Claves operativas (bloque tipo tarjeta)
         y = drawSectionBlockStart(doc, y, 'Claves operativas', 'claves', 595);

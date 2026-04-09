@@ -62,9 +62,10 @@ import DownloadIcon from '@mui/icons-material/Download';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exportToExcel } from '../../utils/excelExport';
+import { logger } from '../../utils/logger';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-    ResponsiveContainer, Legend, AreaChart, Area
+    ResponsiveContainer, Legend, AreaChart, Area, Line
 } from 'recharts';
 import {
     CorrelationStats,
@@ -901,6 +902,17 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
     // Reprocssing state
     const [reprocessingFileId, setReprocessingFileId] = useState<string | null>(null);
 
+    // Historical metrics state
+    const [weeklyTrends, setWeeklyTrends] = useState<Array<{ week: string; startDate: string; endDate: string; processed: number; failed: number; successRate: number }>>([]);
+    const [monthlyTrends, setMonthlyTrends] = useState<Array<{ month: string; monthNum: number; processed: number; failed: number; successRate: number }>>([]);
+    const [yoyComparison, setYoyComparison] = useState<{
+        year1: { year: number; total: number; successRate: number; avgProcessingTime: number };
+        year2: { year: number; total: number; successRate: number; avgProcessingTime: number };
+        comparison: { processedChange: number; successRateChange: number };
+    } | null>(null);
+    const [historicalLoading, setHistoricalLoading] = useState(false);
+    const [selectedHistoricalView, setSelectedHistoricalView] = useState<'weekly' | 'monthly' | 'yoy'>('weekly');
+
     // Snackbar for alerts
     const [snackbar, setSnackbar] = useState<{
         open: boolean;
@@ -1026,6 +1038,29 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
     useEffect(() => {
         setPage(0);
     }, [datePreset, vehicleFilter, statusFilter, fileTypeFilter]);
+
+    // Fetch historical metrics
+    useEffect(() => {
+        const fetchHistorical = async () => {
+            setHistoricalLoading(true);
+            try {
+                const currentYear = new Date().getFullYear();
+                const [weekly, monthly, yoy] = await Promise.all([
+                    processingTrackingApi.getWeeklyTrends(12),
+                    processingTrackingApi.getMonthlyTrends(currentYear),
+                    processingTrackingApi.getYearOverYearComparison(currentYear - 1, currentYear)
+                ]);
+                if (weekly?.data) setWeeklyTrends(weekly.data);
+                if (monthly?.data) setMonthlyTrends(monthly.data);
+                if (yoy?.data) setYoyComparison(yoy.data);
+            } catch (err) {
+                logger.warn('Error fetching historical metrics', { error: err });
+            } finally {
+                setHistoricalLoading(false);
+            }
+        };
+        fetchHistorical();
+    }, []);
 
     const toggleGroup = useCallback((key: string) => {
         setExpandedGroups(prev => {
@@ -1331,6 +1366,128 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                         </Grid>
                     )}
                 </Grid>
+            )}
+
+            {/* ── Historical Metrics ── */}
+            {(weeklyTrends.length > 0 || monthlyTrends.length > 0 || yoyComparison) && (
+                <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                        <Typography variant="subtitle2" fontWeight="bold">
+                            Métricas Históricas
+                        </Typography>
+                        <ButtonGroup size="small">
+                            <Button variant={selectedHistoricalView === 'weekly' ? 'contained' : 'outlined'} onClick={() => setSelectedHistoricalView('weekly')}>
+                                Semanal
+                            </Button>
+                            <Button variant={selectedHistoricalView === 'monthly' ? 'contained' : 'outlined'} onClick={() => setSelectedHistoricalView('monthly')}>
+                                Mensual
+                            </Button>
+                            <Button variant={selectedHistoricalView === 'yoy' ? 'contained' : 'outlined'} onClick={() => setSelectedHistoricalView('yoy')}>
+                                YoY
+                            </Button>
+                        </ButtonGroup>
+                    </Stack>
+                    
+                    {historicalLoading ? (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}><CircularProgress size={24} /></Box>
+                    ) : (
+                        <>
+                            {/* Weekly Trends */}
+                            {selectedHistoricalView === 'weekly' && weeklyTrends.length > 0 && (
+                                <ResponsiveContainer width="100%" height={250}>
+                                    <AreaChart data={weeklyTrends}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="week" tick={{ fontSize: 11 }} />
+                                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                                        <RechartsTooltip />
+                                        <Area type="monotone" dataKey="processed" name="Procesados" stroke="#2196f3" fill="#2196f333" strokeWidth={2} />
+                                        <Area type="monotone" dataKey="failed" name="Fallidos" stroke="#f44336" fill="#f4433633" strokeWidth={2} />
+                                        <Legend />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            )}
+                            
+                            {/* Monthly Trends */}
+                            {selectedHistoricalView === 'monthly' && monthlyTrends.length > 0 && (
+                                <ResponsiveContainer width="100%" height={250}>
+                                    <BarChart data={monthlyTrends}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                                        <RechartsTooltip />
+                                        <Bar dataKey="processed" name="Procesados" fill="#4caf50" radius={[4, 4, 0, 0]} />
+                                        <Bar dataKey="failed" name="Fallidos" fill="#f44336" radius={[4, 4, 0, 0]} />
+                                        <Legend />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )}
+                            
+                            {/* YoY Comparison */}
+                            {selectedHistoricalView === 'yoy' && yoyComparison && (
+                                <Grid container spacing={2}>
+                                    <Grid item xs={12} md={6}>
+                                        <Paper variant="outlined" sx={{ p: 2 }}>
+                                            <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
+                                                {yoyComparison.year1.year} vs {yoyComparison.year2.year}
+                                            </Typography>
+                                            <Stack spacing={1}>
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Total {yoyComparison.year2.year}:</Typography>
+                                                    <Typography variant="body2" fontWeight="bold">{formatNumber(yoyComparison.year2.total)}</Typography>
+                                                </Stack>
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Total {yoyComparison.year1.year}:</Typography>
+                                                    <Typography variant="body2" fontWeight="bold">{formatNumber(yoyComparison.year1.total)}</Typography>
+                                                </Stack>
+                                                <Divider />
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Cambio:</Typography>
+                                                    <Chip 
+                                                        label={`${yoyComparison.comparison.processedChange >= 0 ? '+' : ''}${yoyComparison.comparison.processedChange.toFixed(1)}%`}
+                                                        size="small"
+                                                        color={yoyComparison.comparison.processedChange >= 0 ? 'success' : 'error'}
+                                                    />
+                                                </Stack>
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Tasa éxito {yoyComparison.year2.year}:</Typography>
+                                                    <Typography variant="body2" fontWeight="bold" color="success.main">{yoyComparison.year2.successRate.toFixed(1)}%</Typography>
+                                                </Stack>
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Tasa éxito {yoyComparison.year1.year}:</Typography>
+                                                    <Typography variant="body2" fontWeight="bold" color="success.main">{yoyComparison.year1.successRate.toFixed(1)}%</Typography>
+                                                </Stack>
+                                                <Stack direction="row" justifyContent="space-between">
+                                                    <Typography variant="body2">Cambio tasa:</Typography>
+                                                    <Chip 
+                                                        label={`${yoyComparison.comparison.successRateChange >= 0 ? '+' : ''}${yoyComparison.comparison.successRateChange.toFixed(1)}%`}
+                                                        size="small"
+                                                        color={yoyComparison.comparison.successRateChange >= 0 ? 'success' : 'error'}
+                                                    />
+                                                </Stack>
+                                            </Stack>
+                                        </Paper>
+                                    </Grid>
+                                    <Grid item xs={12} md={6}>
+                                        <ResponsiveContainer width="100%" height={200}>
+                                            <BarChart data={[
+                                                { year: yoyComparison.year1.year.toString(), total: yoyComparison.year1.total, rate: yoyComparison.year1.successRate },
+                                                { year: yoyComparison.year2.year.toString(), total: yoyComparison.year2.total, rate: yoyComparison.year2.successRate }
+                                            ]}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                                                <YAxis yAxisId="left" orientation="left" tick={{ fontSize: 11 }} />
+                                                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fontSize: 11 }} />
+                                                <RechartsTooltip />
+                                                <Bar yAxisId="left" dataKey="total" name="Archivos" fill="#2196f3" radius={[4, 4, 0, 0]} />
+                                                <Line yAxisId="right" type="monotone" dataKey="rate" name="Tasa %" stroke="#4caf50" strokeWidth={2} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </Grid>
+                                </Grid>
+                            )}
+                        </>
+                    )}
+                </Paper>
             )}
 
             {/* ── Vehicle stats ── */}

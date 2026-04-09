@@ -84,4 +84,22 @@ router.put('/fail/:eventId', processingTrackingController.failProcessing);
  */
 router.put('/skip/:eventId', processingTrackingController.skipProcessing);
 
+/**
+ * GET /api/processing-tracking/historical/weekly
+ * Tendencias semanales (últimas 12 semanas)
+ */
+router.get('/historical/weekly', processingTrackingController.getWeeklyTrends);
+
+/**
+ * GET /api/processing-tracking/historical/monthly
+ * Tendencias mensuales (año específico)
+ */
+router.get('/historical/monthly', processingTrackingController.getMonthlyTrends);
+
+/**
+ * GET /api/processing-tracking/historical/yoy
+ * Comparación año contra año
+ */
+router.get('/historical/yoy', processingTrackingController.getYearOverYearComparison);
+
 export default router;

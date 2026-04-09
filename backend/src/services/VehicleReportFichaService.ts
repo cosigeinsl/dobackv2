@@ -30,6 +30,26 @@ export interface OperationalKeyRow {
     durationSeconds: number;
 }
 
+export interface StabilityEventDetail {
+    timestamp: Date;
+    type: string;
+    severity: string;
+    lat: number | null;
+    lon: number | null;
+    speed: number | null;
+    vehicleId: string;
+}
+
+export interface SpeedViolationDetail {
+    timestamp: Date;
+    speed: number;
+    speedLimit: number;
+    excess: number;
+    violationType: string;
+    roadType: string;
+    vehicleId: string;
+}
+
 export interface VehicleFichaData {
     vehicleId: string;
     vehicleName: string;
@@ -44,6 +64,8 @@ export interface VehicleFichaData {
     stability: StabilityBySeverity;
     operationalKeys: OperationalKeyRow[];
     operationalKeysTotalSeconds: number;
+    stabilityDetails?: StabilityEventDetail[];
+    speedDetails?: SpeedViolationDetail[];
 }
 
 export interface VehicleFichaReport {
@@ -98,6 +120,10 @@ export interface VehicleFichaReportOptions {
     skipRecalculation?: boolean;
     /** Filtro de severidad para eventos de estabilidad: 'all' | 'moderada_grave' | 'grave' */
     severityFilter?: StabilitySeverityFilter;
+    /** Incluir detalle individual de cada evento de estabilidad */
+    includeStabilityDetails?: boolean;
+    /** Incluir detalle individual de cada violación de velocidad */
+    includeSpeedDetails?: boolean;
 }
 
 /**
@@ -162,6 +188,33 @@ export async function generateVehicleFichaReport(
 
     const clavesByVehicle = buildOperationalKeysByVehicle(claveRows);
 
+    // Detalle individual de eventos (opcional)
+    const includeStabilityDetails = options?.includeStabilityDetails === true;
+    const includeSpeedDetails = options?.includeSpeedDetails === true;
+
+    const [stabilityDetailRows, speedDetailRows] = await Promise.all([
+        includeStabilityDetails
+            ? queryStabilityEventsDetailed(organizationId, rangeStart, rangeEnd, vIds, severityFilter)
+            : Promise.resolve([]),
+        includeSpeedDetails
+            ? querySpeedViolationsDetailed(organizationId, rangeStart, rangeEnd, vIds)
+            : Promise.resolve([]),
+    ]);
+
+    const stabilityDetailsByVehicle = new Map<string, StabilityEventDetail[]>();
+    for (const row of stabilityDetailRows) {
+        const arr = stabilityDetailsByVehicle.get(row.vehicleId) ?? [];
+        arr.push(row);
+        stabilityDetailsByVehicle.set(row.vehicleId, arr);
+    }
+
+    const speedDetailsByVehicle = new Map<string, SpeedViolationDetail[]>();
+    for (const row of speedDetailRows) {
+        const arr = speedDetailsByVehicle.get(row.vehicleId) ?? [];
+        arr.push(row);
+        speedDetailsByVehicle.set(row.vehicleId, arr);
+    }
+
     const vehiclesData: VehicleFichaData[] = vehicles.map((v) => {
         const driving = drivingByVehicle.get(v.id) ?? 0;
         const speedData = speedByVehicle.get(v.id) ?? { rows: [], total: 0, leve: 0, moderado: 0, grave: 0 };
@@ -169,7 +222,7 @@ export async function generateVehicleFichaReport(
         const claves = clavesByVehicle.get(v.id) ?? [];
         const clavesTotal = claves.reduce((sum, c) => sum + c.durationSeconds, 0);
 
-        return {
+        const result: VehicleFichaData = {
             vehicleId: v.id,
             vehicleName: v.name,
             from,
@@ -184,6 +237,15 @@ export async function generateVehicleFichaReport(
             operationalKeys: claves,
             operationalKeysTotalSeconds: clavesTotal,
         };
+
+        if (includeStabilityDetails) {
+            result.stabilityDetails = stabilityDetailsByVehicle.get(v.id) ?? [];
+        }
+        if (includeSpeedDetails) {
+            result.speedDetails = speedDetailsByVehicle.get(v.id) ?? [];
+        }
+
+        return result;
     });
 
     logger.info('Fichas por vehículo generadas', { vehicleCount: vehiclesData.length });
@@ -362,6 +424,103 @@ async function queryOperationalKeys(
         }
     }
     return result;
+}
+
+async function queryStabilityEventsDetailed(
+    organizationId: string,
+    fromDate: Date,
+    toDate: Date,
+    vehicleIds: string[],
+    severityFilter: StabilitySeverityFilter = 'all'
+): Promise<StabilityEventDetail[]> {
+    if (vehicleIds.length === 0) return [];
+
+    const severityClause =
+        severityFilter === 'grave'
+            ? Prisma.sql`AND se.severity = 'GRAVE'`
+            : severityFilter === 'moderada_grave'
+              ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
+              : Prisma.empty;
+
+    const rows = await prisma.$queryRaw<Array<{
+        timestamp: Date;
+        type: string | null;
+        severity: string | null;
+        lat: number | null;
+        lon: number | null;
+        speed: number | null;
+        vehicleId: string;
+    }>>(Prisma.sql`
+        SELECT
+            se.timestamp,
+            se.type,
+            se.severity,
+            se.lat,
+            se.lon,
+            se.speed,
+            s."vehicleId" AS "vehicleId"
+        FROM stability_events se
+        INNER JOIN "Session" s ON s.id = se.session_id
+        WHERE s."organizationId" = ${organizationId}
+          AND s."vehicleId" = ANY(${vehicleIds}::text[])
+          AND se.timestamp >= ${fromDate}::timestamptz
+          AND se.timestamp < ${toDate}::timestamptz
+          ${severityClause}
+        ORDER BY se.timestamp ASC
+    `);
+
+    return rows.map((r) => ({
+        timestamp: r.timestamp,
+        type: r.type ?? 'DESCONOCIDO',
+        severity: r.severity ?? 'LEVE',
+        lat: r.lat ?? null,
+        lon: r.lon ?? null,
+        speed: r.speed != null ? Number(r.speed) : null,
+        vehicleId: r.vehicleId,
+    }));
+}
+
+async function querySpeedViolationsDetailed(
+    organizationId: string,
+    fromDate: Date,
+    toDate: Date,
+    vehicleIds: string[]
+): Promise<SpeedViolationDetail[]> {
+    if (vehicleIds.length === 0) return [];
+
+    const rows = await prisma.$queryRaw<Array<{
+        timestamp: Date;
+        speed: number;
+        speed_limit: number;
+        violation_type: string | null;
+        road_type: string | null;
+        vehicleId: string;
+    }>>(Prisma.sql`
+        SELECT
+            sv.timestamp,
+            sv.speed,
+            sv.speed_limit,
+            sv.violation_type,
+            sv.road_type,
+            s."vehicleId" AS "vehicleId"
+        FROM speed_violations sv
+        INNER JOIN "Session" s ON s.id = sv.session_id
+        WHERE s."organizationId" = ${organizationId}
+          AND s."vehicleId" = ANY(${vehicleIds}::text[])
+          AND sv.timestamp >= ${fromDate}::timestamptz
+          AND sv.timestamp < ${toDate}::timestamptz
+        ORDER BY sv.timestamp ASC
+    `);
+
+    return rows.map((r) => ({
+        timestamp: r.timestamp,
+        speed: Number(r.speed) || 0,
+        speedLimit: Number(r.speed_limit) || 0,
+        excess: Math.max(0, (Number(r.speed) || 0) - (Number(r.speed_limit) || 0)),
+        violationType: r.violation_type ?? 'DESCONOCIDO',
+        roadType: r.road_type ?? 'DESCONOCIDO',
+        vehicleId: r.vehicleId,
+    }));
 }
 
 function buildOperationalKeysByVehicle(

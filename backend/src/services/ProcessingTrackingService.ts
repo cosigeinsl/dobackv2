@@ -848,26 +848,193 @@ export class ProcessingTrackingService {
             const vehicleId = event.vehicleId;
             if (!vehicleStats[vehicleId]) {
                 vehicleStats[vehicleId] = {
-                    vehicleName: event.Vehicle?.name || 'Desconocido',
+                    vehicleName: event.Vehicle?.name || vehicleId,
                     total: 0,
                     successful: 0,
                     totalDataPoints: 0
                 };
             }
-
             vehicleStats[vehicleId].total++;
             if (event.status === 'COMPLETED') {
                 vehicleStats[vehicleId].successful++;
-                vehicleStats[vehicleId].totalDataPoints += event.dataPointsProcessed || 0;
             }
+            vehicleStats[vehicleId].totalDataPoints += event.dataPointsProcessed || 0;
         });
 
-        return Object.entries(vehicleStats).map(([vehicleId, stats]) => ({
-            vehicleId,
-            vehicleName: stats.vehicleName,
-            filesProcessed: stats.total,
-            successRate: stats.total > 0 ? (stats.successful / stats.total) * 100 : 0,
-            totalDataPoints: stats.totalDataPoints
-        })).sort((a, b) => b.filesProcessed - a.filesProcessed);
+        return Object.entries(vehicleStats)
+            .map(([vehicleId, stats]) => ({
+                vehicleId,
+                vehicleName: stats.vehicleName,
+                filesProcessed: stats.total,
+                successRate: stats.total > 0 ? (stats.successful / stats.total) * 100 : 0,
+                totalDataPoints: stats.totalDataPoints
+            }))
+            .sort((a, b) => b.filesProcessed - a.filesProcessed);
+    }
+
+    /**
+     * Obtiene métricas históricas por semana (últimas 12 semanas)
+     */
+    async getWeeklyTrends(organizationId: string, weeks: number = 12): Promise<Array<{
+        week: string;
+        startDate: string;
+        endDate: string;
+        processed: number;
+        failed: number;
+        successRate: number;
+    }>> {
+        const now = new Date();
+        const results: Array<{
+            week: string;
+            startDate: string;
+            endDate: string;
+            processed: number;
+            failed: number;
+            successRate: number;
+        }> = [];
+
+        for (let i = weeks - 1; i >= 0; i--) {
+            const weekStart = new Date(now);
+            weekStart.setDate(weekStart.getDate() - (i * 7));
+            weekStart.setHours(0, 0, 0, 0);
+            
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekEnd.getDate() + 6);
+            weekEnd.setHours(23, 59, 59, 999);
+
+            const events = await prisma.processingEvent.groupBy({
+                by: ['status'],
+                where: {
+                    organizationId,
+                    timestamp: { gte: weekStart, lte: weekEnd }
+                },
+                _count: true
+            });
+
+            const processed = events.find(e => e.status === 'COMPLETED')?._count || 0;
+            const failed = events.find(e => e.status === 'FAILED')?._count || 0;
+            const total = processed + failed;
+
+            results.push({
+                week: `W${weeks - i}`,
+                startDate: weekStart.toISOString().split('T')[0],
+                endDate: weekEnd.toISOString().split('T')[0],
+                processed,
+                failed,
+                successRate: total > 0 ? (processed / total) * 100 : 100
+            });
+        }
+
+        return results;
+    }
+
+    /**
+     * Obtiene métricas mensuales para comparación YoY
+     */
+    async getMonthlyTrends(organizationId: string, year: number): Promise<Array<{
+        month: string;
+        monthNum: number;
+        processed: number;
+        failed: number;
+        successRate: number;
+    }>> {
+        const results: Array<{
+            month: string;
+            monthNum: number;
+            processed: number;
+            failed: number;
+            successRate: number;
+        }> = [];
+
+        const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+        for (let month = 0; month < 12; month++) {
+            const monthStart = new Date(year, month, 1);
+            const monthEnd = new Date(year, month + 1, 0, 23, 59, 59, 999);
+
+            const events = await prisma.processingEvent.groupBy({
+                by: ['status'],
+                where: {
+                    organizationId,
+                    timestamp: { gte: monthStart, lte: monthEnd }
+                },
+                _count: true
+            });
+
+            const processed = events.find(e => e.status === 'COMPLETED')?._count || 0;
+            const failed = events.find(e => e.status === 'FAILED')?._count || 0;
+            const total = processed + failed;
+
+            results.push({
+                month: monthNames[month],
+                monthNum: month + 1,
+                processed,
+                failed,
+                successRate: total > 0 ? (processed / total) * 100 : 100
+            });
+        }
+
+        return results;
+    }
+
+    /**
+     * Obtiene comparación año contra año
+     */
+    async getYearOverYearComparison(organizationId: string, year1: number, year2: number): Promise<{
+        year1: { year: number; total: number; successRate: number; avgProcessingTime: number };
+        year2: { year: number; total: number; successRate: number; avgProcessingTime: number };
+        comparison: { processedChange: number; successRateChange: number };
+    }> {
+        const getYearStats = async (year: number) => {
+            const yearStart = new Date(year, 0, 1);
+            const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
+
+            const events = await prisma.processingEvent.groupBy({
+                by: ['status'],
+                where: {
+                    organizationId,
+                    timestamp: { gte: yearStart, lte: yearEnd }
+                },
+                _count: true
+            });
+
+            const completed = events.find(e => e.status === 'COMPLETED')?._count || 0;
+            const failed = events.find(e => e.status === 'FAILED')?._count || 0;
+            const total = completed + failed;
+
+            // Avg processing time
+            const timeEvents = await prisma.processingEvent.findMany({
+                where: {
+                    organizationId,
+                    timestamp: { gte: yearStart, lte: yearEnd },
+                    status: 'COMPLETED',
+                    processingTime: { not: null }
+                },
+                select: { processingTime: true },
+                take: 1000
+            });
+
+            const avgTime = timeEvents.length > 0
+                ? timeEvents.reduce((sum, e) => sum + (e.processingTime || 0), 0) / timeEvents.length
+                : 0;
+
+            return {
+                year,
+                total,
+                successRate: total > 0 ? (completed / total) * 100 : 100,
+                avgProcessingTime: avgTime
+            };
+        };
+
+        const [stats1, stats2] = await Promise.all([getYearStats(year1), getYearStats(year2)]);
+
+        return {
+            year1: stats1,
+            year2: stats2,
+            comparison: {
+                processedChange: stats1.total > 0 ? ((stats2.total - stats1.total) / stats1.total) * 100 : 0,
+                successRateChange: stats2.successRate - stats1.successRate
+            }
+        };
     }
 }

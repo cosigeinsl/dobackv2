@@ -271,5 +271,30 @@ export const processingTrackingApi = {
 
     /** Reprocesar un archivo fallido */
     reprocessFile: (fileId: string) =>
-        apiService.post<{ success: boolean; message: string }>(`/api/processing-tracking/files/${fileId}/reprocess`, {})
+        apiService.post<{ success: boolean; message: string }>(`/api/processing-tracking/files/${fileId}/reprocess`, {}),
+
+    /** Obtiene tendencias semanales */
+    getWeeklyTrends: (weeks?: number) =>
+        apiService.get<Array<{ week: string; startDate: string; endDate: string; processed: number; failed: number; successRate: number }>>('/api/processing-tracking/historical/weekly', {
+            params: weeks ? { weeks: String(weeks) } : {}
+        }),
+
+    /** Obtiene tendencias mensuales */
+    getMonthlyTrends: (year?: number) =>
+        apiService.get<Array<{ month: string; monthNum: number; processed: number; failed: number; successRate: number }>>('/api/processing-tracking/historical/monthly', {
+            params: year ? { year: String(year) } : {}
+        }),
+
+    /** Obtiene comparación año contra año */
+    getYearOverYearComparison: (year1?: number, year2?: number) =>
+        apiService.get<{
+            year1: { year: number; total: number; successRate: number; avgProcessingTime: number };
+            year2: { year: number; total: number; successRate: number; avgProcessingTime: number };
+            comparison: { processedChange: number; successRateChange: number };
+        }>('/api/processing-tracking/historical/yoy', {
+            params: {
+                ...(year1 && { year1: String(year1) }),
+                ...(year2 && { year2: String(year2) })
+            }
+        })
 };

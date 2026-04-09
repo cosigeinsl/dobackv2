@@ -7,8 +7,8 @@ import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 import { generateOrgVehiclesIncidentsReport } from '../services/OrgVehiclesIncidentsReportService';
-import { generateVehicleFichaReport } from '../services/VehicleReportFichaService';
-import { PDFExportService } from '../services/PDFExportService';
+import { generateVehicleFichaReport, type VehicleFichaReportOptions } from '../services/VehicleReportFichaService';
+import { PDFExportService, type OrgVehiclesFichaPDFConfig } from '../services/PDFExportService';
 
 const router = Router();
 
@@ -117,6 +117,9 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
         const skipRecalculation = req.body?.skipRecalculation !== false; // true = solo datos persistidos; false = recalcular sesiones legacy
         const severityFilter =
             req.body?.severity === 'grave' || req.body?.severity === 'moderada_grave' ? (req.body.severity as 'grave' | 'moderada_grave') : 'all';
+        const includeStabilityDetails = req.body?.includeStabilityDetails === true;
+        const includeSpeedDetails = req.body?.includeSpeedDetails === true;
+        const generateMonthly = req.body?.generateMonthly === true;
         logger.info('Reporte org-vehicles-incidents-pdf: request', {
             from,
             to,
@@ -124,11 +127,71 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
             vehicleCount: vehicleIds?.length ?? 'all',
             skipRecalculation,
             severityFilter,
+            includeStabilityDetails,
+            includeSpeedDetails,
+            generateMonthly,
         });
-        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds, {
+
+        const reportOptions: VehicleFichaReportOptions = {
             skipRecalculation,
             severityFilter,
+            includeStabilityDetails,
+            includeSpeedDetails,
+        };
+
+        const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } });
+        const orgName = org?.name ?? undefined;
+
+        const buildPdfConfig = (report: Awaited<ReturnType<typeof generateVehicleFichaReport>>): OrgVehiclesFichaPDFConfig => ({
+            from: report.from,
+            to: report.to,
+            vehicles: report.vehicles,
+            organizationName: orgName,
+            severityFilter,
+            includeStabilityDetails,
+            includeSpeedDetails,
         });
+
+        // Monthly zip generation
+        if (generateMonthly) {
+            const JSZip = (await import('jszip')).default;
+            const zip = new JSZip();
+
+            // Complete report
+            const fullReport = await generateVehicleFichaReport(orgId, from, to, vehicleIds, reportOptions);
+            if (fullReport.vehicles.length > 0) {
+                const fullPdf = await PDFExportService.generateOrgVehiclesFichaPDF(buildPdfConfig(fullReport));
+                zip.file(`reporte-completo-${from}-${to}.pdf`, fullPdf);
+            }
+
+            // Monthly reports
+            let current = new Date(from);
+            const endDate = new Date(to);
+            while (current < endDate) {
+                const monthStart = current.toISOString().slice(0, 10);
+                const nextMonth = new Date(current);
+                nextMonth.setMonth(nextMonth.getMonth() + 1);
+                const monthEnd = nextMonth > endDate ? to : nextMonth.toISOString().slice(0, 10);
+
+                const monthReport = await generateVehicleFichaReport(orgId, monthStart, monthEnd, vehicleIds, reportOptions);
+                if (monthReport.vehicles.length > 0) {
+                    const monthPdf = await PDFExportService.generateOrgVehiclesFichaPDF(buildPdfConfig(monthReport));
+                    zip.file(`reporte-${monthStart}-${monthEnd}.pdf`, monthPdf);
+                }
+                current = nextMonth;
+            }
+
+            const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
+            logger.info('ZIP reportes mensuales generado', { size: zipBuffer.length, from, to });
+            res.setHeader('Content-Type', 'application/zip');
+            res.setHeader('Content-Disposition', `attachment; filename="reportes-${from}-${to}.zip"`);
+            res.setHeader('Content-Length', String(zipBuffer.length));
+            res.end(zipBuffer);
+            return;
+        }
+
+        // Single PDF generation
+        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds, reportOptions);
         if (report.vehicles.length === 0) {
             return res.status(400).json({
                 success: false,
@@ -144,14 +207,7 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
             stabilityTotal: first?.stability?.total,
             operationalKeysTotalSeconds: first?.operationalKeysTotalSeconds,
         });
-        const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } });
-        const pdfBuffer = await PDFExportService.generateOrgVehiclesFichaPDF({
-            from: report.from,
-            to: report.to,
-            vehicles: report.vehicles,
-            organizationName: org?.name ?? undefined,
-            severityFilter,
-        });
+        const pdfBuffer = await PDFExportService.generateOrgVehiclesFichaPDF(buildPdfConfig(report));
         if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length === 0) {
             logger.error('PDF buffer inválido o vacío');
             return res.status(500).json({ success: false, error: 'Error al generar el PDF (buffer vacío)' });

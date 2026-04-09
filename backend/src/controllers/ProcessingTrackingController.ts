@@ -469,10 +469,112 @@ export class ProcessingTrackingController {
             });
 
         } catch (error) {
-            logger.error('Error registrando omisión de procesamiento', { error, eventId: req.params.eventId });
+            logger.error('Error registering skip processing', { error, eventId: req.params.eventId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al registrar omisión'
+            });
+        }
+    };
+
+    /**
+     * GET /api/processing-tracking/historical/weekly
+     * Obtiene tendencias semanales (últimas 12 semanas)
+     */
+    getWeeklyTrends = async (req: Request, res: Response) => {
+        try {
+            const organizationId = req.orgId;
+            const { weeks } = req.query;
+
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID is required'
+                });
+            }
+
+            const weeksCount = weeks ? parseInt(weeks as string) : 12;
+            const trends = await this.trackingService.getWeeklyTrends(organizationId, weeksCount);
+
+            res.json({
+                success: true,
+                data: trends,
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error obtaining weekly trends', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al obtener tendencias semanales'
+            });
+        }
+    };
+
+    /**
+     * GET /api/processing-tracking/historical/monthly
+     * Obtiene tendencias mensuales para un año específico
+     */
+    getMonthlyTrends = async (req: Request, res: Response) => {
+        try {
+            const organizationId = req.orgId;
+            const { year } = req.query;
+
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID is required'
+                });
+            }
+
+            const targetYear = year ? parseInt(year as string) : new Date().getFullYear();
+            const trends = await this.trackingService.getMonthlyTrends(organizationId, targetYear);
+
+            res.json({
+                success: true,
+                data: trends,
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error obtaining monthly trends', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al obtener tendencias mensuales'
+            });
+        }
+    };
+
+    /**
+     * GET /api/processing-tracking/historical/yoy
+     * Obtiene comparación año contra año
+     */
+    getYearOverYearComparison = async (req: Request, res: Response) => {
+        try {
+            const organizationId = req.orgId;
+            const { year1, year2 } = req.query;
+
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID is required'
+                });
+            }
+
+            const currentYear = new Date().getFullYear();
+            const y1 = year1 ? parseInt(year1 as string) : currentYear - 1;
+            const y2 = year2 ? parseInt(year2 as string) : currentYear;
+
+            const comparison = await this.trackingService.getYearOverYearComparison(organizationId, y1, y2);
+
+            res.json({
+                success: true,
+                data: comparison,
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error obtaining YoY comparison', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al obtener comparación anual'
             });
         }
     };
