@@ -86,8 +86,10 @@ export async function validarDistanciaVelocidad(
             }
         }
 
-        const DISTANCIA_MINIMA_METROS = 500;
-        const VELOCIDAD_MINIMA_KMH = 8;
+        // Filtro de sesiones estáticas (motor encendido sin movimiento real)
+        // 100m y 3 km/h: acepta maniobras en parque, filtra vehículos parados
+        const DISTANCIA_MINIMA_METROS = 100;
+        const VELOCIDAD_MINIMA_KMH = 3;
 
         logger.debug(`   🔍 Validando sesión ${session.sessionNumber}: distancia=${distanciaTotalMetros.toFixed(0)}m, velocidad=${velocidadMaximaKmh.toFixed(1)} km/h, puntos=${puntosSesion.length}`);
 

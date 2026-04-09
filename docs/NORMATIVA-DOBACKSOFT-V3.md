@@ -171,8 +171,8 @@ Un gap temporal > 300 segundos entre mediciones consecutivas indica nueva sesion
 | Tipo | Obligatorio | Si falta |
 |------|------------|---------|
 | ESTABILIDAD | SI | Sesion INVALIDA |
-| ROTATIVO | SI | Sesion INVALIDA |
-| GPS | NO | Sesion valida con alerta GPS_AUSENTE |
+| GPS | SI (como archivo) | Sin archivo → INVALIDA. Archivo sin datos (sin fix) → VALIDA con warning "GPS sin datos" |
+| ROTATIVO | NO | Sesion valida (no todos los vehiculos lo tienen) |
 
 *Referencia: `SessionCorrelationRules.ts:63-74`*
 
