@@ -47,6 +47,56 @@ type ProblemDetail = { archivo: string; error: string; tipo?: string; descripcio
 type GetOrCreateVehicleFn = (identifier: string, organizationId: string) => Promise<{ id: string; name?: string } | null>;
 
 /**
+ * Records a minimal ProcessingEvent + PipelineStep for jobs that fail or complete
+ * BEFORE reaching UnifiedFileProcessorV2 (early-return paths).
+ * This ensures the audit trail exists even for rejected/skipped files.
+ */
+async function recordEarlyPipelineEvent(
+    jobs: Array<{ id: string; fileName: string; fileType: string; organizationId: string; vehicleId?: string | null }>,
+    phase: string,
+    status: 'COMPLETED' | 'FAILED' | 'SKIPPED',
+    reason: string
+): Promise<void> {
+    for (const job of jobs) {
+        try {
+            if (!job.vehicleId) continue;
+            const eventId = `proc_early_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').substring(0, 6)}`;
+            await prisma.processingEvent.create({
+                data: {
+                    id: eventId,
+                    fileName: job.fileName,
+                    filePath: `ingestion://${job.organizationId}/${job.fileName}`,
+                    fileType: job.fileType as 'GPS' | 'ESTABILIDAD' | 'ROTATIVO',
+                    status,
+                    errorMessage: status === 'FAILED' ? reason : null,
+                    metadata: { earlyReturn: true, phase, reason } as Prisma.InputJsonValue,
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    Vehicle: { connect: { id: job.vehicleId } },
+                    Organization: { connect: { id: job.organizationId } },
+                    IngestionJob: { connect: { id: job.id } },
+                    PipelineStep: {
+                        create: {
+                            phase,
+                            status,
+                            durationMs: 0,
+                            errorMessage: status === 'FAILED' ? reason : null,
+                            startedAt: new Date(),
+                            completedAt: new Date()
+                        }
+                    }
+                }
+            });
+        } catch (err) {
+            logger.warn('recordEarlyPipelineEvent failed (non-blocking)', {
+                jobId: job.id,
+                error: err instanceof Error ? err.message : String(err)
+            });
+        }
+    }
+}
+
+/**
  * Procesa jobs PENDING.
  * Agrupa archivos por vehículo y fecha para procesarlos juntos.
  */
@@ -260,6 +310,12 @@ export async function processPendingJobs(
                             }
                         });
                         logger.debug(`Marcados ${canJobs.length} jobs CAN como COMPLETED (ignorados)`);
+                        await recordEarlyPipelineEvent(
+                            canJobs.map(item => item.job),
+                            'ingestion.filter',
+                            'SKIPPED',
+                            'CAN files are not processed'
+                        );
                     } catch (err) {
                         logger.debug(`Error actualizando jobs CAN: ${err instanceof Error ? err.message : 'Error desconocido'}`);
                     }
@@ -842,6 +898,13 @@ export async function processPendingJobs(
                         }
                     });
 
+                    await recordEarlyPipelineEvent(
+                        jobsToProcess,
+                        'ingestion.dedup',
+                        'SKIPPED',
+                        `Duplicate session: ${existingSessionAny.id}`
+                    );
+
                     await IngestionHistoryService.logError(
                         firstJob.organizationId,
                         vehicleId,
@@ -1300,6 +1363,14 @@ export async function processPendingJobs(
                             }
                         }
                     });
+
+                    // Record early pipeline event for jobs that failed before reaching UnifiedFileProcessorV2
+                    await recordEarlyPipelineEvent(
+                        jobsForError,
+                        'ingestion.pre-processing',
+                        'FAILED',
+                        errMsg
+                    );
                 }
 
                 if (vehicleId && dateFormatted) {

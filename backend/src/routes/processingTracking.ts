@@ -44,9 +44,9 @@ router.get('/files', processingTrackingController.getProcessingFiles);
 
 /**
  * POST /api/processing/files/:fileId/reprocess
- * No implementado — respuesta 400 con código (evita 404 silencioso en UI)
+ * Reprocesa un archivo fallido
  */
-router.post('/files/:fileId/reprocess', processingTrackingController.reprocessProcessingFileStub);
+router.post('/files/:fileId/reprocess', processingTrackingController.reprocessProcessingFile);
 
 /**
  * DELETE /api/processing/files/:fileId

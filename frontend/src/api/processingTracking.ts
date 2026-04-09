@@ -267,5 +267,9 @@ export const processingTrackingApi = {
                 ...(options?.page && { page: String(options.page) }),
                 ...(options?.limit && { limit: String(options.limit) })
             }
-        })
+        }),
+
+    /** Reprocesar un archivo fallido */
+    reprocessFile: (fileId: string) =>
+        apiService.post<{ success: boolean; message: string }>(`/api/processing-tracking/files/${fileId}/reprocess`, {})
 };

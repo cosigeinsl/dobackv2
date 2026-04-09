@@ -675,6 +675,34 @@ export class ProcessingTrackingService {
         });
     }
 
+    /**
+     * Obtiene un evento de procesamiento por ID y organización
+     */
+    async getEventById(eventId: string, organizationId: string): Promise<ProcessingEvent | null> {
+        const event = await prisma.processingEvent.findFirst({
+            where: { id: eventId, organizationId }
+        });
+
+        if (!event) return null;
+
+        return {
+            id: event.id,
+            fileName: event.fileName,
+            filePath: event.filePath,
+            fileType: event.fileType as unknown as ProcessingEvent['fileType'],
+            vehicleId: event.vehicleId,
+            organizationId: event.organizationId,
+            ingestionJobId: event.ingestionJobId ?? undefined,
+            status: event.status as unknown as ProcessingEvent['status'],
+            dataPointsProcessed: event.dataPointsProcessed ?? undefined,
+            processingTime: event.processingTime ?? undefined,
+            errorMessage: event.errorMessage ?? undefined,
+            errorCode: event.errorCode ?? undefined,
+            metadata: event.metadata as Record<string, unknown> | undefined,
+            timestamp: event.timestamp
+        };
+    }
+
     private async getProcessingEvent(eventId: string): Promise<ProcessingEvent | null> {
         const event = await prisma.processingEvent.findUnique({
             where: { id: eventId }

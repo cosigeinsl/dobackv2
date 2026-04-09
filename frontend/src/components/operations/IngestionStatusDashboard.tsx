@@ -22,6 +22,10 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
 import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
 import FormControl from '@mui/material/FormControl';
 import Grid from '@mui/material/Grid';
@@ -31,6 +35,7 @@ import LinearProgress from '@mui/material/LinearProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
@@ -42,6 +47,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -52,7 +58,10 @@ import ErrorIcon from '@mui/icons-material/Error';
 import WarningIcon from '@mui/icons-material/Warning';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import FolderIcon from '@mui/icons-material/Folder';
+import DownloadIcon from '@mui/icons-material/Download';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { exportToExcel } from '../../utils/excelExport';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
     ResponsiveContainer, Legend, AreaChart, Area
@@ -137,12 +146,17 @@ const FILE_TYPE_COLORS: Record<string, string> = {
     CAN: '#2196f3', GPS: '#4caf50', ESTABILIDAD: '#ff9800', ROTATIVO: '#9c27b0'
 };
 
-type DatePreset = '24h' | '7d' | '30d' | 'all';
+type DatePreset = '24h' | '7d' | '30d' | '90d' | '6m' | '12m' | 'ytd' | 'custom';
+
 const DATE_PRESETS: Array<{ key: DatePreset; label: string }> = [
     { key: '24h', label: '24h' },
     { key: '7d', label: '7 días' },
     { key: '30d', label: '30 días' },
-    { key: 'all', label: 'Todo' }
+    { key: '90d', label: '90 días' },
+    { key: '6m', label: '6 meses' },
+    { key: '12m', label: '12 meses' },
+    { key: 'ytd', label: 'YTD' },
+    { key: 'custom', label: 'Custom' }
 ];
 
 /* ─── Helpers ─── */
@@ -174,11 +188,19 @@ function getPhaseIndex(step?: string): number {
 }
 
 function getDateRange(preset: DatePreset): { startDate?: string; endDate?: string } {
-    if (preset === 'all') return {};
     const now = new Date();
+    
+    if (preset === 'custom') return {};
+    
     const ms = preset === '24h' ? 24 * 60 * 60 * 1000
         : preset === '7d' ? 7 * 24 * 60 * 60 * 1000
-        : 30 * 24 * 60 * 60 * 1000;
+        : preset === '30d' ? 30 * 24 * 60 * 60 * 1000
+        : preset === '90d' ? 90 * 24 * 60 * 60 * 1000
+        : preset === '6m' ? 180 * 24 * 60 * 60 * 1000
+        : preset === '12m' ? 365 * 24 * 60 * 60 * 1000
+        : preset === 'ytd' ? new Date(now.getFullYear(), 0, 1).getTime() - now.getTime()
+        : 0;
+        
     return {
         startDate: new Date(now.getTime() - ms).toISOString(),
         endDate: now.toISOString()
@@ -871,19 +893,95 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
     const [statusFilter, setStatusFilter] = useState<string>('');
     const [fileTypeFilter, setFileTypeFilter] = useState<string>('');
 
+    // Custom date range
+    const [customStartDate, setCustomStartDate] = useState<string>('');
+    const [customEndDate, setCustomEndDate] = useState<string>('');
+    const [showCustomDatePicker, setShowCustomDatePicker] = useState(false);
+
+    // Reprocssing state
+    const [reprocessingFileId, setReprocessingFileId] = useState<string | null>(null);
+
+    // Snackbar for alerts
+    const [snackbar, setSnackbar] = useState<{
+        open: boolean;
+        message: string;
+        severity: 'success' | 'error' | 'warning' | 'info';
+    }>({ open: false, message: '', severity: 'info' });
+
     // Pagination
     const [page, setPage] = useState(0); // MUI uses 0-based
     const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_PAGE_SIZE);
 
     const buildFilters = useCallback((): DashboardFilters => {
-        const range = getDateRange(datePreset);
+        let range: { startDate?: string; endDate?: string } = {};
+        
+        if (datePreset === 'custom') {
+            range = {
+                startDate: customStartDate ? new Date(customStartDate).toISOString() : undefined,
+                endDate: customEndDate ? new Date(customEndDate + 'T23:59:59').toISOString() : undefined
+            };
+        } else {
+            range = getDateRange(datePreset);
+        }
+        
         return {
             ...range,
             ...(vehicleFilter && { vehicleId: vehicleFilter }),
             ...(statusFilter && { status: statusFilter as ProcessingStatus }),
             ...(fileTypeFilter && { fileType: fileTypeFilter as ProcessingFileType })
         };
-    }, [datePreset, vehicleFilter, statusFilter, fileTypeFilter]);
+    }, [datePreset, customStartDate, customEndDate, vehicleFilter, statusFilter, fileTypeFilter]);
+
+    // Show alert when health is critical or there are failed files
+    useEffect(() => {
+        if (health) {
+            if (health.status === 'CRITICAL') {
+                setSnackbar({
+                    open: true,
+                    message: '⚠️ Pipeline en estado CRITICAL. Revisa los problemas detectados.',
+                    severity: 'error'
+                });
+            } else if (health.status === 'WARNING' && health.issues.length > 0) {
+                setSnackbar({
+                    open: true,
+                    message: `⚠️ Pipeline con advertencias: ${health.issues[0]}`,
+                    severity: 'warning'
+                });
+            }
+        }
+        
+        if (stats && stats.failedFiles > 0) {
+            const failedMessage = `${stats.failedFiles} archivo(s) fallido(s) en el período seleccionado`;
+            setSnackbar(prev => prev.open ? prev : {
+                open: true,
+                message: failedMessage,
+                severity: 'warning'
+            });
+        }
+    }, [health, stats]);
+
+    // Handle reprocess file
+    const handleReprocess = useCallback(async (fileId: string) => {
+        setReprocessingFileId(fileId);
+        try {
+            const result = await processingTrackingApi.reprocessFile(fileId);
+            if (result.success) {
+                setSnackbar({
+                    open: true,
+                    message: 'Archivo re-procesado exitosamente. Actualiza para ver el resultado.',
+                    severity: 'success'
+                });
+            }
+        } catch (err) {
+            setSnackbar({
+                open: true,
+                message: `Error al re-procesar: ${err instanceof Error ? err.message : 'Error desconocido'}`,
+                severity: 'error'
+            });
+        } finally {
+            setReprocessingFileId(null);
+        }
+    }, []);
 
     const fetchAll = useCallback(async (currentPage?: number) => {
         setError(null);
@@ -998,6 +1096,25 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                     </Typography>
                 </Box>
                 <Stack direction="row" spacing={2} alignItems="center">
+                    {/* Export buttons */}
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<FileDownloadIcon />}
+                        onClick={() => exportToExcel(events as unknown as Record<string, unknown>[], `pipeline-status-${new Date().toISOString().split('T')[0]}`)}
+                        disabled={events.length === 0}
+                    >
+                        Excel
+                    </Button>
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<DownloadIcon />}
+                        onClick={() => {/* TODO: PDF export */}}
+                        disabled={events.length === 0}
+                    >
+                        PDF
+                    </Button>
                     {lastRefresh && (
                         <Typography variant="caption" color="text.secondary">
                             Actualizado: {formatTimestamp(lastRefresh.toISOString())}
@@ -1015,16 +1132,60 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
             <Paper variant="outlined" sx={{ p: 1.5, mb: 2 }}>
                 <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
                     <ButtonGroup size="small" variant="outlined">
-                        {DATE_PRESETS.map(p => (
+                        {DATE_PRESETS.filter(p => p.key !== 'custom').map(p => (
                             <Button
                                 key={p.key}
                                 variant={datePreset === p.key ? 'contained' : 'outlined'}
-                                onClick={() => setDatePreset(p.key)}
+                                onClick={() => { setDatePreset(p.key); setShowCustomDatePicker(false); }}
                             >
                                 {p.label}
                             </Button>
                         ))}
+                        <Button
+                            variant={datePreset === 'custom' ? 'contained' : 'outlined'}
+                            onClick={() => setShowCustomDatePicker(true)}
+                        >
+                            Custom
+                        </Button>
                     </ButtonGroup>
+
+                    {/* Custom date picker dialog */}
+                    <Dialog open={showCustomDatePicker} onClose={() => setShowCustomDatePicker(false)}>
+                        <DialogTitle>Seleccionar rango de fechas</DialogTitle>
+                        <DialogContent>
+                            <Stack spacing={2} sx={{ mt: 1, minWidth: 300 }}>
+                                <TextField
+                                    label="Fecha inicio"
+                                    type="date"
+                                    value={customStartDate}
+                                    onChange={(e) => setCustomStartDate(e.target.value)}
+                                    InputLabelProps={{ shrink: true }}
+                                    fullWidth
+                                />
+                                <TextField
+                                    label="Fecha fin"
+                                    type="date"
+                                    value={customEndDate}
+                                    onChange={(e) => setCustomEndDate(e.target.value)}
+                                    InputLabelProps={{ shrink: true }}
+                                    fullWidth
+                                />
+                            </Stack>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setShowCustomDatePicker(false)}>Cancelar</Button>
+                            <Button 
+                                variant="contained" 
+                                onClick={() => { 
+                                    setDatePreset('custom'); 
+                                    setShowCustomDatePicker(false); 
+                                }}
+                                disabled={!customStartDate || !customEndDate}
+                            >
+                                Aplicar
+                            </Button>
+                        </DialogActions>
+                    </Dialog>
 
                     <FormControl size="small" sx={{ minWidth: 140 }}>
                         <InputLabel>Vehículo</InputLabel>
@@ -1351,7 +1512,24 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                                                                                         </Typography>
                                                                                     </TableCell>
                                                                                     <TableCell>
-                                                                                        <Chip label={evt.status} color={STATUS_COLORS[evt.status]} size="small" />
+                                                                                        <Stack direction="row" alignItems="center" spacing={1}>
+                                                                                            <Chip label={evt.status} color={STATUS_COLORS[evt.status]} size="small" />
+                                                                                            {evt.status === 'FAILED' && (
+                                                                                                <Tooltip title="Reintentar procesamiento">
+                                                                                                    <IconButton
+                                                                                                        size="small"
+                                                                                                        onClick={() => handleReprocess(evt.id)}
+                                                                                                        disabled={reprocessingFileId === evt.id}
+                                                                                                    >
+                                                                                                        {reprocessingFileId === evt.id ? (
+                                                                                                            <CircularProgress size={16} />
+                                                                                                        ) : (
+                                                                                                            <RefreshIcon fontSize="small" />
+                                                                                                        )}
+                                                                                                    </IconButton>
+                                                                                                </Tooltip>
+                                                                                            )}
+                                                                                        </Stack>
                                                                                     </TableCell>
                                                                                     <TableCell align="right">{evt.dataPointsProcessed != null ? formatNumber(evt.dataPointsProcessed) : '—'}</TableCell>
                                                                                     <TableCell align="right">{formatDuration(evt.processingTime)}</TableCell>
@@ -1399,6 +1577,22 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                     </>
                 )}
             </Paper>
+
+            {/* Snackbar for alerts */}
+            <Snackbar
+                open={snackbar.open}
+                autoHideDuration={10000}
+                onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
+                anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+            >
+                <Alert 
+                    severity={snackbar.severity} 
+                    onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
+                    sx={{ width: '100%' }}
+                >
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </Container>
     );
 };
