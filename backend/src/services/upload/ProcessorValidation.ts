@@ -34,10 +34,11 @@ export async function validarDistanciaVelocidad(
     grupo: GrupoArchivos,
     baseDate: Date
 ): Promise<DistanciaVelocidadResult> {
-    if (!session.gps || !grupo.archivos.gps) {
+    if (!grupo.archivos.gps) {
+        // No se subió archivo GPS → no se puede validar distancia/velocidad
         return {
             valida: false,
-            razon: 'Sin archivo GPS — requerido para calcular distancia y velocidad'
+            razon: 'Sin archivo GPS (no se subió)'
         };
     }
 
@@ -48,9 +49,12 @@ export async function validarDistanciaVelocidad(
         );
 
         if (puntosSesion.length < 2) {
+            // Archivo GPS existe pero sin datos suficientes (GPS sin datos / arranque frío)
             return {
-                valida: false,
-                razon: `Menos de 2 puntos GPS (${puntosSesion.length} puntos) - sesión inválida`
+                valida: true,
+                razon: `GPS sin datos: ${puntosSesion.length} puntos válidos (${result.estadisticas?.sinSenal || 0} líneas sin fix). Validación de distancia/velocidad omitida.`,
+                distanciaMetros: undefined,
+                velocidadMaximaKmh: undefined
             };
         }
 

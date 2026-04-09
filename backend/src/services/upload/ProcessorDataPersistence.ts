@@ -291,18 +291,20 @@ export async function guardarSesion(
     }
 
     if (puntosGPS.length === 0 && !vehicleState.lastKnownPosition) {
-        logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa del vehículo`);
-        return {
-            sessionId: '',
-            created: false,
-            measurementCount: 0,
-            gps: {
-                count: 0,
-                inferred: false,
-                inferenceNotes: ['Sin GPS y sin posición previa del vehículo']
-            },
-            razonOmitida: 'Sin GPS y sin posición previa del vehículo'
-        };
+        // Si hay archivo GPS pero sin datos válidos → aceptar con warning (GPS sin datos)
+        // Si no hay archivo GPS en absoluto → rechazar
+        const gpsFileExists = !!session.gps && !!grupo.archivos.gps;
+        if (!gpsFileExists) {
+            logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin archivo GPS`);
+            return {
+                sessionId: '',
+                created: false,
+                measurementCount: 0,
+                gps: { count: 0, inferred: false, inferenceNotes: ['Sin archivo GPS (no se subió)'] },
+                razonOmitida: 'Sin archivo GPS (no se subió)'
+            };
+        }
+        logger.warn(`   ⚠️ Sesión ${session.sessionNumber}: GPS sin datos (archivo existe, sin fix satelital). Aceptando sin coordenadas.`);
     }
 
     const validationResult = await validarDistanciaVelocidad(session, grupo, baseDate);

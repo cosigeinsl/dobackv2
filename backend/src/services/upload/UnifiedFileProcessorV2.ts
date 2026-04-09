@@ -778,15 +778,27 @@ export class UnifiedFileProcessorV2 {
             const beforeFilter = validationResult.validSessions.length;
             const newInvalidSessions: CorrelatedSession[] = [];
 
+            // Track si se subió archivo GPS (aunque no tenga datos válidos)
+            const gpsFileProvided = !!grupo.archivos.gps;
+
             validationResult.validSessions = validationResult.validSessions.filter(session => {
                 if (config.requiredFiles?.gps && !session.gps) {
-                    logger.info(`   ❌ Sesión ${session.sessionNumber} rechazada: Falta GPS`);
-                    newInvalidSessions.push({
-                        ...session,
-                        isValid: false,
-                        invalidReason: 'Falta GPS (requerido por configuración)'
-                    });
-                    return false;
+                    if (gpsFileProvided) {
+                        // Archivo GPS existe pero 0 puntos válidos (GPS sin datos / sin fix)
+                        logger.warn(`   ⚠️ Sesión ${session.sessionNumber}: GPS sin datos (archivo existe pero sin fix satelital). Se acepta con warning.`);
+                        // NO rechazar — aceptar con warning. Enriquecer la sesión con metadata.
+                        if (!session.observations) session.observations = [];
+                        (session.observations as string[]).push('GPS sin datos: archivo GPS subido pero sin fix satelital durante la sesión.');
+                    } else {
+                        // No se subió archivo GPS
+                        logger.info(`   ❌ Sesión ${session.sessionNumber} rechazada: Sin archivo GPS`);
+                        newInvalidSessions.push({
+                            ...session,
+                            isValid: false,
+                            invalidReason: 'Sin archivo GPS (no se subió)'
+                        });
+                        return false;
+                    }
                 }
 
                 if (config.requiredFiles?.estabilidad && !session.estabilidad) {
