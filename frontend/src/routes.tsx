@@ -40,6 +40,7 @@ const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration')
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboardRefactored'));
 const IngestionStatusPage = lazy(() => import('./pages/IngestionStatusPage'));
+const PipelineAuditPage = lazy(() => import('./pages/PipelineAuditPage'));
 const _UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
@@ -546,6 +547,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <IngestionStatusPage />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/admin/pipeline-audit" element={
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <PipelineAuditPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />

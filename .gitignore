@@ -176,6 +176,9 @@ ESTABILIDAD_DOBACK*.txt
 
 # PDFs generados
 data/pdfs/
+
+# Datos de prueba / sesiones importadas
+data/datosDoback/
 docs/PDFs/
 
 # Archivos de configuración sensibles (ya en .env)

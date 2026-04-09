@@ -8,20 +8,10 @@
  * - Errores encontrados
  */
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { ProcessingStatus } from '@prisma/client';
-
-type IngestionHistoryModel = {
-    create: (args: unknown) => Promise<unknown>;
-    findMany: (args: unknown) => Promise<unknown[]>;
-    groupBy: (args: unknown) => Promise<Array<{ operationType: string; status: string; _count: { id: number } }>>;
-    deleteMany: (args: unknown) => Promise<{ count: number }>;
-} | undefined;
-
-function getIngestionHistoryModel(): IngestionHistoryModel {
-    return (prisma as unknown as Record<string, unknown>).ingestionHistory as IngestionHistoryModel;
-}
 
 interface IngestionLogData {
     organizationId: string;
@@ -42,26 +32,17 @@ export class IngestionHistoryService {
      */
     static async logOperation(data: IngestionLogData): Promise<void> {
         try {
-            const ingestionHistory = getIngestionHistoryModel();
-            if (!ingestionHistory) {
-                logger.debug('📝 Historial de ingesta no disponible (modelo no existe en Prisma)', {
-                    operationType: data.operationType,
-                    vehicleId: data.vehicleId
-                });
-                return;
-            }
-
-            await ingestionHistory.create({
+            await prisma.ingestionHistory.create({
                 data: {
                     organizationId: data.organizationId,
                     vehicleId: data.vehicleId,
                     date: data.date,
                     operationType: data.operationType,
                     status: data.status,
-                    filesProcessed: data.filesProcessed ? JSON.parse(JSON.stringify(data.filesProcessed)) : null,
+                    filesProcessed: (data.filesProcessed ?? Prisma.JsonNull) as Prisma.InputJsonValue,
                     sessionsCreated: data.sessionsCreated || [],
-                    errors: data.errors ? JSON.parse(JSON.stringify(data.errors)) : null,
-                    metadata: data.metadata ? JSON.parse(JSON.stringify(data.metadata)) : null,
+                    errors: (data.errors ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+                    metadata: (data.metadata ?? Prisma.JsonNull) as Prisma.InputJsonValue,
                     processingTime: data.processingTime
                 }
             });
@@ -231,9 +212,7 @@ export class IngestionHistoryService {
         limit: number = 100
     ) {
         try {
-            const ingestionHistory = getIngestionHistoryModel();
-            if (!ingestionHistory) return [];
-            const history = await ingestionHistory.findMany({
+            const history = await prisma.ingestionHistory.findMany({
                 where: {
                     vehicleId,
                     ...(startDate || endDate ? {
@@ -244,16 +223,10 @@ export class IngestionHistoryService {
                     } : {})
                 },
                 include: {
-                    Organization: {
-                        select: { name: true }
-                    },
-                    Vehicle: {
-                        select: { name: true }
-                    }
+                    Organization: { select: { name: true } },
+                    Vehicle: { select: { name: true } }
                 },
-                orderBy: {
-                    createdAt: 'desc'
-                },
+                orderBy: { createdAt: 'desc' },
                 take: limit
             });
 
@@ -273,22 +246,13 @@ export class IngestionHistoryService {
         endDate: Date
     ) {
         try {
-            const ingestionHistory = getIngestionHistoryModel();
-            if (!ingestionHistory) {
-                return { totalOperations: 0, successfulOperations: 0, failedOperations: 0, successRate: 0, operationsByType: {} };
-            }
-            const stats = await ingestionHistory.groupBy({
+            const stats = await prisma.ingestionHistory.groupBy({
                 by: ['operationType', 'status'],
                 where: {
                     organizationId,
-                    date: {
-                        gte: startDate,
-                        lte: endDate
-                    }
+                    date: { gte: startDate, lte: endDate }
                 },
-                _count: {
-                    id: true
-                }
+                _count: { id: true }
             });
 
             // Calcular métricas agregadas
@@ -327,14 +291,8 @@ export class IngestionHistoryService {
             const cutoffDate = new Date();
             cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
 
-            const ingestionHistory = getIngestionHistoryModel();
-            if (!ingestionHistory) return 0;
-            const result = await ingestionHistory.deleteMany({
-                where: {
-                    createdAt: {
-                        lt: cutoffDate
-                    }
-                }
+            const result = await prisma.ingestionHistory.deleteMany({
+                where: { createdAt: { lt: cutoffDate } }
             });
 
             logger.info(`🧹 Historial de ingesta limpiado: ${result.count} registros eliminados (anteriores a ${cutoffDate.toISOString()})`);

@@ -86,26 +86,29 @@ model AdvancedVehicleKPI {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model ArchivoSubido {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()"))
+  id                  String        @id @default(dbgenerated("gen_random_uuid()"))
   nombre              String
   tipo                String
   sessionId           String?
   vehiculoId          String?
-  fechaSubida         DateTime @default(now())
+  ingestionJobId      String?
+  fechaSubida         DateTime      @default(now())
   errores             String?
   extraMetadata       Json?
-  createdAt           DateTime @default(now())
+  createdAt           DateTime      @default(now())
   updatedAt           DateTime
-  lineasTotales       Int?     @default(0)
-  lineasValidas       Int?     @default(0)
-  lineasInvalidas     Int?     @default(0)
-  porcentajeValido    Float?   @default(0.0)
-  problemasDetectados Json?    @default("[]")
-  Session             Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id], onDelete: SetNull)
+  lineasTotales       Int?          @default(0)
+  lineasValidas       Int?          @default(0)
+  lineasInvalidas     Int?          @default(0)
+  porcentajeValido    Float?        @default(0.0)
+  problemasDetectados Json?         @default("[]")
+  Session             Session?      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Vehicle             Vehicle?      @relation(fields: [vehiculoId], references: [id], onDelete: SetNull)
+  IngestionJob        IngestionJob? @relation(fields: [ingestionJobId], references: [id], onDelete: SetNull)
 
   @@index([sessionId], map: "idx_ArchivoSubido_sessionId")
   @@index([vehiculoId], map: "idx_ArchivoSubido_vehiculoId")
+  @@index([ingestionJobId])
 }
 
 model CanMeasurement {
@@ -594,6 +597,7 @@ model IngestionJob {
   Organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Vehicle            Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   ProcessingEvents   ProcessingEvent[]
+  ArchivosSubidos    ArchivoSubido[]
 
   @@unique([fileHash, organizationId])
   @@index([organizationId, detectedAt])
@@ -602,6 +606,29 @@ model IngestionJob {
   @@index([vehicleId])
 }
 
+/// Operational log for ingestion pipeline actions (scan, process, validate, error).
+/// One row per operation per vehicle per date. Complements ProcessingEvent with
+/// higher-level operation context (files processed, sessions created, errors).
+model IngestionHistory {
+  id              String           @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId  String
+  vehicleId       String
+  date            DateTime
+  operationType   String           /// SCAN | PROCESS | VALIDATE | CREATE_SESSION | ERROR
+  status          ProcessingStatus
+  filesProcessed  Json?
+  sessionsCreated String[]         @default([])
+  errors          Json?
+  metadata        Json?
+  processingTime  Int?
+  createdAt       DateTime         @default(now())
+  Organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle         Vehicle          @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, date])
+  @@index([vehicleId, date])
+  @@index([operationType, createdAt])
+}
 
 model MaintenanceRecord {
   id          String              @id @default(dbgenerated("gen_random_uuid()"))
@@ -784,6 +811,7 @@ model Organization {
   GeofenceRule          GeofenceRule[]
   GeofenceVehicleState  GeofenceVehicleState[]
   GestorDeEvento        GestorDeEvento[]
+  IngestionHistory      IngestionHistory[]
   IngestionJob          IngestionJob[]
   KnowledgeDocument     KnowledgeDocument[]
   Lens                  Lens[]
@@ -1522,6 +1550,7 @@ model Vehicle {
   GeofenceEvent           GeofenceEvent[]
   GestorDeEventoVehicle   GestorDeEventoVehicle[]
   InformeGenerado         InformeGenerado[]
+  IngestionHistory        IngestionHistory[]
   IngestionJob            IngestionJob[]
   MaintenanceRecord       MaintenanceRecord[]
   MaintenanceSchedule     MaintenanceSchedule[]

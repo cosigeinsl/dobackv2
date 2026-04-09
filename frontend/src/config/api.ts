@@ -277,6 +277,9 @@ export const INGESTION_ENDPOINTS = {
     REGENERATE_SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/generate-events/session/${sessionId}`,
     BACKUP_DB: `${API_BASE_URL}/api/ingestion/backup-db`,
     PURGE_ALL_DATA: `${API_BASE_URL}/api/ingestion/purge-all-data`,
+    PIPELINE_STATUS: `${API_BASE_URL}/api/ingestion/pipeline-status`,
+    FILE_TRAIL: (jobId: string) => `${API_BASE_URL}/api/ingestion/file-trail/${jobId}`,
+    EXPECTED_VS_ACTUAL: `${API_BASE_URL}/api/ingestion/expected-vs-actual`,
 } as const;
 
 // Modo mantenimiento del sistema (GET público, PUT solo ADMIN)
