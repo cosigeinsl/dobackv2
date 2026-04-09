@@ -269,6 +269,12 @@ router.use('/conductores', authenticate, requireOrg, conductoresRoutes);
 router.use('/system', authenticate, requireOrg, systemRoutes);
 
 // ============================================================================
+// PIPELINE REPORTS (Auditoría de ingesta)
+// ============================================================================
+import pipelineReportRoutes from './modules/pipeline-report.routes';
+router.use('/pipeline/report', authenticate, requireOrg, pipelineReportRoutes);
+
+// ============================================================================
 // REPORTING UPLOAD ADMIN STACK
 // ============================================================================
 mountReportingUploadAdminStack(router, { debugRoutes });
