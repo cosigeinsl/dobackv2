@@ -61,6 +61,8 @@ import FolderIcon from '@mui/icons-material/Folder';
 import DownloadIcon from '@mui/icons-material/Download';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { exportToExcel } from '../../utils/excelExport';
 import { logger } from '../../utils/logger';
 import {
@@ -179,6 +181,92 @@ function formatTimestamp(iso: string): string {
 
 function formatNumber(n: number): string {
     return n.toLocaleString('es-ES');
+}
+
+/**
+ * Exporta los datos del pipeline a PDF usando jsPDF
+ */
+async function exportToPDF(
+    events: ProcessingEventDTO[],
+    stats: ProcessingStats | null,
+    health: ProcessingHealth | null,
+    dateRange: string
+): Promise<void> {
+    const doc = new jsPDF();
+    let currentY = 20;
+    
+    // Title
+    doc.setFontSize(18);
+    doc.text('Pipeline de Ingesta - Estado', 14, currentY);
+    currentY += 10;
+    
+    doc.setFontSize(10);
+    doc.text(`Fecha de exportación: ${new Date().toLocaleString('es-ES')}`, 14, currentY);
+    currentY += 6;
+    doc.text(`Período: ${dateRange}`, 14, currentY);
+    currentY += 6;
+    
+    if (health) {
+        doc.text(`Estado: ${health.status}`, 14, currentY);
+        currentY += 6;
+    }
+    currentY += 4;
+    
+    // Stats summary
+    if (stats) {
+        doc.setFontSize(12);
+        doc.text('Resumen', 14, currentY);
+        currentY += 8;
+        
+        doc.setFontSize(10);
+        const statsData = [
+            ['Total archivos', formatNumber(stats.totalFiles)],
+            ['Exitosos', formatNumber(stats.successfulFiles)],
+            ['Fallidos', formatNumber(stats.failedFiles)],
+            ['Omitidos', formatNumber(stats.skippedFiles)],
+            ['Tasa éxito', `${stats.successRate.toFixed(1)}%`],
+            ['Puntos de datos', formatNumber(stats.totalDataPoints)]
+        ];
+        
+        (doc as unknown as { autoTable: (options: unknown) => void }).autoTable({
+            startY: currentY,
+            head: [['Métrica', 'Valor']],
+            body: statsData,
+            theme: 'striped',
+            headStyles: { fillColor: [13, 71, 161] }
+        });
+        
+        // Get final Y from autoTable
+        const table = doc as unknown as { lastAutoTable?: { finalY: number } };
+        currentY = (table.lastAutoTable?.finalY || currentY) + 10;
+    } else {
+        currentY += 10;
+    }
+    
+    // Events table
+    doc.setFontSize(12);
+    doc.text('Eventos de Procesamiento (top 50)', 14, currentY);
+    currentY += 4;
+    
+    const tableData = events.slice(0, 50).map(evt => [
+        evt.fileName.length > 25 ? evt.fileName.slice(0, 25) + '...' : evt.fileName,
+        evt.status,
+        evt.fileType,
+        evt.vehicleName || evt.vehicleId?.slice(0, 8) || '—',
+        formatNumber(evt.dataPointsProcessed ?? 0),
+        formatDuration(evt.processingTime)
+    ]);
+    
+    (doc as unknown as { autoTable: (options: unknown) => void }).autoTable({
+        startY: currentY,
+        head: [['Archivo', 'Estado', 'Tipo', 'Vehículo', 'Puntos', 'Tiempo']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: { fillColor: [13, 71, 161] },
+        styles: { fontSize: 8 }
+    });
+    
+    doc.save(`pipeline-status-${new Date().toISOString().split('T')[0]}.pdf`);
 }
 
 function getPhaseIndex(step?: string): number {
@@ -1145,7 +1233,7 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                         variant="outlined"
                         size="small"
                         startIcon={<DownloadIcon />}
-                        onClick={() => {/* TODO: PDF export */}}
+                        onClick={() => exportToPDF(events, stats, health, datePreset === 'custom' ? `${customStartDate} - ${customEndDate}` : DATE_PRESETS.find(p => p.key === datePreset)?.label || datePreset)}
                         disabled={events.length === 0}
                     >
                         PDF
