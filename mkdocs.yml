@@ -1,0 +1,75 @@
+site_name: DobackSoft V3
+site_description: Plataforma de telemetria vehicular para flotas de emergencia — Bomberos de Comunidad de Madrid
+site_url: https://hermoso92.github.io/dobackv2/
+repo_url: https://github.com/hermoso92/dobackv2
+repo_name: hermoso92/dobackv2
+
+theme:
+  name: material
+  language: es
+  palette:
+    - scheme: slate
+      primary: amber
+      accent: green
+      toggle:
+        icon: material/weather-sunny
+        name: Modo claro
+    - scheme: default
+      primary: amber
+      accent: green
+      toggle:
+        icon: material/weather-night
+        name: Modo oscuro
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+
+nav:
+  - Inicio: index.md
+  - Sistema:
+    - Pipeline completo: sistema/pipeline.md
+    - Firmware (fire-truck-app): sistema/firmware.md
+    - Backend: sistema/backend.md
+    - Training: sistema/training.md
+  - Normativa:
+    - Reglamento completo: normativa/reglamento.md
+  - Seguridad:
+    - Estado actual: seguridad/postura.md
+    - Forense VPS: seguridad/forense.md
+  - Operaciones:
+    - PRD Fortaleza: operaciones/prd.md
+  - Portfolio:
+    - Sobre el proyecto: portfolio/index.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/hermoso92
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/in/antonio-hermoso-gonzalez/

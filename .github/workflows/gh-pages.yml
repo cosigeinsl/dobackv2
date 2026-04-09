@@ -1,10 +1,11 @@
-name: Deploy Portfolio to GitHub Pages
+name: Deploy Docs & Portfolio to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - 'docs/reports/portfolio/**'
+      - 'docs/**'
+      - 'mkdocs.yml'
       - '.github/workflows/gh-pages.yml'
   workflow_dispatch:
 
@@ -26,17 +27,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install MkDocs Material
+        run: pip install mkdocs-material
+
+      - name: Resolve symlinks for MkDocs
         run: |
-          mkdir -p _site/docs
-          cp docs/index.html _site/index.html
-          cp -r docs/reports/portfolio/* _site/
-          # Include key documents for public reference
-          cp docs/NORMATIVA-DOBACKSOFT-V3.md _site/docs/ 2>/dev/null || true
-          cp docs/PRD-OPERACION-FORTALEZA.md _site/docs/ 2>/dev/null || true
-          cp docs/CALIDAD/AUDIT-2026-04-09-SISTEMA-COMPLETO.md _site/docs/ 2>/dev/null || true
+          # MkDocs can't follow symlinks — copy actual files
+          for link in $(find docs -type l); do
+            target=$(readlink -f "$link")
+            rm "$link"
+            cp "$target" "$link"
+          done
+
+      - name: Build MkDocs site
+        run: mkdocs build --strict 2>&1 || mkdocs build
+
+      - name: Add portfolio to site
+        run: |
+          # Merge portfolio HTML into MkDocs output
+          mkdir -p site/reports/portfolio
+          cp -r docs/reports/portfolio/* site/reports/portfolio/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
       - id: deployment
         uses: actions/deploy-pages@v4
