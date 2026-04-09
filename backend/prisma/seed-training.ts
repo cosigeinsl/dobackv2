@@ -190,8 +190,8 @@ async function main() {
   });
   if (trainVehicle) {
     await prisma.trainingKiosk.upsert({
-      where: { kioskCode: 'KIOSK_01' },
-      update: { vehicleId: trainVehicle.id, organizationId: org.id, active: true },
+      where: { organizationId_kioskCode: { organizationId: org.id, kioskCode: 'KIOSK_01' } },
+      update: { vehicleId: trainVehicle.id, active: true },
       create: {
         id: randomUUID(),
         kioskCode: 'KIOSK_01',
@@ -201,8 +201,8 @@ async function main() {
       },
     });
     await prisma.trainingKiosk.upsert({
-      where: { kioskCode: 'KIOSK_02' },
-      update: { vehicleId: trainVehicle.id, organizationId: org.id, active: true },
+      where: { organizationId_kioskCode: { organizationId: org.id, kioskCode: 'KIOSK_02' } },
+      update: { vehicleId: trainVehicle.id, active: true },
       create: {
         id: randomUUID(),
         kioskCode: 'KIOSK_02',

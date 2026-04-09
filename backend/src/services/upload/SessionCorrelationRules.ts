@@ -64,19 +64,19 @@ export const SESSION_VALIDITY_CRITERIA = {
 
     /**
      * Duración mínima de sesión en segundos
-     * 0 = No se aceptan sesiones con duración 0
+     * 120 = 2 minutos. Coherente con UploadConfig PRODUCTION.
      */
-    minimumDurationSeconds: 1,
+    minimumDurationSeconds: 120,
 
     /**
      * Tipos de archivo obligatorios
      */
-    requiredTypes: ['ESTABILIDAD', 'ROTATIVO'] as const,
+    requiredTypes: ['ESTABILIDAD', 'GPS'] as const,
 
     /**
      * Tipos de archivo opcionales
      */
-    optionalTypes: ['GPS'] as const
+    optionalTypes: ['ROTATIVO'] as const
 };
 
 // ============================================================================
@@ -106,11 +106,10 @@ export const OPERATIONAL_PERIOD_RULES = {
 
     /**
      * Número mínimo de mediciones para considerar una sesión válida
-     * 
-     * 1 = Se acepta aunque solo haya 1 medición
-     * (Puede haber sesiones muy cortas en pruebas o arranques)
+     *
+     * 100 = ~10 segundos a 10Hz. Coherente con UploadConfig PRODUCTION.
      */
-    minimumMeasurements: 1,
+    minimumMeasurements: 100,
 
     /**
      * ¿Ignorar mediciones con timestamp inválido?

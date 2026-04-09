@@ -47,42 +47,37 @@ export interface UploadConfigType {
 
 /**
  * ⚙️ CONFIGURACIÓN POR DEFECTO (PRODUCCIÓN)
+ *
+ * Normativa DobackSoft V3 — criterios de sesión válida:
+ * - ESTABILIDAD: obligatorio (sensor core)
+ * - GPS: obligatorio (sin ubicación no hay velocidad, distancia, geocercas, map-matching)
+ * - ROTATIVO: opcional (no todos los vehículos lo tienen)
+ * - Duración mínima: 120s (2 min) — una salida real nunca dura menos
+ * - Mediciones mínimas: 100 estabilidad (~10s a 10Hz), 2 GPS (mínimo para distancia)
  */
 export const UPLOAD_CONFIG: UploadConfigType = {
-    // Archivos obligatorios (ESTABILIDAD + ROTATIVO)
     requiredFiles: {
         estabilidad: true,
-        gps: false,        // ✅ GPS NO obligatorio
-        rotativo: true
+        gps: true,
+        rotativo: false
     },
 
-    // Duración de sesión (PERMISIVO: aceptar sesiones cortas)
-    minSessionDuration: 10, // 10 segundos (muy permisivo)
-    maxSessionDuration: 0,   // Sin límite
+    minSessionDuration: 120,  // 2 minutos — filtra ruido, arranques accidentales, tests
+    maxSessionDuration: 0,    // Sin límite
 
-    // Vehículos permitidos
-    allowedVehicles: [], // Todos los vehículos
+    allowedVehicles: [],
 
-    // Correlación temporal (≤ 5 minutos, más permisivo)
-    correlationThresholdSeconds: 300,
+    correlationThresholdSeconds: 300,  // 5 min entre archivos del mismo grupo
+    sessionGapSeconds: 300,            // 5 min gap = nueva sesión
 
-    // Gap para nueva sesión (> 5 minutos)
-    sessionGapSeconds: 300,
-
-    // Mediciones mínimas
     minMeasurements: {
-        estabilidad: 10,
-        gps: 0,
-        rotativo: 10
+        estabilidad: 100,  // ~10 segundos a 10Hz (piso razonable)
+        gps: 12,           // ~1 min de cobertura GPS a 5s/muestra (50% de sesión de 2 min)
+        rotativo: 0        // Opcional
     },
 
-    // Configuración GPS
-    allowNoGPS: true,
-
-    // Duplicados
+    allowNoGPS: false,
     skipDuplicates: true,
-
-    // Fechas
     allowedDates: []
 };
 

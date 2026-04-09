@@ -37,7 +37,7 @@ export async function validarDistanciaVelocidad(
     if (!session.gps || !grupo.archivos.gps) {
         return {
             valida: false,
-            razon: 'Sin archivo GPS (sesión inválida)'
+            razon: 'Sin archivo GPS — requerido para calcular distancia y velocidad'
         };
     }
 

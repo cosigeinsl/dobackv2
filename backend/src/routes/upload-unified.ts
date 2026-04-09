@@ -145,10 +145,13 @@ router.post(
         }));
 
         // ✅ MIGRADO A V2: Procesar con el procesador unificado V2 (más robusto)
+        // Aplicar configuración de producción (UploadConfig) al procesador
+        const { UPLOAD_CONFIG } = await import('../services/upload/UploadConfig');
         const resultado: AugmentedProcessingResult = await unifiedFileProcessorV2.procesarArchivos(
             archivos,
             organizationId,
-            userId
+            userId,
+            UPLOAD_CONFIG
         );
 
         // ✅ NUEVO: Post-procesamiento automático

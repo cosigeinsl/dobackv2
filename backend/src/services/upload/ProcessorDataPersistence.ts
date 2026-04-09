@@ -291,7 +291,7 @@ export async function guardarSesion(
     }
 
     if (puntosGPS.length === 0 && !vehicleState.lastKnownPosition) {
-        logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa`);
+        logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa del vehículo`);
         return {
             sessionId: '',
             created: false,
