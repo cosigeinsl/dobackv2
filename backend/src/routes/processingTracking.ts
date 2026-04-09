@@ -102,4 +102,10 @@ router.get('/historical/monthly', processingTrackingController.getMonthlyTrends)
  */
 router.get('/historical/yoy', processingTrackingController.getYearOverYearComparison);
 
+/**
+ * GET /api/processing-tracking/session-raw-data
+ * Obtiene datos crudos de una sesión (GPS, Estabilidad, Rotativo) para debugging
+ */
+router.get('/session-raw-data', processingTrackingController.getSessionRawData);
+
 export default router;

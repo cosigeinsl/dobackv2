@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ProcessingTrackingService } from '../services/ProcessingTrackingService';
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
 
 export class ProcessingTrackingController {
     private trackingService = new ProcessingTrackingService();
@@ -575,6 +576,122 @@ export class ProcessingTrackingController {
             res.status(500).json({
                 success: false,
                 error: 'Error interno al obtener comparación anual'
+            });
+        }
+    };
+
+    /**
+     * GET /api/processing-tracking/session-raw-data
+     * Obtiene los datos crudos de una sesión (GPS, Estabilidad, Rotativo) para debugging
+     */
+    getSessionRawData = async (req: Request, res: Response) => {
+        try {
+            const organizationId = req.orgId;
+            const { sessionId } = req.query;
+
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID is required'
+                });
+            }
+
+            if (!sessionId || typeof sessionId !== 'string') {
+                return res.status(400).json({
+                    success: false,
+                    error: 'sessionId es requerido'
+                });
+            }
+
+            // Verify session belongs to org
+            const session = await prisma.session.findFirst({
+                where: { id: sessionId, organizationId },
+                select: { id: true, vehicleId: true, startTime: true, endTime: true }
+            });
+
+            if (!session) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Sesión no encontrada'
+                });
+            }
+
+            // Get raw measurements
+            const [gpsPoints, estabilidadPoints, rotativoPoints] = await Promise.all([
+                prisma.gpsMeasurement.findMany({
+                    where: { sessionId },
+                    select: {
+                        id: true,
+                        timestamp: true,
+                        latitude: true,
+                        longitude: true,
+                        speed: true,
+                        satellites: true,
+                        quality: true
+                    },
+                    orderBy: { timestamp: 'asc' },
+                    take: 1000
+                }),
+                prisma.stability_events.findMany({
+                    where: { session_id: sessionId },
+                    select: {
+                        id: true,
+                        timestamp: true,
+                        type: true,
+                        severity: true,
+                        speed: true,
+                        lat: true,
+                        lon: true,
+                        lateral_accel: true,
+                        longitudinal_accel: true,
+                        vertical_accel: true,
+                        rotativoState: true
+                    },
+                    orderBy: { timestamp: 'asc' },
+                    take: 500
+                }),
+                prisma.rotativoMeasurement.findMany({
+                    where: { sessionId },
+                    select: {
+                        id: true,
+                        timestamp: true,
+                        state: true,
+                        key: true
+                    },
+                    orderBy: { timestamp: 'asc' },
+                    take: 1000
+                })
+            ]);
+
+            res.json({
+                success: true,
+                data: {
+                    session: {
+                        id: session.id,
+                        vehicleId: session.vehicleId,
+                        startTime: session.startTime,
+                        endTime: session.endTime
+                    },
+                    gps: {
+                        total: gpsPoints.length,
+                        points: gpsPoints.slice(0, 100) // primeros 100 para preview
+                    },
+                    estabilidad: {
+                        total: estabilidadPoints.length,
+                        events: estabilidadPoints.slice(0, 100)
+                    },
+                    rotativo: {
+                        total: rotativoPoints.length,
+                        points: rotativoPoints.slice(0, 100)
+                    }
+                },
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error obteniendo datos crudos de sesión', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al obtener datos crudos'
             });
         }
     };

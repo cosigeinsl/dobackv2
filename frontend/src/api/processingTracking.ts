@@ -296,5 +296,16 @@ export const processingTrackingApi = {
                 ...(year1 && { year1: String(year1) }),
                 ...(year2 && { year2: String(year2) })
             }
+        }),
+
+    /** Obtiene datos crudos de una sesión (GPS, Estabilidad, Rotativo) */
+    getSessionRawData: (sessionId: string) =>
+        apiService.get<{
+            session: { id: string; vehicleId: string; startTime: string; endTime: string };
+            gps: { total: number; points: Array<{ id: string; timestamp: string; latitude: number; longitude: number; speed: number; satellites: number; quality: string | null }> };
+            estabilidad: { total: number; events: Array<{ id: string; timestamp: string; type: string; severity: string; speed: number; lat: number | null; lon: number | null; lateral_accel: number | null; longitudinal_accel: number | null; vertical_accel: number | null; rotativoState: number | null }> };
+            rotativo: { total: number; points: Array<{ id: string; timestamp: string; state: string; key: number | null }> };
+        }>('/api/processing-tracking/session-raw-data', {
+            params: { sessionId }
         })
 };

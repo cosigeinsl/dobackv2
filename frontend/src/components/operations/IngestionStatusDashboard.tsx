@@ -660,7 +660,7 @@ const IncidentsDrilldown: React.FC<{
     );
 };
 
-const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEventDTO }> = ({ meta }) => {
+const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEventDTO; onDebugSession?: (sessionId: string) => void }> = ({ meta, onDebugSession }) => {
     const sev = meta.severityBreakdown as SeverityBreakdown | undefined;
     const incidents = meta.incidentsByType as IncidentByType[] | undefined;
     const est = meta.estadisticas as ProcessingEstadisticas | undefined;
@@ -704,6 +704,13 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [JSON.stringify(meta.sessionIds)]);
     const spdViolations = freshSpeedStats || spdViolationsStale;
+
+    // Función para cargar datos crudos de sesión (usa callback del padre)
+    const loadSessionRawData = (sessionId: string) => {
+        if (onDebugSession) {
+            onDebugSession(sessionId);
+        }
+    };
 
     // Group incidents by severity for drillable display
     const incidentsBySev = useMemo(() => {
@@ -965,6 +972,136 @@ const MetadataDetail: React.FC<{ meta: ProcessingMetadata; event: ProcessingEven
     );
 };
 
+// Debug Dialog para ver datos crudos de sesión (fuera de MetadataDetail)
+const SessionDebugDialog: React.FC<{
+    open: boolean;
+    onClose: () => void;
+    sessionId: string | null;
+    loading: boolean;
+    data: unknown;
+    onLoadData: (sessionId: string) => void;
+}> = ({ open, onClose, sessionId, loading, data, onLoadData }) => (
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+        <DialogTitle>Datos crudos de sesión {sessionId?.slice(0, 8)}...</DialogTitle>
+        <DialogContent>
+            {loading ? (
+                <Box sx={{ p: 2, textAlign: 'center' }}><CircularProgress /></Box>
+            ) : data && typeof data === 'object' && 'error' in data ? (
+                <Alert severity="error">{(data as { error: string }).error}</Alert>
+            ) : data ? (
+                <Box sx={{ p: 1 }}>
+                    {('session' in data) && (
+                        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+                            <Typography variant="subtitle2" fontWeight="bold">Sesión</Typography>
+                            <Typography variant="body2">
+                                Vehicle: {(data as { session: { vehicleId: string } }).session.vehicleId}<br />
+                                Inicio: {new Date((data as { session: { startTime: string } }).session.startTime).toLocaleString()}<br />
+                                Fin: {new Date((data as { session: { endTime: string } }).session.endTime).toLocaleString()}
+                            </Typography>
+                        </Paper>
+                    )}
+                    {('gps' in data) && (
+                        <Box sx={{ mb: 2 }}>
+                            <Typography variant="subtitle2" fontWeight="bold" color="primary">
+                                GPS ({ (data as { gps: { total: number } }).gps.total } puntos)
+                            </Typography>
+                            <TableContainer sx={{ maxHeight: 200 }}>
+                                <Table size="small" stickyHeader>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell sx={TH}>Hora</TableCell>
+                                            <TableCell sx={TH}>Lat</TableCell>
+                                            <TableCell sx={TH}>Lon</TableCell>
+                                            <TableCell sx={TH}>Vel</TableCell>
+                                            <TableCell sx={TH}>Sat</TableCell>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {(data as { gps: { points: Array<{ id: string; timestamp: string; latitude: number; longitude: number; speed: number; satellites: number }> } }).gps.points.slice(0, 20).map((p) => (
+                                            <TableRow key={p.id}>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{new Date(p.timestamp).toLocaleTimeString()}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.latitude.toFixed(5)}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.longitude.toFixed(5)}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.speed?.toFixed(0) || 0}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.satellites ?? '—'}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
+                    )}
+                    {('estabilidad' in data) && (
+                        <Box sx={{ mb: 2 }}>
+                            <Typography variant="subtitle2" fontWeight="bold" color="warning.main">
+                                Estabilidad ({ (data as { estabilidad: { total: number } }).estabilidad.total } eventos)
+                            </Typography>
+                            <TableContainer sx={{ maxHeight: 200 }}>
+                                <Table size="small" stickyHeader>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell sx={TH}>Hora</TableCell>
+                                            <TableCell sx={TH}>Tipo</TableCell>
+                                            <TableCell sx={TH}>Sev</TableCell>
+                                            <TableCell sx={TH}>Vel</TableCell>
+                                            <TableCell sx={TH}>Lat</TableCell>
+                                            <TableCell sx={TH}>Lon</TableCell>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {(data as { estabilidad: { events: Array<{ id: string; timestamp: string; type: string; severity: string; speed: number; lat: number | null; lon: number | null }> } }).estabilidad.events.slice(0, 20).map((e) => (
+                                            <TableRow key={e.id}>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{new Date(e.timestamp).toLocaleTimeString()}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{e.type.slice(0, 20)}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{e.severity}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{e.speed?.toFixed(0) || '—'}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{e.lat?.toFixed(4) ?? '—'}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{e.lon?.toFixed(4) ?? '—'}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
+                    )}
+                    {('rotativo' in data) && (
+                        <Box sx={{ mb: 2 }}>
+                            <Typography variant="subtitle2" fontWeight="bold" color="secondary">
+                                Rotativo ({ (data as { rotativo: { total: number } }).rotativo.total } puntos)
+                            </Typography>
+                            <TableContainer sx={{ maxHeight: 150 }}>
+                                <Table size="small" stickyHeader>
+                                    <TableHead>
+                                        <TableRow>
+                                            <TableCell sx={TH}>Hora</TableCell>
+                                            <TableCell sx={TH}>Estado</TableCell>
+                                            <TableCell sx={TH}>Key</TableCell>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {(data as { rotativo: { points: Array<{ id: string; timestamp: string; state: string; key: number | null }> } }).rotativo.points.slice(0, 20).map((p) => (
+                                            <TableRow key={p.id}>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{new Date(p.timestamp).toLocaleTimeString()}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.state}</TableCell>
+                                                <TableCell sx={{ fontSize: '0.7rem' }}>{p.key ?? '—'}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Box>
+                    )}
+                </Box>
+            ) : (
+                <Typography>Selecciona una sesión para ver sus datos</Typography>
+            )}
+        </DialogContent>
+        <DialogActions>
+            <Button onClick={onClose}>Cerrar</Button>
+        </DialogActions>
+    </Dialog>
+);
+
 /* ─── Main component ─── */
 export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) => {
     const [stats, setStats] = useState<ProcessingStats | null>(null);
@@ -1016,6 +1153,25 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
         message: string;
         severity: 'success' | 'error' | 'warning' | 'info';
     }>({ open: false, message: '', severity: 'info' });
+
+    // Debug dialog state (para datos crudos de sesión)
+    const [debugDialog, setDebugDialog] = useState<{
+        open: boolean;
+        sessionId: string | null;
+        loading: boolean;
+        data: unknown | null;
+    }>({ open: false, sessionId: null, loading: false, data: null });
+
+    // Función para cargar datos crudos de sesión (pasada a MetadataDetail)
+    const loadSessionRawData = useCallback(async (sessionId: string) => {
+        setDebugDialog({ open: true, sessionId, loading: true, data: null });
+        try {
+            const res = await processingTrackingApi.getSessionRawData(sessionId);
+            setDebugDialog(prev => ({ ...prev, loading: false, data: res.data }));
+        } catch (err) {
+            setDebugDialog(prev => ({ ...prev, loading: false, data: { error: 'Error cargando datos' } }));
+        }
+    }, []);
 
     // Pagination
     const [page, setPage] = useState(0); // MUI uses 0-based
@@ -1869,7 +2025,7 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
 
                                                                 <Divider sx={{ my: 1.5 }} />
                                                                 <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>Detalle del procesamiento</Typography>
-                                                                <MetadataDetail meta={group.events[0]?.metadata || {}} event={group.events[0]} />
+                                                                <MetadataDetail meta={group.events[0]?.metadata || {}} event={group.events[0]} onDebugSession={loadSessionRawData} />
                                                             </Box>
                                                         </Collapse>
                                                     </TableCell>
@@ -1910,6 +2066,16 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                     {snackbar.message}
                 </Alert>
             </Snackbar>
+
+            {/* Debug Dialog para ver datos crudos de sesión */}
+            <SessionDebugDialog
+                open={debugDialog.open}
+                onClose={() => setDebugDialog({ open: false, sessionId: null, loading: false, data: null })}
+                sessionId={debugDialog.sessionId}
+                loading={debugDialog.loading}
+                data={debugDialog.data}
+                onLoadData={loadSessionRawData}
+            />
         </Container>
     );
 };
