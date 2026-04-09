@@ -28,9 +28,13 @@ jobs:
 
       - name: Prepare site
         run: |
-          mkdir -p _site
+          mkdir -p _site/docs
           cp docs/index.html _site/index.html
           cp -r docs/reports/portfolio/* _site/
+          # Include key documents for public reference
+          cp docs/NORMATIVA-DOBACKSOFT-V3.md _site/docs/ 2>/dev/null || true
+          cp docs/PRD-OPERACION-FORTALEZA.md _site/docs/ 2>/dev/null || true
+          cp docs/CALIDAD/AUDIT-2026-04-09-SISTEMA-COMPLETO.md _site/docs/ 2>/dev/null || true
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

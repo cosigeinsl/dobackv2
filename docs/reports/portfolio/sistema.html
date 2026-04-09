@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DobackSoft V3 — El Sistema Completo</title>
+  <meta name="description" content="Plataforma de telemetria vehicular para Bomberos de Madrid. Firmware embebido, backend de procesamiento, sistema de formacion profesional. Normativa verificable.">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d0d0d; --bg-alt: #111111; --surface: #1a1a1a; --surface2: #222222;
+      --border: #333333; --text: #eeeeee; --text2: #999999; --text3: #666666;
+      --accent: #d97706; --accent2: #f59e0b; --green: #22c55e; --blue: #3b82f6;
+      --red: #ef4444; --purple: #a855f7;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+    /* NAV */
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; height: 56px; background: rgba(13,13,13,0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .nav-logo { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 0.5rem; text-decoration: none; }
+    .nav-logo .dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; animation: pulse 2s ease infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .nav-links { display: flex; gap: 1.5rem; }
+    .nav-links a { font-size: 0.85rem; color: var(--text2); text-decoration: none; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+
+    /* LAYOUT */
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+    section { padding: 4rem 0; }
+    section + section { border-top: 1px solid var(--border); }
+    .section-label { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.75rem; }
+    .section-title { font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.5rem; }
+    .section-desc { font-size: 1rem; color: var(--text2); max-width: 700px; margin-bottom: 2rem; }
+
+    /* HERO */
+    .hero { padding: 7rem 2rem 3rem; max-width: 1200px; margin: 0 auto; }
+    .hero-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--green); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+    .hero-eyebrow .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; }
+    .hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; margin-bottom: 1rem; }
+    .hero h1 .accent { color: var(--accent); }
+    .hero h1 .green { color: var(--green); }
+    .hero p { font-size: 1.1rem; color: var(--text2); max-width: 680px; line-height: 1.7; }
+    .hero p strong { color: var(--text); font-weight: 500; }
+
+    /* PIPELINE */
+    .pipeline { display: flex; align-items: stretch; gap: 0; margin: 2rem 0; overflow-x: auto; }
+    .pipeline-step { flex: 1; min-width: 180px; padding: 1.5rem; background: var(--surface); border: 1px solid var(--border); position: relative; }
+    .pipeline-step:first-child { border-radius: 10px 0 0 10px; }
+    .pipeline-step:last-child { border-radius: 0 10px 10px 0; }
+    .pipeline-step + .pipeline-step { border-left: none; }
+    .pipeline-step::after { content: ''; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); width: 0; height: 0; border-top: 12px solid transparent; border-bottom: 12px solid transparent; border-left: 12px solid var(--border); z-index: 1; }
+    .pipeline-step:last-child::after { display: none; }
+    .pipeline-num { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent); margin-bottom: 0.5rem; }
+    .pipeline-name { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem; }
+    .pipeline-detail { font-size: 0.78rem; color: var(--text2); }
+    .pipeline-tech { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--text3); margin-top: 0.5rem; }
+
+    /* RULE TABLE */
+    .rule-group { margin-bottom: 3rem; }
+    .rule-group-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+    .rule-group-desc { font-size: 0.85rem; color: var(--text2); margin-bottom: 1rem; }
+    .rule-badge { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 4px; text-transform: uppercase; }
+    .badge-dgt { background: rgba(59,130,246,0.15); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); }
+    .badge-safety { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+    .badge-quality { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+    .badge-training { background: rgba(168,85,247,0.15); color: var(--purple); border: 1px solid rgba(168,85,247,0.3); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.75rem 1rem; border-bottom: 1px solid rgba(51,51,51,0.5); color: var(--text2); }
+    tr:hover td { background: var(--surface); color: var(--text); }
+    td:first-child { color: var(--text); font-weight: 500; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+    .val-green { color: var(--green); }
+    .val-red { color: var(--red); }
+    .val-amber { color: var(--accent); }
+
+    /* STATE CARDS */
+    .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .state-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+    .state-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .state-card-title { font-weight: 600; font-size: 0.95rem; }
+    .state-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .state-dot.green { background: var(--green); }
+    .state-dot.amber { background: var(--accent); }
+    .state-dot.red { background: var(--red); }
+    .state-card-detail { font-size: 0.8rem; color: var(--text2); }
+    .state-card-detail strong { color: var(--text); }
+
+    /* COLLAB SECTION */
+    .collab-box { background: linear-gradient(135deg, rgba(168,85,247,0.08), rgba(34,197,94,0.06)); border: 1px solid rgba(168,85,247,0.2); border-radius: 12px; padding: 2rem; margin-top: 2rem; }
+    .collab-box h3 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+    .collab-box p { font-size: 0.95rem; color: var(--text2); line-height: 1.7; max-width: 700px; }
+    .collab-box p strong { color: var(--text); }
+    .collab-roles { display: flex; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap; }
+    .collab-role { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; flex: 1; min-width: 200px; }
+    .collab-role-name { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--purple); text-transform: uppercase; margin-bottom: 0.5rem; }
+    .collab-role-desc { font-size: 0.85rem; color: var(--text2); }
+
+    /* FOOTER */
+    footer { padding: 3rem 2rem; text-align: center; border-top: 1px solid var(--border); }
+    .footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; }
+    .footer-links a { font-size: 0.85rem; color: var(--text2); text-decoration: none; }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy { font-size: 0.75rem; color: var(--text3); }
+
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+      nav { padding: 0 1rem; }
+      .hero { padding: 6rem 1rem 2rem; }
+      .container { padding: 0 1rem; }
+      .pipeline { flex-direction: column; }
+      .pipeline-step { border-radius: 0 !important; border-left: 1px solid var(--border) !important; }
+      .pipeline-step::after { display: none; }
+      .pipeline-step:first-child { border-radius: 10px 10px 0 0 !important; }
+      .pipeline-step:last-child { border-radius: 0 0 10px 10px !important; }
+      .collab-roles { flex-direction: column; }
+      table { font-size: 0.78rem; }
+      th, td { padding: 0.5rem; }
+      .nav-links { gap: 0.75rem; }
+    }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .fade { animation: fadeUp 0.6s ease forwards; opacity: 0; }
+    .fade-1 { animation-delay: 0.1s; }
+    .fade-2 { animation-delay: 0.2s; }
+    .fade-3 { animation-delay: 0.35s; }
+    .fade-4 { animation-delay: 0.5s; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="index.html" class="nav-logo"><span class="dot"></span> antonio hermoso</a>
+    <div class="nav-links">
+      <a href="index.html">Portfolio</a>
+      <a href="producto.html">Producto</a>
+      <a href="sistema.html" class="active">Sistema</a>
+      <a href="documentacion.html">Docs</a>
+      <a href="mailto:ia@cosigein.es">Contactar</a>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-eyebrow fade fade-1"><span class="dot"></span> Plataforma en produccion &middot; Bomberos de Comunidad de Madrid</div>
+    <h1 class="fade fade-2">
+      Del <span class="green">sensor en el vehiculo</span><br>
+      al <span class="accent">certificado del conductor</span>
+    </h1>
+    <p class="fade fade-3">
+      DobackSoft no es una app. Es un <strong>sistema end-to-end</strong>: firmware embebido que adquiere datos de sensores vehiculares, un backend que los procesa con normativa verificable, y un modulo de formacion que certifica conductores de emergencia.
+    </p>
+  </section>
+
+  <div class="container">
+
+    <!-- PIPELINE E2E -->
+    <section>
+      <p class="section-label">/pipeline</p>
+      <h2 class="section-title">El flujo completo de datos</h2>
+      <p class="section-desc">Cada dato viaja desde un sensor fisico en el vehiculo hasta una decision auditable. Sin pasos manuales.</p>
+
+      <div class="pipeline">
+        <div class="pipeline-step">
+          <div class="pipeline-num">01</div>
+          <div class="pipeline-name">Adquisicion</div>
+          <div class="pipeline-detail">4 sensores: CAN bus (J1939), GPS (NMEA/I2C), IMU (Serial 115200), GPIO rotativo</div>
+          <div class="pipeline-tech">Raspberry Pi &middot; Python 3 &middot; 12 hilos</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-num">02</div>
+          <div class="pipeline-name">Transmision</div>
+          <div class="pipeline-detail">Archivos .txt subidos cada 30s (tiempo real) y cada 5min (historicos)</div>
+          <div class="pipeline-tech">FTPS (TLS) &middot; Cifrado en transito</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-num">03</div>
+          <div class="pipeline-name">Ingesta</div>
+          <div class="pipeline-detail">Correlacion temporal de archivos, validacion de formato, deteccion de sesiones</div>
+          <div class="pipeline-tech">Express &middot; Prisma &middot; PostgreSQL 17</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-num">04</div>
+          <div class="pipeline-name">Procesamiento</div>
+          <div class="pipeline-detail">Estabilidad (SI, LTR, DRS), velocidad vs limites DGT, impactos, pendientes</div>
+          <div class="pipeline-tech">StabilityProcessor v2 &middot; PostGIS</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-num">05</div>
+          <div class="pipeline-name">Decision</div>
+          <div class="pipeline-detail">KPIs, alertas, reportes PDF, evaluaciones de formacion (APTO/SUSPENSO)</div>
+          <div class="pipeline-tech">BullMQ &middot; WebSocket &middot; Audit trail</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NORMATIVA -->
+    <section>
+      <p class="section-label">/normativa</p>
+      <h2 class="section-title">Reglas que gobiernan el sistema</h2>
+      <p class="section-desc">Cada decision que toma la plataforma esta regida por reglas verificables. Cada regla tiene referencia exacta al codigo fuente.</p>
+
+      <div class="rule-group">
+        <div class="rule-group-title"><span class="rule-badge badge-dgt">DGT</span> Limites de velocidad</div>
+        <div class="rule-group-desc">Vehiculos pesados de emergencia (Bomberos). Reglamento General de Circulacion.</div>
+        <table>
+          <tr><th>Tipo de via</th><th>Limite</th><th>Exceso leve</th><th>Exceso moderado</th><th>Exceso grave</th></tr>
+          <tr><td>Autopista / Autovia</td><td class="mono">90 km/h</td><td class="mono val-amber">&le; 10 km/h</td><td class="mono val-amber">&gt; 10 km/h</td><td class="mono val-red">&gt; 20 km/h</td></tr>
+          <tr><td>Carretera convencional</td><td class="mono">80 km/h</td><td class="mono val-amber">&le; 10 km/h</td><td class="mono val-amber">&gt; 10 km/h</td><td class="mono val-red">&gt; 20 km/h</td></tr>
+          <tr><td>Via urbana (&ge;2 carriles)</td><td class="mono">50 km/h</td><td class="mono val-amber">&le; 10 km/h</td><td class="mono val-amber">&gt; 10 km/h</td><td class="mono val-red">&gt; 20 km/h</td></tr>
+          <tr><td>Via urbana (1 carril)</td><td class="mono">30 km/h</td><td class="mono val-amber">&le; 10 km/h</td><td class="mono val-amber">&gt; 10 km/h</td><td class="mono val-red">&gt; 20 km/h</td></tr>
+        </table>
+        <p style="font-size: 0.75rem; color: var(--text3); margin-top: 0.5rem;">Un episodio de velocidad se registra solo si dura &ge; 8 segundos y tiene &ge; 5 puntos GPS.</p>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title"><span class="rule-badge badge-safety">Seguridad</span> Estabilidad vehicular</div>
+        <div class="rule-group-desc">Indice de Estabilidad (SI): valor entre 0 y 1. Cuanto menor, mayor riesgo de vuelco.</div>
+        <table>
+          <tr><th>Severidad</th><th>Rango SI</th><th>Significado</th></tr>
+          <tr><td class="val-red">GRAVE</td><td class="mono">SI &lt; 0.20</td><td>Riesgo critico de vuelco</td></tr>
+          <tr><td class="val-amber">MODERADA</td><td class="mono">0.20 &le; SI &lt; 0.35</td><td>Inestabilidad significativa</td></tr>
+          <tr><td class="val-amber">LEVE</td><td class="mono">0.35 &le; SI &lt; 0.50</td><td>Leve desequilibrio</td></tr>
+          <tr><td class="val-green">NINGUNA</td><td class="mono">SI &ge; 0.50</td><td>Conduccion estable</td></tr>
+        </table>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title"><span class="rule-badge badge-safety">Seguridad</span> Impactos (baches)</div>
+        <table>
+          <tr><th>Severidad</th><th>Aceleracion vertical</th><th>Equivalencia</th></tr>
+          <tr><td>Leve</td><td class="mono">&ge; 14.7 m/s&sup2;</td><td class="mono">&ge; 1.5g</td></tr>
+          <tr><td>Moderado</td><td class="mono">&ge; 19.6 m/s&sup2;</td><td class="mono">&ge; 2.0g</td></tr>
+          <tr><td class="val-red">Severo</td><td class="mono">&ge; 24.5 m/s&sup2;</td><td class="mono val-red">&ge; 2.5g</td></tr>
+        </table>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title"><span class="rule-badge badge-training">Formacion</span> Umbrales de examen</div>
+        <div class="rule-group-desc">Criterios de APTO/SUSPENSO para sesiones de formacion de conductores.</div>
+        <table>
+          <tr><th>Metrica</th><th>Maximo permitido para APTO</th></tr>
+          <tr><td>Eventos estabilidad LEVE</td><td class="mono">10</td></tr>
+          <tr><td>Eventos estabilidad MODERADA</td><td class="mono">3</td></tr>
+          <tr><td>Eventos estabilidad GRAVE</td><td class="mono val-red">1</td></tr>
+          <tr><td>Exceso velocidad leve (acumulado)</td><td class="mono">60 segundos</td></tr>
+          <tr><td>Exceso velocidad moderado (acumulado)</td><td class="mono">30 segundos</td></tr>
+          <tr><td>Exceso velocidad grave (acumulado)</td><td class="mono val-red">10 segundos</td></tr>
+        </table>
+        <p style="font-size: 0.75rem; color: var(--text3); margin-top: 0.5rem;">Configurable por ruta y por organizacion. Cada cambio genera nueva version inmutable con trazabilidad completa.</p>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title"><span class="rule-badge badge-quality">Calidad</span> Validacion GPS</div>
+        <table>
+          <tr><th>Criterio</th><th>Valor</th><th>Accion</th></tr>
+          <tr><td>Minimo satelites</td><td class="mono">4</td><td>Punto rechazado</td></tr>
+          <tr><td>HDOP aceptable</td><td class="mono">&lt; 3.0</td><td>Minimo permitido</td></tr>
+          <tr><td>Cobertura sesion</td><td class="mono">&ge; 50%</td><td>Normal</td></tr>
+          <tr><td>Cobertura critica</td><td class="mono val-red">&lt; 30%</td><td>Alerta GPS_CRITICO</td></tr>
+          <tr><td>Velocidad max valida</td><td class="mono">200 km/h</td><td>Dato corrupto si mayor</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- TRAINING MODULE -->
+    <section>
+      <p class="section-label">/formacion</p>
+      <h2 class="section-title">Sistema de certificacion profesional</h2>
+      <p class="section-desc">Funciona como una autoescuela para bomberos. Evalua objetivamente la conduccion de vehiculos de emergencia, certifica competencias y documenta el progreso.</p>
+
+      <div class="state-grid">
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Autenticacion RFID</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">
+            El conductor toca su tarjeta RFID en el kiosco del vehiculo. Se identifica en &lt; 1 segundo. Token JWT independiente del sistema principal. <strong>2h de sesion, 24h de refresh.</strong>
+          </div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Sesion de conduccion</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">
+            El alumno selecciona una ruta predefinida. El sistema monitoriza GPS, estabilidad y velocidad durante toda la conduccion. <strong>Datos en tiempo real.</strong>
+          </div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Evaluacion automatica</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">
+            Al terminar, el sistema evalua contra los umbrales del examen. Resultado: <strong>APTO o SUSPENSO</strong>. Snapshot inmutable de las reglas aplicadas.
+          </div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Trazabilidad completa</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">
+            Cada evaluacion captura: umbrales aplicados, datos de entrada, resultado, quien evaluo. <strong>Auditable retroactivamente aunque cambien las reglas.</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title">Flujo de estados de sesion</div>
+        <table>
+          <tr><th>Transicion</th><th>Quien</th><th>Condicion</th></tr>
+          <tr><td>RFID &rarr; RUNNING</td><td>Alumno</td><td>Vehiculo no en sesion activa</td></tr>
+          <tr><td>RUNNING &rarr; FINISHED</td><td>Alumno / Sistema</td><td>Motor apagado o finalizacion manual</td></tr>
+          <tr><td>FINISHED &rarr; PROCESSED</td><td>Sistema</td><td>Post-procesamiento automatico</td></tr>
+          <tr><td>PROCESSED &rarr; EVALUATED</td><td>Sistema</td><td>Evaluacion contra umbrales</td></tr>
+          <tr><td>Cualquiera &rarr; INVALIDATED</td><td>Instructor / Admin</td><td>Razon obligatoria + confirmacion literal</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECURITY -->
+    <section>
+      <p class="section-label">/seguridad</p>
+      <h2 class="section-title">Postura de seguridad</h2>
+      <p class="section-desc">Plataforma multi-tenant: cada organizacion ve exclusivamente sus datos. Verificado por auditoria forense adversarial.</p>
+
+      <div class="state-grid">
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Autenticacion</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">JWT + revocacion de tokens + roles (GLOBAL_ADMIN, ADMIN, MANAGER, OPERATOR, VIEWER). OAuth2 Google. CSRF en toda ruta state-changing.</div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Multi-tenancy</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail"><strong>requireOrg v2.0</strong>: orgId viene del token, NUNCA del request. Acceso cross-org registrado en AuditLog. 94 modelos con FK a Organization.</div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">WebSocket</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">JWT + API Key + tickets uso unico (10s TTL). Broadcast sin scope <strong>BLOQUEADO en produccion</strong>. Limite 50 conexiones por organizacion.</div>
+        </div>
+        <div class="state-card">
+          <div class="state-card-header">
+            <div class="state-card-title">Cifrado</div>
+            <div class="state-dot green"></div>
+          </div>
+          <div class="state-card-detail">HTTPS (Let's Encrypt), WSS, FTPS para firmware. Redis con requirepass. Secrets validados por Zod en arranque.</div>
+        </div>
+      </div>
+
+      <div class="rule-group">
+        <div class="rule-group-title">Auditoria forense (Abril 2026)</div>
+        <table>
+          <tr><th>Componente</th><th>CRITICAL</th><th>HIGH</th><th>Estado</th></tr>
+          <tr><td>DobackSoft Backend</td><td class="mono val-green">0</td><td class="mono">1 (plan)</td><td class="val-green">VERDE</td></tr>
+          <tr><td>DobackSoft Frontend</td><td class="mono val-green">0</td><td class="mono val-green">0</td><td class="val-green">VERDE</td></tr>
+          <tr><td>Firmware (fire-truck-app)</td><td class="mono val-amber">2 (en remediacion)</td><td class="mono">4</td><td class="val-amber">EN PROGRESO</td></tr>
+        </table>
+        <p style="font-size: 0.75rem; color: var(--text3); margin-top: 0.5rem;">Metodologia: audit-dobacksoft v9.0-CLOSABLE + audit-firmware v1.0 + Judgment Day (doble ciego).</p>
+      </div>
+    </section>
+
+    <!-- COLLABORATION -->
+    <section>
+      <p class="section-label">/como se construyo</p>
+      <h2 class="section-title">Ingenieria dirigida por humano, ejecutada con IA</h2>
+      <p class="section-desc">Este sistema fue construido por una persona con asistencia de agentes de IA. No es "codigo generado por IA". Es arquitectura humana con ejecucion amplificada.</p>
+
+      <div class="collab-box">
+        <h3>El modelo de colaboracion</h3>
+        <p>
+          <strong>Antonio diseña, decide y audita.</strong> El equipo IA ejecuta, implementa y documenta bajo su direccion.
+          Cada decision arquitectonica es humana. Cada linea de codigo es revisada. Cada auditoria es adversarial — la IA audita
+          lo que la IA implemento, con doble ciego.
+        </p>
+        <p style="margin-top: 0.75rem;">
+          El resultado: una persona construyo en 1 año lo que normalmente requiere un equipo de 5-8 ingenieros.
+          <strong>No por cortar esquinas, sino por eliminar el trabajo que no agrega valor.</strong>
+        </p>
+
+        <div class="collab-roles">
+          <div class="collab-role">
+            <div class="collab-role-name">Antonio Hermoso</div>
+            <div class="collab-role-desc">Arquitecto, decisor, auditor. 15+ años de experiencia. Diseña cada modulo, revisa cada decision, firma cada release.</div>
+          </div>
+          <div class="collab-role">
+            <div class="collab-role-name">Claude (Opus)</div>
+            <div class="collab-role-desc">Copiloto de arquitectura, implementador, auditor adversarial. Opera bajo direccion explicita con protocolo de verificacion cruzada.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="index.html">Portfolio</a>
+      <a href="https://github.com/hermoso92" target="_blank">GitHub</a>
+      <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank">LinkedIn</a>
+      <a href="mailto:ia@cosigein.es">Email</a>
+    </div>
+    <p class="footer-copy">Antonio Hermoso Gonzalez &middot; 2026 &middot; Verificado contra codigo fuente 2026-04-09</p>
+  </footer>
+
+</body>
+</html>
