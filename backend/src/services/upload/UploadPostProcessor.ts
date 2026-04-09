@@ -76,9 +76,11 @@ export class UploadPostProcessor {
             return results;
         }
 
+        const BATCH_SIZE = 50;
         const runPass = async (ids: string[], isRetry: boolean) => {
             const prefix = isRetry ? '[reintento] ' : '';
-            for (const sessionId of ids) {
+            for (let i = 0; i < ids.length; i++) {
+                const sessionId = ids[i];
                 try {
                     const sessionSummary = await this.processSession(sessionId, results);
                     if (sessionSummary) {
@@ -88,6 +90,11 @@ export class UploadPostProcessor {
                     const msg = error instanceof Error ? error.message : String(error);
                     logger.error(`${prefix}❌ Error procesando sesión ${sessionId}:`, error);
                     results.errors.push(`${prefix}Sesión ${sessionId}: ${msg}`);
+                }
+                // Free memory every BATCH_SIZE sessions to prevent OOM on large sets
+                if ((i + 1) % BATCH_SIZE === 0) {
+                    if (global.gc) global.gc();
+                    logger.info(`📊 Progreso: ${i + 1}/${ids.length} sesiones procesadas (${results.eventsGenerated} eventos)`);
                 }
             }
         };

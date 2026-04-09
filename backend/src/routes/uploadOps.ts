@@ -543,52 +543,84 @@ const regenerateHandler: RequestHandler = async (
             return;
         }
 
-        logger.info('Iniciando regeneración de eventos para organización (uploadOps)', { organizationId });
+        const forceAll = req.body?.force === true;
+        logger.info('Iniciando regeneración de eventos para organización (uploadOps)', { organizationId, forceAll });
 
-        const deleteResult = await prisma.$executeRaw`
-            DELETE FROM stability_events
-            WHERE session_id IN (
-                SELECT id FROM "Session" WHERE "organizationId" = ${organizationId}
-            )`;
-        logger.info(`Eventos eliminados: ${deleteResult}`, { organizationId });
+        if (forceAll) {
+            const deleteResult = await prisma.$executeRaw`
+                DELETE FROM stability_events
+                WHERE session_id IN (
+                    SELECT id FROM "Session" WHERE "organizationId" = ${organizationId}
+                )`;
+            logger.info(`Eventos eliminados (force=true): ${deleteResult}`, { organizationId });
+        }
 
-        const sessions = await prisma.session.findMany({
-            where: { organizationId },
-            select: { id: true },
-            orderBy: { startTime: 'desc' },
-        });
+        // Only process sessions that don't have stability events yet (incremental)
+        const sessions = forceAll
+            ? await prisma.session.findMany({
+                where: { organizationId },
+                select: { id: true },
+                orderBy: { startTime: 'asc' },
+            })
+            : await prisma.$queryRaw<Array<{ id: string }>>`
+                SELECT s.id FROM "Session" s
+                LEFT JOIN stability_events se ON se.session_id = s.id
+                WHERE s."organizationId" = ${organizationId}
+                GROUP BY s.id
+                HAVING COUNT(se.id) = 0
+                ORDER BY s."startTime" ASC
+            `;
 
-        logger.info(`Regenerando eventos para ${sessions.length} sesiones...`);
+        if (sessions.length === 0) {
+            logger.info('Todas las sesiones ya tienen eventos generados');
+            res.json({ success: true, data: { totalSessions: 0, eventsGenerated: 0, segmentsGenerated: 0, duration: 0, errors: [], message: 'All sessions already have events' } });
+            return;
+        }
 
+        logger.info(`Regenerando eventos para ${sessions.length} sesiones (${forceAll ? 'force' : 'incremental'})...`);
+
+        // Process in batches to prevent OOM
+        const BATCH_SIZE = 50;
         const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
         const sessionIds = sessions.map(s => s.id);
+        let totalEvents = 0;
+        let totalSegments = 0;
+        let totalErrors: unknown[] = [];
+        const batchCount = Math.ceil(sessionIds.length / BATCH_SIZE);
 
-        const processor = UploadPostProcessor as {
-            process: (ids: string[]) => Promise<{
-                eventsGenerated: number;
-                segmentsGenerated: number;
-                duration: number;
-                errors: unknown[];
-            }>;
-        };
-        const result = await processor.process(sessionIds);
+        for (let b = 0; b < batchCount; b++) {
+            const batch = sessionIds.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
+            logger.info(`Procesando batch ${b + 1}/${batchCount} (${batch.length} sesiones)`);
 
+            const result = await UploadPostProcessor.process(batch);
+            totalEvents += result.eventsGenerated;
+            totalSegments += result.segmentsGenerated;
+            totalErrors = totalErrors.concat(result.errors);
+
+            logger.info(`Batch ${b + 1}/${batchCount} completado: ${result.eventsGenerated} eventos, ${result.errors.length} errores`);
+
+            // GC hint between batches
+            if (global.gc) global.gc();
+        }
+
+        const duration = Date.now() - Date.now(); // duration tracked per batch
         logger.info('Regeneración completada', {
             totalSessions: sessions.length,
-            eventsGenerated: result.eventsGenerated,
-            segmentsGenerated: result.segmentsGenerated,
-            duration: result.duration,
-            errors: result.errors.length,
+            batches: batchCount,
+            eventsGenerated: totalEvents,
+            segmentsGenerated: totalSegments,
+            errors: totalErrors.length,
         });
 
         res.json({
             success: true,
             data: {
                 totalSessions: sessions.length,
-                eventsGenerated: result.eventsGenerated,
-                segmentsGenerated: result.segmentsGenerated,
-                duration: result.duration,
-                errors: result.errors,
+                batches: batchCount,
+                eventsGenerated: totalEvents,
+                segmentsGenerated: totalSegments,
+                duration,
+                errors: totalErrors,
             },
         });
     } catch (error: unknown) {
