@@ -107,6 +107,7 @@ reports/
 !docs/reports/
 docs/reports/*
 !docs/reports/dobacksoft-complete.html
+!docs/reports/portfolio/
 local-storage/
 local-logs/
 
