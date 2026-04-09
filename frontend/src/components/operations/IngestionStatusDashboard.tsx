@@ -1001,6 +1001,15 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
     const [historicalLoading, setHistoricalLoading] = useState(false);
     const [selectedHistoricalView, setSelectedHistoricalView] = useState<'weekly' | 'monthly' | 'yoy'>('weekly');
 
+    // Active ingestion jobs state
+    const [activeJobs, setActiveJobs] = useState<Array<{
+        id: string;
+        fileName: string;
+        status: string;
+        progress?: number;
+        createdAt: string;
+    }>>([]);
+
     // Snackbar for alerts
     const [snackbar, setSnackbar] = useState<{
         open: boolean;
@@ -1089,10 +1098,15 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
         const pageNum = (currentPage ?? page) + 1; // API is 1-based
 
         try {
-            const [statsRes, healthRes, eventsRes] = await Promise.all([
+            // Fetch stats, health, events AND active ingestion jobs in parallel
+            const [statsRes, healthRes, eventsRes, jobsRes] = await Promise.all([
                 processingTrackingApi.getStats(filters),
                 processingTrackingApi.getHealth(filters),
-                processingTrackingApi.getEvents(filters, pageNum, rowsPerPage)
+                processingTrackingApi.getEvents(filters, pageNum, rowsPerPage),
+                // Fetch active ingestion jobs (PENDING + PROCESSING)
+                fetch('/api/ingestion/jobs?status=PENDING&status=PROCESSING', {
+                    headers: { 'Content-Type': 'application/json' }
+                }).then(r => r.json()).catch(() => ({ data: { jobs: [] } }))
             ]);
             if (statsRes?.data) setStats(statsRes.data as ProcessingStats);
             if (healthRes?.data) setHealth(healthRes.data as ProcessingHealth);
@@ -1107,6 +1121,16 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                     setEvents(eventsArray);
                     setTotalEvents(eventsArray.length);
                 }
+            }
+            // Set active jobs from ingestion API
+            if (jobsRes?.data?.jobs) {
+                setActiveJobs(jobsRes.data.jobs.slice(0, 10).map((j: any) => ({
+                    id: j.id,
+                    fileName: j.fileName || j.fileName,
+                    status: j.status,
+                    progress: j.progress,
+                    createdAt: j.createdAt
+                })));
             }
             setLastRefresh(new Date());
         } catch (err) {
@@ -1412,6 +1436,54 @@ export const IngestionStatusDashboard: React.FC<Props> = ({ organizationId }) =>
                             subText={summary.skipped > 0 ? `${summary.skipped} omitidos` : undefined} />
                     </Grid>
                 </Grid>
+            )}
+
+            {/* ── Active Ingestion Jobs ── */}
+            {activeJobs.length > 0 && (
+                <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
+                    <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1.5 }}>
+                        Jobs de Ingesta Activos ({activeJobs.length})
+                    </Typography>
+                    <TableContainer>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sx={{ ...TH }}>Archivo</TableCell>
+                                    <TableCell sx={{ ...TH }}>Estado</TableCell>
+                                    <TableCell sx={{ ...TH }}>Progreso</TableCell>
+                                    <TableCell sx={{ ...TH }}>Creado</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {activeJobs.map(job => (
+                                    <TableRow key={job.id}>
+                                        <TableCell sx={{ fontSize: '0.75rem' }}>{job.fileName?.slice(0, 40)}</TableCell>
+                                        <TableCell>
+                                            <Chip 
+                                                label={job.status} 
+                                                size="small"
+                                                color={job.status === 'PROCESSING' ? 'info' : job.status === 'PENDING' ? 'warning' : 'default'}
+                                                sx={{ fontSize: '0.7rem' }}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            {job.progress !== undefined ? (
+                                                <LinearProgress 
+                                                    variant="determinate" 
+                                                    value={job.progress} 
+                                                    sx={{ width: 80, height: 6, borderRadius: 3 }}
+                                                />
+                                            ) : '—'}
+                                        </TableCell>
+                                        <TableCell sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>
+                                            {job.createdAt ? new Date(job.createdAt).toLocaleTimeString('es-ES') : '—'}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </Paper>
             )}
 
             {/* ── Charts ── */}

@@ -298,13 +298,13 @@ export class ProcessingTrackingService {
                 .slice(0, 10);
 
             // Tendencias por hora (últimas 24 horas)
-            const hourlyTrends = await this.getHourlyTrends(organizationId, timeRange);
+            const hourlyTrends = await this.getHourlyTrends(organizationId, timeRange, filters);
 
             // Tendencias por día (últimos 30 días)
-            const dailyTrends = await this.getDailyTrends(organizationId, timeRange);
+            const dailyTrends = await this.getDailyTrends(organizationId, timeRange, filters);
 
             // Estadísticas por vehículo
-            const vehicleStats = await this.getVehicleStatistics(organizationId, timeRange);
+            const vehicleStats = await this.getVehicleStatistics(organizationId, timeRange, filters);
 
             return {
                 totalFiles,
@@ -744,7 +744,11 @@ export class ProcessingTrackingService {
         }
     }
 
-    private async getHourlyTrends(organizationId: string, timeRange?: { start: Date; end: Date }): Promise<Array<{ hour: string; processed: number; failed: number }>> {
+    private async getHourlyTrends(
+        organizationId: string, 
+        timeRange?: { start: Date; end: Date },
+        filters?: { vehicleId?: string; status?: string; fileType?: string }
+    ): Promise<Array<{ hour: string; processed: number; failed: number }>> {
         const start = timeRange?.start || new Date(Date.now() - 24 * 60 * 60 * 1000);
         const end = timeRange?.end || new Date();
 
@@ -752,7 +756,9 @@ export class ProcessingTrackingService {
             where: {
                 organizationId,
                 timestamp: { gte: start, lte: end },
-                status: { in: ['COMPLETED', 'FAILED'] }
+                status: { in: ['COMPLETED', 'FAILED'] as const },
+                ...(filters?.vehicleId && { vehicleId: filters.vehicleId }),
+                ...(filters?.fileType && { fileType: filters.fileType as any })
             },
             select: { timestamp: true, status: true }
         });
@@ -776,7 +782,11 @@ export class ProcessingTrackingService {
             .sort((a, b) => a.hour.localeCompare(b.hour));
     }
 
-    private async getDailyTrends(organizationId: string, timeRange?: { start: Date; end: Date }): Promise<Array<{ date: string; processed: number; failed: number }>> {
+    private async getDailyTrends(
+        organizationId: string, 
+        timeRange?: { start: Date; end: Date },
+        filters?: { vehicleId?: string; status?: string; fileType?: string }
+    ): Promise<Array<{ date: string; processed: number; failed: number }>> {
         const start = timeRange?.start || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const end = timeRange?.end || new Date();
 
@@ -784,7 +794,9 @@ export class ProcessingTrackingService {
             where: {
                 organizationId,
                 timestamp: { gte: start, lte: end },
-                status: { in: ['COMPLETED', 'FAILED'] }
+                status: { in: ['COMPLETED', 'FAILED'] as const },
+                ...(filters?.vehicleId && { vehicleId: filters.vehicleId }),
+                ...(filters?.fileType && { fileType: filters.fileType as any })
             },
             select: { timestamp: true, status: true }
         });
@@ -808,7 +820,11 @@ export class ProcessingTrackingService {
             .sort((a, b) => a.date.localeCompare(b.date));
     }
 
-    private async getVehicleStatistics(organizationId: string, timeRange?: { start: Date; end: Date }): Promise<Array<{
+    private async getVehicleStatistics(
+        organizationId: string, 
+        timeRange?: { start: Date; end: Date },
+        filters?: { vehicleId?: string; status?: string; fileType?: string }
+    ): Promise<Array<{
         vehicleId: string;
         vehicleName: string;
         filesProcessed: number;
@@ -822,15 +838,14 @@ export class ProcessingTrackingService {
                     gte: timeRange.start,
                     lte: timeRange.end
                 }
-            })
+            }),
+            ...(filters?.vehicleId && { vehicleId: filters.vehicleId }),
+            ...(filters?.fileType && { fileType: filters.fileType as any })
         };
 
         const events = await prisma.processingEvent.findMany({
             where: whereClause,
-            select: {
-                vehicleId: true,
-                status: true,
-                dataPointsProcessed: true,
+            include: {
                 Vehicle: {
                     select: { name: true }
                 }
