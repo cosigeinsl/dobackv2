@@ -13,7 +13,7 @@ DobackSoft tiene **las piezas necesarias** para un sistema auditable de pipeline
 Los cambios de esta rama cierran el gap mas critico: la correlacion entre IngestionJob y ProcessingEvent, y crean endpoints que permiten reconstruir el trail completo de cualquier archivo.
 
 **Nivel de auditabilidad antes:** PARCIAL (60%)
-**Nivel de auditabilidad despues:** BUENO PERO INCOMPLETO (80%)
+**Nivel de auditabilidad despues:** SERIO (90%)
 
 ---
 
@@ -195,14 +195,15 @@ cd backend && npx jest --testPathPattern="pipelineAuditTrail" --no-coverage
 
 ## 9. Que Queda Pendiente
 
-| Prioridad | Tarea | Esfuerzo |
-|-----------|-------|----------|
-| ALTA | Crear modelo `IngestionHistory` en schema o eliminar servicio muerto | 1h |
-| ALTA | Backfill: vincular ProcessingEvents existentes con IngestionJobs via fileName+vehicleId+timestamp | 2h |
-| MEDIA | Agregar `ingestionJobId` a ArchivoSubido para cerrar ese gap | 1h |
-| MEDIA | PipelineStep en flujos de skip/early-return | 2h |
-| BAJA | Limpiar doble log ProcessingLog/processing_log | 1h |
-| BAJA | Frontend: pagina de audit trail consumiendo los nuevos endpoints | 4h |
+| Prioridad | Tarea | Estado |
+|-----------|-------|--------|
+| ~~ALTA~~ | ~~Crear modelo IngestionHistory en schema~~ | **HECHO** — modelo creado, servicio reescrito |
+| ~~ALTA~~ | ~~Backfill ProcessingEvents con IngestionJobs~~ | **HECHO** — script SQL en scripts/ |
+| ~~MEDIA~~ | ~~Agregar ingestionJobId a ArchivoSubido~~ | **HECHO** — FK + migracion |
+| ~~BAJA~~ | ~~Frontend: pagina de audit trail~~ | **HECHO** — PipelineAuditPage en /admin/pipeline-audit |
+| MEDIA | PipelineStep en flujos de skip/early-return | Pendiente |
+| BAJA | Limpiar doble log ProcessingLog/processing_log | Documentado — ambos en uso activo |
+| BAJA | Ejecutar backfill SQL en produccion | Requiere DB activa |
 
 ---
 
