@@ -54,29 +54,41 @@ export async function querySpeedDurationMethodG(
         vehicleIds && vehicleIds.length > 0
             ? Prisma.sql`
                 SELECT s."vehicleId", sv."violationType", sv."roadType",
-                       SUM(COALESCE(sv."durationConsecutiveIntervalsSeconds", 1))::int as total_duration_seconds
+                       COALESCE(SUM(sv."durationConsecutiveIntervalsSeconds"), 0)::int as total_duration_seconds
                 FROM speed_violations sv
                 JOIN "Session" s ON s.id = sv."sessionId"
                 WHERE sv."organizationId" = ${organizationId}
                   AND sv.timestamp >= ${fromDate}::timestamptz
                   AND sv.timestamp < ${toDate}::timestamptz
-                  AND sv."violationType" IN ('grave', 'moderada', 'leve', 'critica')
-                  AND sv."confirmationStatus" IN ('CONFIRMED', 'NOT_CONFIRMED')
+                  AND sv."durationConsecutiveIntervalsSeconds" IS NOT NULL
+                  AND sv."violationType" IN ('grave', 'moderada', 'leve')
+                  AND sv."confirmationStatus" = 'CONFIRMED'
                   AND sv."speedLimit" > 0
+                  AND sv."roadType" IS DISTINCT FROM 'unknown'
+                  AND (sv."reasonCodes" IS NULL OR (
+                    NOT (sv."reasonCodes"::jsonb @> '["LIMIT_CONFLICT_WITH_CORRIDOR"]'::jsonb)
+                    AND NOT (sv."reasonCodes"::jsonb @> '["SEGMENT_CONFLICT_UNRESOLVED"]'::jsonb)
+                  ))
                   AND s."vehicleId" = ANY(${vehicleIds}::text[])
                 GROUP BY s."vehicleId", sv."violationType", sv."roadType"
               `
             : Prisma.sql`
                 SELECT s."vehicleId", sv."violationType", sv."roadType",
-                       SUM(COALESCE(sv."durationConsecutiveIntervalsSeconds", 1))::int as total_duration_seconds
+                       COALESCE(SUM(sv."durationConsecutiveIntervalsSeconds"), 0)::int as total_duration_seconds
                 FROM speed_violations sv
                 JOIN "Session" s ON s.id = sv."sessionId"
                 WHERE sv."organizationId" = ${organizationId}
                   AND sv.timestamp >= ${fromDate}::timestamptz
                   AND sv.timestamp < ${toDate}::timestamptz
-                  AND sv."violationType" IN ('grave', 'moderada', 'leve', 'critica')
-                  AND sv."confirmationStatus" IN ('CONFIRMED', 'NOT_CONFIRMED')
+                  AND sv."durationConsecutiveIntervalsSeconds" IS NOT NULL
+                  AND sv."violationType" IN ('grave', 'moderada', 'leve')
+                  AND sv."confirmationStatus" = 'CONFIRMED'
                   AND sv."speedLimit" > 0
+                  AND sv."roadType" IS DISTINCT FROM 'unknown'
+                  AND (sv."reasonCodes" IS NULL OR (
+                    NOT (sv."reasonCodes"::jsonb @> '["LIMIT_CONFLICT_WITH_CORRIDOR"]'::jsonb)
+                    AND NOT (sv."reasonCodes"::jsonb @> '["SEGMENT_CONFLICT_UNRESOLVED"]'::jsonb)
+                  ))
                 GROUP BY s."vehicleId", sv."violationType", sv."roadType"
               `
     );
