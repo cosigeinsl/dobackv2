@@ -364,6 +364,43 @@ export async function processPendingJobs(
                     }
                 });
 
+                // Ensure FileState exists for every job entering processing
+                for (const job of jobsToProcess) {
+                    try {
+                        const stats = fs.statSync(job.filePath);
+                        await prisma.fileState.upsert({
+                            where: {
+                                fileHash_organizationId: {
+                                    fileHash: job.fileHash,
+                                    organizationId: job.organizationId
+                                }
+                            },
+                            create: {
+                                fileName: job.fileName,
+                                filePath: job.filePath,
+                                fileHash: job.fileHash,
+                                fileSize: stats.size,
+                                vehicleId: job.vehicleId ?? '',
+                                organizationId: job.organizationId,
+                                fileType: job.fileType,
+                                processingStatus: 'PROCESSING',
+                                processingErrors: [],
+                                updatedAt: new Date()
+                            },
+                            update: {
+                                processingStatus: 'PROCESSING',
+                                filePath: job.filePath,
+                                updatedAt: new Date()
+                            }
+                        });
+                    } catch (fsErr) {
+                        logger.warn('FileState upsert failed (non-blocking)', {
+                            fileName: job.fileName,
+                            error: fsErr instanceof Error ? fsErr.message : String(fsErr)
+                        });
+                    }
+                }
+
                 collector.result.jobsProcessed += jobsToProcess.length;
 
                 for (const job of jobsToProcess) {
@@ -578,7 +615,8 @@ export async function processPendingJobs(
                             firstJob.organizationId,
                             trainingAdminUserId,
                             undefined,
-                            existingTrainingSession!.id
+                            existingTrainingSession!.id,
+                            firstJob.id
                         );
                         const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
                         const trainingSessionIds = processingResult.sessionIds?.length ? processingResult.sessionIds : [existingTrainingSession!.id];
@@ -869,7 +907,8 @@ export async function processPendingJobs(
                             firstJob.organizationId,
                             adminUser.id,
                             undefined,
-                            unassignedSession.id
+                            unassignedSession.id,
+                            firstJob.id
                         );
                         const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
                         await UploadPostProcessor.process([unassignedSession.id]);
@@ -988,7 +1027,10 @@ export async function processPendingJobs(
                 const processingResult = await processorInstance.procesarArchivos(
                     archivosSubida,
                     firstJob.organizationId,
-                    adminUserId
+                    adminUserId,
+                    undefined,
+                    undefined,
+                    firstJob.id
                 );
 
                 collector.addLog(`📊 [${vehicleId}] [${dateFormatted}] Estadísticas de procesamiento:`, {

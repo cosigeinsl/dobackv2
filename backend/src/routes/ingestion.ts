@@ -1632,5 +1632,354 @@ router.post('/purge-all-data', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * GET /api/ingestion/file-trail/:jobId
+ * Reconstructs the complete audit trail for a single IngestionJob.
+ * Returns: job → processingEvents → pipelineSteps → archivosSubidos → sessions → expectedVsActual
+ */
+router.get('/file-trail/:jobId', async (req: Request, res: Response) => {
+    try {
+        const { jobId } = req.params;
+        const orgId = req.orgId;
+
+        const job = await prisma.ingestionJob.findFirst({
+            where: { id: jobId, organizationId: orgId },
+            include: {
+                Vehicle: { select: { id: true, name: true, identifier: true } },
+                ProcessingEvents: {
+                    include: {
+                        PipelineStep: { orderBy: { startedAt: 'asc' } }
+                    },
+                    orderBy: { timestamp: 'asc' }
+                }
+            }
+        });
+
+        if (!job) {
+            return res.status(404).json({ error: 'IngestionJob not found' });
+        }
+
+        // Parse date from fileName for ExpectedVsActual lookup
+        const dateMatch = job.fileName.match(/(\d{8})/);
+        let expectedVsActual: Awaited<ReturnType<typeof prisma.expectedVsActualComparison.findUnique>> = null;
+        if (dateMatch && job.vehicleId) {
+            const dateStr = dateMatch[1];
+            const year = parseInt(dateStr.substring(0, 4));
+            const month = parseInt(dateStr.substring(4, 6));
+            const day = parseInt(dateStr.substring(6, 8));
+            const compDate = new Date(year, month - 1, day);
+            expectedVsActual = await prisma.expectedVsActualComparison.findUnique({
+                where: { vehicleId_date: { vehicleId: job.vehicleId, date: compDate } }
+            });
+        }
+
+        // Find ArchivoSubido records matching this file
+        const archivosSubidos = await prisma.archivoSubido.findMany({
+            where: {
+                nombre: job.fileName,
+                ...(job.vehicleId ? { vehiculoId: job.vehicleId } : {})
+            },
+            orderBy: { fechaSubida: 'desc' },
+            take: 5
+        });
+
+        // Find FileState
+        const fileState = await prisma.fileState.findFirst({
+            where: {
+                fileHash: job.fileHash,
+                organizationId: orgId!
+            }
+        });
+
+        // Fetch linked sessions
+        const sessionSelect = {
+            id: true, startTime: true, endTime: true, status: true,
+            source: true, matcheddistance: true, matchedduration: true,
+            _count: { select: { stability_events: true, speed_violations: true, GpsMeasurement: true } }
+        } as const;
+        const sessions = job.sessionIds.length > 0
+            ? await prisma.session.findMany({
+                where: { id: { in: job.sessionIds } },
+                select: sessionSelect
+            })
+            : [];
+
+        const trail = {
+            job: {
+                id: job.id,
+                fileName: job.fileName,
+                filePath: job.filePath,
+                fileType: job.fileType,
+                fileHash: job.fileHash,
+                status: job.status,
+                priority: job.priority,
+                detectedAt: job.detectedAt,
+                startedAt: job.startedAt,
+                completedAt: job.completedAt,
+                processedBy: job.processedBy,
+                errorMessage: job.errorMessage,
+                errorDetails: job.errorDetails,
+                sessionIds: job.sessionIds,
+                vehicle: job.Vehicle
+            },
+            fileState: fileState ? {
+                id: fileState.id,
+                processingStatus: fileState.processingStatus,
+                dataPointsCount: fileState.dataPointsCount,
+                lastProcessedAt: fileState.lastProcessedAt,
+                processingErrors: fileState.processingErrors,
+                decodedStatus: fileState.decodedStatus
+            } : null,
+            processingEvents: job.ProcessingEvents.map(event => ({
+                id: event.id,
+                fileType: event.fileType,
+                status: event.status,
+                dataPointsProcessed: event.dataPointsProcessed,
+                processingTime: event.processingTime,
+                errorMessage: event.errorMessage,
+                errorCode: event.errorCode,
+                timestamp: event.timestamp,
+                pipelineSteps: event.PipelineStep.map(step => ({
+                    id: step.id,
+                    phase: step.phase,
+                    status: step.status,
+                    durationMs: step.durationMs,
+                    dataPoints: step.dataPoints,
+                    errorMessage: step.errorMessage,
+                    startedAt: step.startedAt,
+                    completedAt: step.completedAt
+                }))
+            })),
+            archivosSubidos: archivosSubidos.map(a => ({
+                id: a.id,
+                nombre: a.nombre,
+                tipo: a.tipo,
+                sessionId: a.sessionId,
+                lineasTotales: a.lineasTotales,
+                lineasValidas: a.lineasValidas,
+                lineasInvalidas: a.lineasInvalidas,
+                porcentajeValido: a.porcentajeValido,
+                errores: a.errores,
+                fechaSubida: a.fechaSubida
+            })),
+            sessions: sessions.map(s => ({
+                id: s.id,
+                startTime: s.startTime,
+                endTime: s.endTime,
+                status: s.status,
+                source: s.source,
+                matchedDistance: s.matcheddistance,
+                matchedDuration: s.matchedduration,
+                counts: s._count
+            })),
+            expectedVsActual: expectedVsActual ? {
+                matchStatus: expectedVsActual.matchStatus,
+                expectedFiles: expectedVsActual.expectedFiles,
+                actualFiles: expectedVsActual.actualFiles,
+                missingTypes: expectedVsActual.missingTypes,
+                extraTypes: expectedVsActual.extraTypes,
+                date: expectedVsActual.date
+            } : null,
+            summary: {
+                hasJob: true,
+                hasFileState: !!fileState,
+                hasProcessingEvents: job.ProcessingEvents.length > 0,
+                hasPipelineSteps: job.ProcessingEvents.some(e => e.PipelineStep.length > 0),
+                hasArchivosSubidos: archivosSubidos.length > 0,
+                hasSessions: sessions.length > 0,
+                hasExpectedVsActual: !!expectedVsActual,
+                trailComplete: !!fileState &&
+                    job.ProcessingEvents.length > 0 &&
+                    job.ProcessingEvents.some(e => e.PipelineStep.length > 0) &&
+                    sessions.length > 0
+            }
+        };
+
+        res.json(trail);
+    } catch (error) {
+        logger.error('Error fetching file trail', error);
+        res.status(500).json({ error: 'Error fetching file trail' });
+    }
+});
+
+/**
+ * GET /api/ingestion/pipeline-status
+ * Audit dashboard: filterable view of pipeline state.
+ * Query params: status, fileType, vehicleId, dateFrom, dateTo, page, limit, failedOnly, incomplete
+ */
+router.get('/pipeline-status', async (req: Request, res: Response) => {
+    try {
+        const orgId = req.orgId;
+        const {
+            status, fileType, vehicleId,
+            dateFrom, dateTo,
+            page: pageStr, limit: limitStr,
+            failedOnly, incomplete
+        } = req.query;
+
+        const page = Math.max(1, parseInt(pageStr as string) || 1);
+        const limit = Math.min(200, Math.max(1, parseInt(limitStr as string) || 50));
+        const skip = (page - 1) * limit;
+
+        const where: Record<string, unknown> = { organizationId: orgId };
+        if (status) where.status = status;
+        if (fileType) where.fileType = fileType;
+        if (vehicleId) where.vehicleId = vehicleId;
+        if (failedOnly === 'true') where.status = 'FAILED';
+        if (incomplete === 'true') where.status = { in: ['PENDING', 'PROCESSING'] };
+        if (dateFrom || dateTo) {
+            where.detectedAt = {
+                ...(dateFrom && { gte: new Date(dateFrom as string) }),
+                ...(dateTo && { lte: new Date(dateTo as string) })
+            };
+        }
+
+        const [total, jobs] = await Promise.all([
+            prisma.ingestionJob.count({ where }),
+            prisma.ingestionJob.findMany({
+                where,
+                include: {
+                    Vehicle: { select: { id: true, name: true, identifier: true } },
+                    ProcessingEvents: {
+                        select: {
+                            id: true, status: true, processingTime: true,
+                            errorMessage: true, fileType: true,
+                            PipelineStep: {
+                                select: { phase: true, status: true, durationMs: true, errorMessage: true },
+                                orderBy: { startedAt: 'asc' }
+                            }
+                        },
+                        orderBy: { timestamp: 'asc' }
+                    }
+                },
+                orderBy: { detectedAt: 'desc' },
+                skip,
+                take: limit
+            })
+        ]);
+
+        // Aggregate stats
+        const [totalCount, pendingCount, processingCount, completedCount, failedCount] = await Promise.all([
+            prisma.ingestionJob.count({ where: { organizationId: orgId } }),
+            prisma.ingestionJob.count({ where: { organizationId: orgId, status: 'PENDING' } }),
+            prisma.ingestionJob.count({ where: { organizationId: orgId, status: 'PROCESSING' } }),
+            prisma.ingestionJob.count({ where: { organizationId: orgId, status: 'COMPLETED' } }),
+            prisma.ingestionJob.count({ where: { organizationId: orgId, status: 'FAILED' } })
+        ]);
+
+        const items = jobs.map(job => {
+            const lastEvent = job.ProcessingEvents[job.ProcessingEvents.length - 1];
+            const failedStep = lastEvent?.PipelineStep.find(s => s.status === 'FAILED');
+            return {
+                id: job.id,
+                fileName: job.fileName,
+                fileType: job.fileType,
+                status: job.status,
+                vehicle: job.Vehicle,
+                detectedAt: job.detectedAt,
+                startedAt: job.startedAt,
+                completedAt: job.completedAt,
+                errorMessage: job.errorMessage,
+                sessionIds: job.sessionIds,
+                processingTime: lastEvent?.processingTime ?? null,
+                failedAtPhase: failedStep?.phase ?? null,
+                failedPhaseError: failedStep?.errorMessage ?? null,
+                pipelineStepCount: lastEvent?.PipelineStep.length ?? 0,
+                hasProcessingEvent: job.ProcessingEvents.length > 0,
+                trailComplete: job.status === 'COMPLETED' &&
+                    job.ProcessingEvents.length > 0 &&
+                    job.sessionIds.length > 0
+            };
+        });
+
+        res.json({
+            items,
+            pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+            stats: {
+                total: totalCount,
+                pending: pendingCount,
+                processing: processingCount,
+                completed: completedCount,
+                failed: failedCount,
+                completionRate: totalCount > 0 ? ((completedCount / totalCount) * 100).toFixed(1) : '0'
+            }
+        });
+    } catch (error) {
+        logger.error('Error fetching pipeline status', error);
+        res.status(500).json({ error: 'Error fetching pipeline status' });
+    }
+});
+
+/**
+ * GET /api/ingestion/expected-vs-actual
+ * Exposes ExpectedVsActualComparison data for audit dashboard.
+ * Query params: vehicleId, dateFrom, dateTo, matchStatus, page, limit
+ */
+router.get('/expected-vs-actual', async (req: Request, res: Response) => {
+    try {
+        const orgId = req.orgId;
+        const { vehicleId, dateFrom, dateTo, matchStatus, page: pageStr, limit: limitStr } = req.query;
+
+        const page = Math.max(1, parseInt(pageStr as string) || 1);
+        const limit = Math.min(200, Math.max(1, parseInt(limitStr as string) || 50));
+        const skip = (page - 1) * limit;
+
+        const where: Record<string, unknown> = { organizationId: orgId };
+        if (vehicleId) where.vehicleId = vehicleId;
+        if (matchStatus) where.matchStatus = matchStatus;
+        if (dateFrom || dateTo) {
+            where.date = {
+                ...(dateFrom && { gte: new Date(dateFrom as string) }),
+                ...(dateTo && { lte: new Date(dateTo as string) })
+            };
+        }
+
+        const [total, comparisons] = await Promise.all([
+            prisma.expectedVsActualComparison.count({ where }),
+            prisma.expectedVsActualComparison.findMany({
+                where,
+                include: {
+                    Vehicle: { select: { id: true, name: true, identifier: true } },
+                    Session: { select: { id: true, startTime: true, endTime: true, status: true } }
+                },
+                orderBy: { date: 'desc' },
+                skip,
+                take: limit
+            })
+        ]);
+
+        const items = comparisons.map(c => ({
+            id: c.id,
+            vehicle: c.Vehicle,
+            date: c.date,
+            matchStatus: c.matchStatus,
+            expectedFiles: c.expectedFiles,
+            actualFiles: c.actualFiles,
+            missingTypes: c.missingTypes,
+            extraTypes: c.extraTypes,
+            session: c.Session,
+            notes: c.notes
+        }));
+
+        // Aggregate match status counts
+        const matchCounts = await prisma.expectedVsActualComparison.groupBy({
+            by: ['matchStatus'],
+            where: { organizationId: orgId },
+            _count: { id: true }
+        });
+
+        res.json({
+            items,
+            pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+            matchStatusSummary: Object.fromEntries(
+                matchCounts.map(m => [m.matchStatus, m._count.id])
+            )
+        });
+    } catch (error) {
+        logger.error('Error fetching expected vs actual', error);
+        res.status(500).json({ error: 'Error fetching expected vs actual comparisons' });
+    }
+});
+
 export default router;
 

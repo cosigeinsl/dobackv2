@@ -13,6 +13,7 @@ interface ProcessingEvent {
     fileType: 'CAN' | 'ESTABILIDAD' | 'GPS' | 'ROTATIVO';
     vehicleId: string;
     organizationId: string;
+    ingestionJobId?: string;
     status: 'STARTED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'SKIPPED';
     dataPointsProcessed?: number;
     processingTime?: number;
@@ -65,6 +66,7 @@ export class ProcessingTrackingService {
         fileType: 'CAN' | 'ESTABILIDAD' | 'GPS' | 'ROTATIVO';
         vehicleId: string;
         organizationId: string;
+        ingestionJobId?: string;
         metadata?: Record<string, unknown>;
     }): Promise<string> {
         try {
@@ -77,6 +79,7 @@ export class ProcessingTrackingService {
                 fileType: fileInfo.fileType,
                 vehicleId: fileInfo.vehicleId,
                 organizationId: fileInfo.organizationId,
+                ingestionJobId: fileInfo.ingestionJobId,
                 status: 'STARTED',
                 timestamp: new Date(),
                 metadata: fileInfo.metadata
@@ -666,6 +669,7 @@ export class ProcessingTrackingService {
                 timestamp: event.timestamp,
                 Vehicle: { connect: { id: event.vehicleId } },
                 Organization: { connect: { id: event.organizationId } },
+                ...(event.ingestionJobId && { IngestionJob: { connect: { id: event.ingestionJobId } } }),
                 updatedAt: new Date()
             }
         });
@@ -685,6 +689,7 @@ export class ProcessingTrackingService {
             fileType: event.fileType as unknown as ProcessingEvent['fileType'],
             vehicleId: event.vehicleId,
             organizationId: event.organizationId,
+            ingestionJobId: event.ingestionJobId ?? undefined,
             status: event.status as unknown as ProcessingEvent['status'],
             dataPointsProcessed: event.dataPointsProcessed ?? undefined,
             processingTime: event.processingTime ?? undefined,

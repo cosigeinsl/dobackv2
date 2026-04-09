@@ -140,7 +140,8 @@ export class UnifiedFileProcessorV2 {
         organizationId: string,
         userId: string,
         customConfig?: ProcessingConfig,
-        existingSessionId?: string
+        existingSessionId?: string,
+        ingestionJobId?: string
     ): Promise<ProcessingResult> {
         // #region agent log - Entry point
         debugLogEntry(
@@ -355,7 +356,8 @@ export class UnifiedFileProcessorV2 {
                         userId,
                         config,
                         metrics,
-                        existingSessionId
+                        existingSessionId,
+                        ingestionJobId
                     );
 
                     // #region agent log - Group processing result
@@ -522,7 +524,8 @@ export class UnifiedFileProcessorV2 {
         userId: string,
         config?: ProcessingConfig,
         metrics?: { parseTime: number; insertTime: number; postProcessTime: number },
-        existingSessionId?: string
+        existingSessionId?: string,
+        ingestionJobId?: string
     ): Promise<ProcessingResult> {
         logger.info(`📦 Procesando grupo: ${grupo.vehiculo} - ${grupo.fecha}`);
 
@@ -553,6 +556,7 @@ export class UnifiedFileProcessorV2 {
                     fileType: type,
                     vehicleId,
                     organizationId,
+                    ingestionJobId,
                     metadata: {
                         step: 'ingestion',
                         groupKey: `${grupo.vehiculo}_${grupo.fecha}`,
