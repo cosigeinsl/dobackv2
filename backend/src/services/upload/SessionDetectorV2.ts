@@ -115,8 +115,14 @@ export class SessionDetectorV2 {
 
             // Gap mayor al umbral → nueva sesión
             if (gapSeconds > OPERATIONAL_PERIOD_RULES.gapThresholdSeconds) {
-                // Guardar sesión actual
-                if (currentGroup.length >= OPERATIONAL_PERIOD_RULES.minimumMeasurements) {
+                // Mínimo de mediciones según tipo de sensor (frecuencias distintas)
+                // ESTABILIDAD: 10Hz → 100 mediciones = ~10 segundos
+                // GPS: 0.2Hz → 2 mediciones = ~10 segundos
+                // ROTATIVO: 1Hz (nuevo) o 0.067Hz (viejo, cada 15s) → 2 mediciones
+                const minMeasurements = fileType === 'ESTABILIDAD'
+                    ? OPERATIONAL_PERIOD_RULES.minimumMeasurements  // 100
+                    : 2;  // GPS y ROTATIVO: mínimo 2 puntos para definir inicio/fin
+                if (currentGroup.length >= minMeasurements) {
                     sessions.push({
                         sessionNumber,
                         fileType,
@@ -138,8 +144,11 @@ export class SessionDetectorV2 {
             }
         }
 
-        // Guardar última sesión
-        if (currentGroup.length >= OPERATIONAL_PERIOD_RULES.minimumMeasurements) {
+        // Guardar última sesión (misma lógica de mínimos por tipo)
+        const lastMinMeasurements = fileType === 'ESTABILIDAD'
+            ? OPERATIONAL_PERIOD_RULES.minimumMeasurements
+            : 2;
+        if (currentGroup.length >= lastMinMeasurements) {
             sessions.push({
                 sessionNumber,
                 fileType,
