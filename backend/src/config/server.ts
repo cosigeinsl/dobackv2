@@ -214,7 +214,7 @@ app.use(securityHeaders);
 app.use(attackDetector);
 app.use('/api/auth', authLimiter);
 app.use('/api', apiLimiter);
-app.use(requestSizeLimiter('50MB'));
+app.use(requestSizeLimiter('200MB'));
 
 // Configuración de CORS
 app.use(cors(config.cors));

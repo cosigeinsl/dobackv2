@@ -412,7 +412,7 @@ export class FileIntegrityValidator {
             case 'GPS':
                 return {
                     ...baseRules,
-                    maxFileSize: 50 * 1024 * 1024, // 50MB para GPS
+                    maxFileSize: 100 * 1024 * 1024, // 100MB para GPS
                     minFileSize: 512 // 512 bytes mínimo para GPS
                 };
             case 'CAN':
