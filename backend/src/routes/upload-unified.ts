@@ -404,7 +404,7 @@ router.post(
 
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Error desconocido';
-        logger.error('Error en upload unificado', { error: msg });
+        logger.error('Error en upload unificado', { error: msg, stack: error instanceof Error ? error.stack : 'no stack' });
 
         sendUploadUnifiedError(
             res,
