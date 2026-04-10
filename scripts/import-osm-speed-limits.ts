@@ -9,17 +9,28 @@
  * Uso: npx ts-node scripts/import-osm-speed-limits.ts
  */
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../backend/src/lib/prisma';
 
-const prisma = new PrismaClient();
-
-// Bounding box: Madrid ampliado (flota opera en 40.44-40.77, -4.02 a -3.40)
-const BBOX = {
-    south: 40.30,
-    west: -4.15,
-    north: 40.85,
-    east: -3.25
-};
+// Bounding boxes: zona operativa dividida en tiles 0.1° × 0.15° (~11km × 11km)
+function generateTiles(): Array<{ south: number; west: number; north: number; east: number; name: string }> {
+    const tiles: Array<{ south: number; west: number; north: number; east: number; name: string }> = [];
+    const latStep = 0.10;
+    const lonStep = 0.15;
+    // Zona operativa real de la flota con margen
+    for (let lat = 40.35; lat < 40.85; lat += latStep) {
+        for (let lon = -4.10; lon < -3.30; lon += lonStep) {
+            tiles.push({
+                south: Math.round(lat * 100) / 100,
+                west: Math.round(lon * 100) / 100,
+                north: Math.round((lat + latStep) * 100) / 100,
+                east: Math.round((lon + lonStep) * 100) / 100,
+                name: `tile_${lat.toFixed(2)}_${lon.toFixed(2)}`
+            });
+        }
+    }
+    return tiles;
+}
+const QUADRANTS = generateTiles();
 
 const HIGHWAY_TYPES = [
     'motorway', 'motorway_link',
@@ -57,31 +68,48 @@ function geometryToWKT(points: Array<{ lat: number; lon: number }>): string {
 }
 
 async function fetchOverpassData(): Promise<OverpassElement[]> {
-    const bbox = `${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}`;
     const highwayFilter = HIGHWAY_TYPES.join('|');
+    const allWays: OverpassElement[] = [];
+    const seenIds = new Set<number>();
 
-    const query = `
-        [out:json][timeout:120];
-        way["highway"~"^(${highwayFilter})$"](${bbox});
-        out geom;
-    `;
+    for (const q of QUADRANTS) {
+        const bbox = `${q.south},${q.west},${q.north},${q.east}`;
+        const query = `
+            [out:json][timeout:180];
+            way["highway"~"^(${highwayFilter})$"](${bbox});
+            out geom;
+        `;
 
-    console.log(`📡 Consultando Overpass API para Madrid (${bbox})...`);
-    console.log(`   Tipos de vía: ${HIGHWAY_TYPES.length}`);
+        console.log(`📡 Consultando Overpass: ${q.name} (${bbox})...`);
 
-    const response = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(query)}`
-    });
+        const response = await fetch('https://overpass.kumi.systems/api/interpreter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `data=${encodeURIComponent(query)}`
+        });
 
-    if (!response.ok) {
-        throw new Error(`Overpass API error: ${response.status} ${response.statusText}`);
+        if (!response.ok) {
+            console.error(`   ❌ Error ${response.status} para ${q.name}, continuando...`);
+            continue;
+        }
+
+        const data = await response.json() as OverpassResponse;
+        let added = 0;
+        for (const el of data.elements) {
+            if (!seenIds.has(el.id)) {
+                seenIds.add(el.id);
+                allWays.push(el);
+                added++;
+            }
+        }
+        console.log(`   ✅ ${data.elements.length} vías (${added} nuevas, ${data.elements.length - added} duplicadas)`);
+
+        // Rate limit: esperar 2s entre queries
+        await new Promise(r => setTimeout(r, 2000));
     }
 
-    const data = await response.json() as OverpassResponse;
-    console.log(`   ✅ Recibidas ${data.elements.length} vías`);
-    return data.elements;
+    console.log(`\n📊 Total: ${allWays.length} vías únicas`);
+    return allWays;
 }
 
 async function importToDatabase(ways: OverpassElement[]): Promise<void> {
@@ -172,7 +200,7 @@ async function main(): Promise<void> {
         console.error('❌ Error:', error);
         process.exit(1);
     } finally {
-        await prisma.$disconnect();
+        await prisma.$disconnect().catch(() => {});
     }
 }
 
