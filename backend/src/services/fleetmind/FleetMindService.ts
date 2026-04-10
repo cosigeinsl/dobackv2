@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger';
+import { prisma } from '../../lib/prisma';
 import { OpenAIResponsesService } from '../OpenAIResponsesService';
 import { search } from './RetrievalService';
 import * as ConversationService from './ConversationService';
@@ -89,32 +90,73 @@ export async function chat(
     const systemPrompt = buildSystemPrompt(ragContext);
     const conversationInput = buildConversationInput(history, message);
 
-    let aiResponse;
-    try {
-        aiResponse = await (aiService as unknown as { createResponse(params: Record<string, unknown>): Promise<{ output_text?: string; id?: string; usage?: { total_tokens?: number } }> }).createResponse({
-            input: conversationInput,
-            instructions: systemPrompt,
-            model: 'gpt-4o',
-            previous_response_id: conv.lastResponseId ?? undefined,
-            reasoning_effort: 'medium',
-            store: conv.lastResponseId != null,
-            tools: getFleetMindTools(),
-            organizationId,
-            userId,
-            endpoint: 'fleetmind/chat'
+    // 7. Call LLM with agentic tool loop (max 3 iterations)
+    const MAX_TOOL_ITERATIONS = 3;
+    let currentInput: string | unknown[] = conversationInput;
+    let previousResponseId = conv.lastResponseId ?? undefined;
+    let aiResponse: { output_text?: string; output?: unknown[]; id?: string; usage?: { total_tokens?: number } };
+    let totalTokens = 0;
+
+    for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
+        try {
+            aiResponse = await (aiService as unknown as { createResponse(params: Record<string, unknown>): Promise<{ output_text?: string; output?: unknown[]; id?: string; usage?: { total_tokens?: number } }> }).createResponse({
+                input: currentInput,
+                instructions: iteration === 0 ? systemPrompt : undefined,
+                model: 'gpt-4o',
+                previous_response_id: previousResponseId,
+                reasoning_effort: 'medium',
+                store: conv.lastResponseId != null,
+                tools: getFleetMindTools(),
+                organizationId,
+                userId,
+                endpoint: 'fleetmind/chat'
+            });
+        } catch (error) {
+            logger.error('[FleetMindService] LLM call failed', {
+                organizationId,
+                conversationId: conv.id,
+                iteration,
+                error: error instanceof Error ? error.message : String(error)
+            });
+            throw error;
+        }
+
+        totalTokens += aiResponse.usage?.total_tokens ?? 0;
+
+        // Check if the model wants to call tools
+        const toolCalls = (aiResponse.output ?? []).filter(
+            (item: unknown) => (item as { type: string }).type === 'function_call'
+        ) as Array<{ type: 'function_call'; call_id: string; name: string; arguments: string }>;
+
+        if (toolCalls.length === 0) {
+            break; // No tool calls — we have the final text response
+        }
+
+        // Execute tool handlers and build output items for next iteration
+        logger.info('[FleetMindService] Processing tool calls', {
+            iteration,
+            tools: toolCalls.map(t => t.name),
+            conversationId: conv.id
         });
-    } catch (error) {
-        logger.error('[FleetMindService] LLM call failed', {
-            organizationId,
-            conversationId: conv.id,
-            error: error instanceof Error ? error.message : String(error)
-        });
-        throw error;
+
+        const toolOutputs: Array<{ type: 'function_call_output'; call_id: string; output: string }> = [];
+        for (const tc of toolCalls) {
+            const result = await executeToolHandler(tc.name, tc.arguments, organizationId);
+            toolOutputs.push({
+                type: 'function_call_output',
+                call_id: tc.call_id,
+                output: JSON.stringify(result)
+            });
+        }
+
+        // Feed tool results back as next input
+        previousResponseId = aiResponse.id;
+        currentInput = toolOutputs;
     }
 
-    const responseText = aiResponse.output_text ?? 'No pude generar una respuesta. Intentá de nuevo.';
-    const responseId = aiResponse.id;
-    const tokensUsed = aiResponse.usage?.total_tokens ?? 0;
+    const responseText = aiResponse!.output_text ?? 'No pude generar una respuesta. Intentá de nuevo.';
+    const responseId = aiResponse!.id;
+    const tokensUsed = totalTokens;
 
     // 8. Parse citations from chunks used
     const citations = buildCitations(chunks);
@@ -177,6 +219,150 @@ function buildConversationInput(history: { role: string; content: string }[], cu
         .join('\n');
 
     return `Historial reciente:\n${contextMessages}\n\nUsuario: ${currentMessage}`;
+}
+
+// ── Tool Handlers ─────────────────────────────────────────────
+
+type ToolResult = Record<string, unknown>;
+
+async function executeToolHandler(name: string, argsJson: string, organizationId: string): Promise<ToolResult> {
+    try {
+        const args = JSON.parse(argsJson);
+        switch (name) {
+            case 'get_vehicle_data': return await handleGetVehicleData(args, organizationId);
+            case 'get_organization_stats': return await handleGetOrgStats(args, organizationId);
+            case 'search_events': return await handleSearchEvents(args, organizationId);
+            case 'get_alert_summary': return await handleGetAlertSummary(args, organizationId);
+            case 'get_vehicle_kpi_history': return await handleGetVehicleKPIHistory(args, organizationId);
+            case 'get_maintenance_status': return await handleGetMaintenanceStatus(args, organizationId);
+            default:
+                logger.warn('[FleetMindService] Unknown tool', { name });
+                return { error: `Tool "${name}" not implemented` };
+        }
+    } catch (error) {
+        logger.error('[FleetMindService] Tool handler error', { name, error: error instanceof Error ? error.message : String(error) });
+        return { error: `Error executing tool "${name}": ${error instanceof Error ? error.message : 'unknown'}` };
+    }
+}
+
+async function handleGetVehicleData(args: { vehicleId: string; includeEvents?: boolean }, orgId: string): Promise<ToolResult> {
+    const vehicle = await prisma.vehicle.findFirst({
+        where: { id: args.vehicleId, organizationId: orgId },
+        include: {
+            Session: { take: 5, orderBy: { startTime: 'desc' }, select: { id: true, startTime: true, status: true } }
+        }
+    });
+    if (!vehicle) return { error: 'Vehículo no encontrado' };
+
+    const result: ToolResult = {
+        id: vehicle.id,
+        name: vehicle.name,
+        licensePlate: vehicle.licensePlate,
+        type: vehicle.type,
+        status: vehicle.status,
+        recentSessions: vehicle.Session
+    };
+
+    if (args.includeEvents) {
+        const events = await prisma.stability_events.findMany({
+            where: { Session: { vehicleId: args.vehicleId, organizationId: orgId } },
+            take: 10,
+            orderBy: { timestamp: 'desc' },
+            select: { id: true, timestamp: true, severity: true, lat: true, lon: true }
+        });
+        result.recentEvents = events;
+    }
+
+    return result;
+}
+
+async function handleGetOrgStats(args: { timeRange: string }, orgId: string): Promise<ToolResult> {
+    const daysMap: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
+    const days = daysMap[args.timeRange] ?? 30;
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+
+    const [vehicleCount, sessionCount, eventCount, alertCount] = await Promise.all([
+        prisma.vehicle.count({ where: { organizationId: orgId } }),
+        prisma.session.count({ where: { organizationId: orgId, startTime: { gte: since } } }),
+        prisma.stability_events.count({ where: { Session: { organizationId: orgId }, timestamp: { gte: since } } }),
+        prisma.alert.count({ where: { organizationId: orgId, createdAt: { gte: since } } })
+    ]);
+
+    return { timeRange: args.timeRange, vehicleCount, sessionCount, eventCount, alertCount };
+}
+
+async function handleSearchEvents(args: { severity?: string; type?: string; startDate?: string; endDate?: string }, orgId: string): Promise<ToolResult> {
+    const where: Record<string, unknown> = { Session: { organizationId: orgId } };
+    if (args.severity) where.severity = args.severity;
+    if (args.type) where.type = args.type;
+    if (args.startDate || args.endDate) {
+        const ts: Record<string, Date> = {};
+        if (args.startDate) ts.gte = new Date(args.startDate);
+        if (args.endDate) ts.lte = new Date(args.endDate);
+        where.timestamp = ts;
+    }
+
+    const events = await prisma.stability_events.findMany({
+        where,
+        take: 20,
+        orderBy: { timestamp: 'desc' },
+        select: { id: true, timestamp: true, severity: true, lat: true, lon: true, session_id: true }
+    });
+
+    return { count: events.length, events };
+}
+
+async function handleGetAlertSummary(args: { severity?: string; limit?: number }, orgId: string): Promise<ToolResult> {
+    const where: Record<string, unknown> = { organizationId: orgId };
+    if (args.severity) where.severity = args.severity;
+
+    const alerts = await prisma.alert.findMany({
+        where,
+        take: args.limit ?? 10,
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, type: true, severity: true, title: true, description: true, vehicleName: true, acknowledged: true, createdAt: true }
+    });
+
+    const unacknowledged = alerts.filter(a => !a.acknowledged).length;
+    return { total: alerts.length, unacknowledged, alerts };
+}
+
+async function handleGetVehicleKPIHistory(args: { vehicleId: string; days?: number }, orgId: string): Promise<ToolResult> {
+    const days = args.days ?? 30;
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+
+    // Verify vehicle belongs to org
+    const vehicle = await prisma.vehicle.findFirst({
+        where: { id: args.vehicleId, organizationId: orgId },
+        select: { id: true, name: true }
+    });
+    if (!vehicle) return { error: 'Vehículo no encontrado' };
+
+    const kpis = await prisma.advancedVehicleKPI.findMany({
+        where: { vehicleId: args.vehicleId, date: { gte: since } },
+        orderBy: { date: 'desc' },
+        take: days,
+        select: { date: true, distanciaRecorrida: true, tiempoEnMovimiento: true, eventosCriticos: true, eventosPeligrosos: true, eventosModerados: true }
+    });
+
+    return { vehicleId: args.vehicleId, vehicleName: vehicle.name, days, kpis };
+}
+
+async function handleGetMaintenanceStatus(args: { vehicleId?: string; status?: string }, orgId: string): Promise<ToolResult> {
+    const where: Record<string, unknown> = { Vehicle: { organizationId: orgId } };
+    if (args.vehicleId) where.vehicleId = args.vehicleId;
+    if (args.status) where.estado = args.status;
+
+    const items = await prisma.maintenanceRecord.findMany({
+        where,
+        take: 20,
+        orderBy: { fecha: 'desc' },
+        select: { id: true, vehicleId: true, tipo: true, estado: true, fecha: true, descripcion: true, costo: true, prioridad: true }
+    });
+
+    return { count: items.length, items };
 }
 
 function getFleetMindTools() {

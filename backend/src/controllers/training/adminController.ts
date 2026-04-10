@@ -6,9 +6,10 @@ import { auditBusinessEvent, BusinessAction, ResourceType } from '../../harness/
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
-import { parseKmzBase64ToGeometry } from '../../utils/kmzParser';
 import { TrainingRole } from '@prisma/client';
 import { createRuleFromConfig } from '../../services/TrainingExamService';
+import { trainingKioskService } from '../../services/training/TrainingKioskService';
+import { trainingRouteService } from '../../services/training/TrainingRouteService';
 import {
     assignSessionSchema,
     createRfidSchema,
@@ -293,22 +294,8 @@ export async function getKiosks(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const kiosks = await prisma.trainingKiosk.findMany({
-            where: { organizationId: orgId },
-            orderBy: { kioskCode: 'asc' },
-            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
-        });
-        res.json({
-            kiosks: kiosks.map((k) => ({
-                id: k.id,
-                kioskCode: k.kioskCode,
-                vehicleId: k.vehicleId,
-                vehicle: k.Vehicle,
-                active: k.active,
-                lastSeenAt: k.lastSeenAt,
-                createdAt: k.createdAt,
-            })),
-        });
+        const kiosks = await trainingKioskService.getKiosks(orgId);
+        res.json({ kiosks });
     } catch (err: unknown) {
         logger.error('Training getKiosks error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener kiosks' });
@@ -329,20 +316,9 @@ export async function createKiosk(req: Request, res: Response) {
             if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
             throw e;
         }
-        const vehicle = await prisma.vehicle.findFirst({
-            where: { id: vehicleId, organizationId: orgId, active: true },
-        });
-        if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado o no pertenece a la organización' });
-        const kiosk = await prisma.trainingKiosk.create({
-            data: {
-                kioskCode,
-                vehicleId: vehicle.id,
-                organizationId: orgId,
-                active: true,
-            },
-            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
-        });
-        res.status(201).json({ kiosk });
+        const result = await trainingKioskService.createKiosk(orgId, kioskCode, vehicleId);
+        if ('error' in result) return res.status(result.status).json({ error: result.error });
+        res.status(201).json(result);
     } catch (err: unknown) {
         if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de kiosk ya existe' });
         logger.error('Training createKiosk error', { error: (err as Error)?.message });
@@ -364,16 +340,9 @@ export async function updateKiosk(req: Request, res: Response) {
             if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
             throw e;
         }
-        const r = await prisma.trainingKiosk.updateMany({
-            where: { id, organizationId: orgId },
-            data: { active },
-        });
-        if (r.count === 0) return res.status(404).json({ error: 'Kiosk no encontrado' });
-        const kiosk = await prisma.trainingKiosk.findFirst({
-            where: { id, organizationId: orgId },
-            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
-        });
-        res.json({ kiosk });
+        const result = await trainingKioskService.updateKiosk(orgId, id, active);
+        if ('error' in result) return res.status(result.status).json({ error: result.error });
+        res.json(result);
     } catch (err: unknown) {
         logger.error('Training updateKiosk error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al actualizar kiosk' });
@@ -415,41 +384,12 @@ export async function repairKiosk(req: Request, res: Response) {
                 endpoint: req.originalUrl,
                 timestamp: new Date().toISOString(),
             });
-            await prisma.trainingAuditLog.create({
-                data: {
-                    action: 'KIOSK_REPAIR_FAILED_PIN',
-                    actorTrainingUserId: actorId,
-                    sessionId: null,
-                    metadata: { kioskId: id, ip: req.ip, endpoint: req.originalUrl } as object,
-                    organizationId: orgId,
-                },
-            });
+            await trainingKioskService.logFailedPinAttempt(orgId, id, actorId, { ip: req.ip, endpoint: req.originalUrl });
             return res.status(403).json({ error: 'PIN incorrecto' });
         }
-        const vehicle = await prisma.vehicle.findFirst({
-            where: { id: vehicleId, organizationId: orgId, active: true },
-        });
-        if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado o no pertenece a la organización' });
-        const kiosk = await prisma.trainingKiosk.findFirst({
-            where: { id, organizationId: orgId },
-        });
-        if (!kiosk) return res.status(404).json({ error: 'Kiosk no encontrado' });
-        const previousVehicleId = kiosk.vehicleId;
-        await prisma.trainingKiosk.update({
-            where: { id },
-            data: { vehicleId: vehicle.id },
-        });
-        await prisma.trainingAuditLog.create({
-            data: {
-
-                action: 'KIOSK_REPAIRED',
-                actorTrainingUserId: actorId,
-                sessionId: null,
-                metadata: { kioskId: id, kioskCode: kiosk.kioskCode, previousVehicleId, newVehicleId: vehicle.id } as object,
-                organizationId: orgId,
-            },
-        });
-        res.json({ success: true });
+        const result = await trainingKioskService.repairKiosk(orgId, id, vehicleId, actorId, { ip: req.ip, endpoint: req.originalUrl });
+        if ('error' in result) return res.status(result.status).json({ error: result.error });
+        res.json(result);
     } catch (err: unknown) {
         logger.error('Training repairKiosk error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al re-pair kiosk' });
@@ -460,11 +400,7 @@ export async function getVehicles(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const vehicles = await prisma.vehicle.findMany({
-            where: { organizationId: orgId, active: true },
-            select: { id: true, identifier: true, name: true },
-            orderBy: { identifier: 'asc' },
-        });
+        const vehicles = await trainingKioskService.getVehicles(orgId);
         res.json({ vehicles });
     } catch (err: unknown) {
         logger.error('Training getVehicles admin error', { error: (err as Error)?.message });
@@ -478,18 +414,7 @@ export async function getRoutes(req: Request, res: Response) {
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
         const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
         const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
-        const skip = (page - 1) * limit;
-        const where = { organizationId: orgId, active: true };
-        const [routes, total] = await Promise.all([
-            prisma.trainingRoute.findMany({
-                where,
-                orderBy: { order: 'asc' },
-                include: { vehicle: { select: { id: true, identifier: true, name: true } } },
-                skip,
-                take: limit,
-            }),
-            prisma.trainingRoute.count({ where }),
-        ]);
+        const { routes, total } = await trainingRouteService.getRoutes(orgId, page, limit);
         res.json({ routes, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } });
     } catch (err: unknown) {
         logger.error('Training getRoutes admin error', { error: (err as Error)?.message });
@@ -510,32 +435,8 @@ export async function createRoute(req: Request, res: Response) {
             if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
             throw e;
         }
-        let geometry: object | null = null;
-        if (kmzBase64 && typeof kmzBase64 === 'string') {
-            geometry = await parseKmzBase64ToGeometry(kmzBase64);
-        }
-        let resolvedVehicleId: string | null = null;
-        if (vehicleId && typeof vehicleId === 'string' && vehicleId.trim()) {
-            const v = await prisma.vehicle.findFirst({
-                where: { id: vehicleId.trim(), organizationId: orgId },
-                select: { id: true },
-            });
-            if (v) resolvedVehicleId = v.id;
-        }
-        const route = await prisma.trainingRoute.create({
-            data: {
-                organizationId: orgId,
-                code: String(code).trim(),
-                name: String(name).trim(),
-                description: description ? String(description).trim() : null,
-                order: order != null ? Number(order) : 0,
-                routeUrl: routeUrl ? String(routeUrl).trim() : null,
-                geometry: geometry as object | undefined,
-                vehicleId: resolvedVehicleId,
-                active: true,
-            },
-        });
-        res.status(201).json({ route });
+        const result = await trainingRouteService.createRoute(orgId, { code, name, description, order, kmzBase64, routeUrl, vehicleId });
+        res.status(201).json(result);
     } catch (err: unknown) {
         if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
         logger.error('Training createRoute error', { error: (err as Error)?.message });
@@ -559,40 +460,9 @@ export async function updateRoute(req: Request, res: Response) {
             if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
             throw e;
         }
-        const data: Record<string, unknown> = {};
-        if (code !== undefined) data.code = String(code).trim();
-        if (name !== undefined) data.name = String(name).trim();
-        if (description !== undefined) data.description = description ? String(description).trim() : null;
-        if (order !== undefined) data.order = Number(order);
-        if (routeUrl !== undefined) data.routeUrl = routeUrl ? String(routeUrl).trim() : null;
-        if (vehicleId !== undefined) {
-            if (!vehicleId || (typeof vehicleId === 'string' && !vehicleId.trim())) {
-                data.vehicleId = null;
-            } else {
-                const v = await prisma.vehicle.findFirst({
-                    where: { id: String(vehicleId).trim(), organizationId: orgId },
-                    select: { id: true },
-                });
-                data.vehicleId = v ? v.id : null;
-            }
-        }
-        if (kmzBase64 !== undefined) {
-            if (kmzBase64 === null || kmzBase64 === '') {
-                data.geometry = null;
-            } else if (typeof kmzBase64 === 'string') {
-                const geometry = await parseKmzBase64ToGeometry(kmzBase64);
-                data.geometry = geometry ?? undefined;
-            }
-        }
-        const route = await prisma.trainingRoute.updateMany({
-            where: { id, organizationId: orgId },
-            data,
-        });
-        if (route.count === 0) return res.status(404).json({ error: 'Ruta no encontrada' });
-        const updated = await prisma.trainingRoute.findFirst({
-            where: { id, organizationId: orgId },
-        });
-        res.json({ route: updated });
+        const result = await trainingRouteService.updateRoute(orgId, id, { code, name, description, order, kmzBase64, routeUrl, vehicleId });
+        if ('error' in result) return res.status(result.status).json({ error: result.error });
+        res.json(result);
     } catch (err: unknown) {
         if ((err as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
         if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
@@ -613,12 +483,9 @@ export async function deleteRoute(req: Request, res: Response) {
             if (e instanceof ZodError) return res.status(400).json({ error: 'id requerido (UUID válido)' });
             throw e;
         }
-        const result = await prisma.trainingRoute.updateMany({
-            where: { id, organizationId: orgId },
-            data: { active: false },
-        });
-        if (result.count === 0) return res.status(404).json({ error: 'Ruta no encontrada' });
-        res.json({ success: true });
+        const result = await trainingRouteService.deleteRoute(orgId, id);
+        if ('error' in result) return res.status(result.status).json({ error: result.error });
+        res.json(result);
     } catch (err: unknown) {
         if ((err as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
         logger.error('Training deleteRoute error', { error: (err as Error)?.message });

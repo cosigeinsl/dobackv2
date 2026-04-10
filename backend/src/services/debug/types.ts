@@ -191,8 +191,8 @@ export interface IncidenciasEstabilidadMetrics {
     total: number;
     porTipo: Record<string, number>;
     porSeveridad: Record<string, number>;
-    porSeveridadAgrupada: Record<string, number>;
-    timestampsUnicos: number;
+    porSeveridadAgrupada?: Record<string, number>;
+    timestampsUnicos?: number;
     eventos: StabilityEvent[];
     analisis_time_ms: number;
 }
@@ -209,6 +209,10 @@ export interface VelocidadMetrics {
     excesosModerados: number;
     excesosGraves: number;
     limitesUsados: Record<string, number>;
+    velocidadMaximaContexto?: {
+        anterior?: { timestamp: string; velocidad: number; lat?: number; lon?: number };
+        posterior?: { timestamp: string; velocidad: number; lat?: number; lon?: number };
+    };
     analisis_time_ms: number;
 }
 
@@ -242,6 +246,8 @@ export interface RouteMetrics {
         east: number;
         west: number;
     };
+    eventosGeocerca?: Array<{ timestamp: string; lat: number; lon: number; [k: string]: unknown }>;
+    geocercas?: Array<{ id: string; name: string; polygon?: Array<[number, number]>; type?: string }>;
 }
 
 export interface NarrativasMetrics {
@@ -298,11 +304,69 @@ export interface ResumenBomberos {
     narrativas: string[];
 }
 
+export interface TimelinePoint {
+    idx: number;
+    tMs: number;
+    timestamp: string;
+    lat: number;
+    lon: number;
+    speedKmh: number | null;
+    rotativo: 'ON' | 'OFF' | 'UNKNOWN';
+    opKey: 0 | 1 | 2 | 3 | 5;
+    inGeofence: boolean;
+    geofenceId?: string;
+    geofenceName?: string;
+    geofenceTag?: string | null;
+    geofenceEvent?: {
+        type: 'ENTER' | 'EXIT';
+        geofenceId: string;
+        geofenceName?: string;
+    };
+    stability?: {
+        tipo: string;
+        severidad: string;
+        si?: number;
+    };
+    speedViolation?: {
+        limite: number;
+        exceso: number;
+        tipoVia?: string;
+    };
+    accumulatedTimes?: {
+        [key: number]: number;
+    };
+}
+
 export interface DebugMetrics {
     timestamp: string;
     vehicleId: string;
     date: string;
     duration_ms: number;
+    debugTrace?: {
+        samplePointsInsidePark?: Array<{
+            lat: number;
+            lon: number;
+            timestamp?: string;
+            geofenceId?: string;
+            inside: boolean;
+        }>;
+        geofenceMatchStats?: Array<{
+            geofenceId: string;
+            name: string;
+            inside: number;
+            total: number;
+            percentInside: number;
+        }>;
+        lonLatOrderDetected?: 'latlon' | 'lonlat' | 'unknown';
+        stabilityMatched?: { matched: number; total: number };
+        speedViolationMatched?: { matched: number; total: number };
+        matchingConfig?: {
+            deltaEstabilidadMs: number;
+            deltaRotativoMs: number;
+            deltaVelocidadMs: number;
+        };
+    };
+    timeline?: TimelinePoint[];
     resumenBomberos?: ResumenBomberos;
     gps: GPSMetrics;
     estabilidad: EstabilidadMetrics;

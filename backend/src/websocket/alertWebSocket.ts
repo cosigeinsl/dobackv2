@@ -4,6 +4,7 @@ import { URL } from 'url';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env';
 import { AlertService } from '../services/AlertService';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { generateSecureId } from '../utils/secureId';
 
@@ -286,15 +287,7 @@ export class AlertWebSocket {
                 break;
 
             case 'GET_ALERT_HISTORY':
-                // En una implementación real, aquí se obtendría el historial de alertas
-                this.sendToClient(ws, {
-                    type: 'ALERT_HISTORY',
-                    data: {
-                        alerts: [],
-                        message: 'Historial de alertas (implementación pendiente)',
-                        timestamp: new Date().toISOString(),
-                    },
-                });
+                this.handleGetAlertHistory(ws as AuthenticatedAlertClient);
                 break;
 
             default:
@@ -309,6 +302,53 @@ export class AlertWebSocket {
                         timestamp: new Date().toISOString(),
                     },
                 });
+        }
+    }
+
+    // Obtener historial real de alertas desde la base de datos
+    private static async handleGetAlertHistory(ws: AuthenticatedAlertClient): Promise<void> {
+        const orgId = ws.organizationId;
+        if (!orgId) {
+            this.sendToClient(ws, {
+                type: 'ALERT_HISTORY',
+                data: { alerts: [], timestamp: new Date().toISOString() },
+            });
+            return;
+        }
+
+        try {
+            const alerts = await prisma.alert.findMany({
+                where: { organizationId: orgId },
+                orderBy: { createdAt: 'desc' },
+                take: 50,
+                select: {
+                    id: true,
+                    type: true,
+                    severity: true,
+                    title: true,
+                    description: true,
+                    vehicleId: true,
+                    vehicleName: true,
+                    acknowledged: true,
+                    createdAt: true,
+                    resolvedAt: true,
+                },
+            });
+
+            this.sendToClient(ws, {
+                type: 'ALERT_HISTORY',
+                data: {
+                    alerts,
+                    total: alerts.length,
+                    timestamp: new Date().toISOString(),
+                },
+            });
+        } catch (error) {
+            logger.error('Error obteniendo historial de alertas', { error, orgId });
+            this.sendToClient(ws, {
+                type: 'ALERT_HISTORY',
+                data: { alerts: [], timestamp: new Date().toISOString() },
+            });
         }
     }
 

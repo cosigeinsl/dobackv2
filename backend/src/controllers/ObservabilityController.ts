@@ -1,8 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { v4 as uuidv4 } from 'uuid';
+import os from 'os';
 import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { ErrorTrackingService } from '../services/ErrorTrackingService';
 import { redisService } from '../services/redisService';
@@ -152,195 +154,115 @@ export class ObservabilityController {
 
     });
 
-    // Gestión de métricas
+    // Gestión de métricas — datos reales desde tabla metrics
     getMetrics = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { type, name, from, to, limit = 20, offset = 0 } = req.query;
         const orgId = req.orgId!;
 
-        // Mock metrics para desarrollo
-        const mockMetrics = [
-            {
-                id: 'metric-1',
-                name: 'cpu.usage',
-                type: 'gauge',
-                value: 45,
-                unit: 'percentage',
-                labels: { instance: 'server-1' },
-                timestamp: '2024-01-15T10:30:00Z',
-                description: 'CPU usage percentage'
-            },
-            {
-                id: 'metric-2',
-                name: 'memory.used',
-                type: 'gauge',
-                value: 2048,
-                unit: 'MB',
-                labels: { instance: 'server-1' },
-                timestamp: '2024-01-15T10:30:00Z',
-                description: 'Memory usage in MB'
-            },
-            {
-                id: 'metric-3',
-                name: 'requests.total',
-                type: 'counter',
-                value: 1250,
-                unit: 'count',
-                labels: { method: 'GET', status: '200' },
-                timestamp: '2024-01-15T10:30:00Z',
-                description: 'Total number of requests'
-            }
-        ];
-
-        // Aplicar filtros
-        let filteredMetrics = mockMetrics;
-
-        if (type) {
-            filteredMetrics = filteredMetrics.filter(m => m.type === type);
-        }
-
-        if (name) {
-            filteredMetrics = filteredMetrics.filter(m => m.name.includes(name as string));
-        }
-
+        const where: Record<string, unknown> = { organizationId: orgId };
+        if (type) where.type = type;
+        if (name) where.name = { contains: name as string };
         if (from || to) {
-            filteredMetrics = filteredMetrics.filter(m => {
-                const timestamp = new Date(m.timestamp);
-                if (from && timestamp < new Date(from as string)) return false;
-                if (to && timestamp > new Date(to as string)) return false;
-                return true;
-            });
+            where.timestamp = {
+                ...(from ? { gte: new Date(from as string) } : {}),
+                ...(to ? { lte: new Date(to as string) } : {})
+            };
         }
 
-        // Aplicar paginación
-        const total = filteredMetrics.length;
-        const paginatedMetrics = filteredMetrics.slice(Number(offset), Number(offset) + Number(limit));
+        const [metrics, total] = await Promise.all([
+            prisma.metrics.findMany({
+                where,
+                orderBy: { timestamp: 'desc' },
+                take: Number(limit),
+                skip: Number(offset)
+            }),
+            prisma.metrics.count({ where })
+        ]);
 
         res.json({
             success: true,
-            data: paginatedMetrics,
-            meta: {
-                total,
-                limit: Number(limit),
-                offset: Number(offset)
-            }
+            data: metrics,
+            meta: { total, limit: Number(limit), offset: Number(offset) }
         });
-
     });
 
     getSystemMetrics = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-        const orgId = req.orgId!;
+        const mem = process.memoryUsage();
+        const totalMem = os.totalmem();
+        const freeMem = os.freemem();
+        const usedMem = totalMem - freeMem;
 
-        // Mock system metrics para desarrollo
-        const mockSystemMetrics = {
-            timestamp: '2024-01-15T10:30:00Z',
-            uptime: 86400, // 24 horas
-            memory: {
-                used: 2048,
-                total: 8192,
-                percentage: 25
-            },
-            cpu: {
-                usage: 45,
-                load: [1.2, 1.5, 1.8]
-            },
-            disk: {
-                used: 150,
-                total: 500,
-                percentage: 30
-            },
-            network: {
-                bytesIn: 1024000,
-                bytesOut: 512000,
-                connections: 25
-            },
-            database: {
-                connections: 5,
-                maxConnections: 100,
-                queryTime: 45,
-                slowQueries: 2
-            },
-            cache: {
-                hits: 1250,
-                misses: 150,
-                hitRate: 89.3,
-                size: 50
-            },
-            queue: {
-                pending: 3,
-                processing: 1,
-                completed: 1250,
-                failed: 5
-            }
-        };
+        const redisConnected = redisService.isConnected();
 
         res.json({
             success: true,
-            data: mockSystemMetrics
+            data: {
+                timestamp: new Date().toISOString(),
+                uptime: process.uptime(),
+                memory: {
+                    used: Math.round(usedMem / 1024 / 1024),
+                    total: Math.round(totalMem / 1024 / 1024),
+                    percentage: Math.round((usedMem / totalMem) * 100),
+                    process: {
+                        rss: Math.round(mem.rss / 1024 / 1024),
+                        heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+                        heapTotal: Math.round(mem.heapTotal / 1024 / 1024),
+                    }
+                },
+                cpu: {
+                    cores: os.cpus().length,
+                    model: os.cpus()[0]?.model ?? 'unknown',
+                    load: os.loadavg()
+                },
+                cache: {
+                    connected: redisConnected
+                }
+            }
         });
-
     });
 
     getPerformanceMetrics = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
+        const since = new Date();
+        since.setDate(since.getDate() - 1); // Last 24h
 
-        // Mock performance metrics para desarrollo
-        const mockPerformanceMetrics = {
-            timestamp: '2024-01-15T10:30:00Z',
-            requests: {
-                total: 1250,
-                successful: 1200,
-                failed: 50,
-                averageResponseTime: 250,
-                p50: 180,
-                p95: 800,
-                p99: 1200
-            },
-            endpoints: [
-                {
-                    path: '/api/telemetry/sessions',
-                    method: 'GET',
-                    requests: 450,
-                    averageResponseTime: 180,
-                    errorRate: 2.5
-                },
-                {
-                    path: '/api/panel/kpis',
-                    method: 'GET',
-                    requests: 300,
-                    averageResponseTime: 120,
-                    errorRate: 1.0
-                },
-                {
-                    path: '/api/ai/explanations',
-                    method: 'POST',
-                    requests: 200,
-                    averageResponseTime: 800,
-                    errorRate: 5.0
-                }
-            ],
-            database: {
-                queries: 5000,
-                averageQueryTime: 45,
-                slowQueries: 25,
-                connections: 5
-            },
-            cache: {
-                operations: 2000,
-                hitRate: 89.3,
-                averageResponseTime: 5
-            },
-            external: {
-                apiCalls: 150,
-                averageResponseTime: 300,
-                errorRate: 3.0
-            }
-        };
+        const [vitals, perfAlerts, totalAlerts, resolvedAlerts] = await Promise.all([
+            prisma.web_vitals.findMany({
+                where: { organizationId: orgId, timestamp: { gte: since } },
+                orderBy: { timestamp: 'desc' },
+                take: 100
+            }),
+            prisma.performance_alerts.findMany({
+                where: { organizationId: orgId, createdAt: { gte: since } },
+                orderBy: { createdAt: 'desc' },
+                take: 20
+            }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId, createdAt: { gte: since } } }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId, resolved: true, createdAt: { gte: since } } })
+        ]);
+
+        // Aggregate web vitals by name
+        const vitalsByName: Record<string, number[]> = {};
+        vitals.forEach(v => {
+            if (!vitalsByName[v.name]) vitalsByName[v.name] = [];
+            vitalsByName[v.name].push(v.value);
+        });
+        const vitalSummary = Object.entries(vitalsByName).map(([name, values]) => ({
+            name,
+            count: values.length,
+            avg: Math.round(values.reduce((a, b) => a + b, 0) / values.length),
+            p95: values.sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0
+        }));
 
         res.json({
             success: true,
-            data: mockPerformanceMetrics
+            data: {
+                timestamp: new Date().toISOString(),
+                period: '24h',
+                webVitals: vitalSummary,
+                alerts: { total: totalAlerts, resolved: resolvedAlerts, recent: perfAlerts.slice(0, 5) }
+            }
         });
-
     });
 
     exportMetrics = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -404,81 +326,66 @@ export class ObservabilityController {
 
     });
 
-    // Health checks
+    // Health checks — real system checks
     getHealth = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-        const orgId = req.orgId!;
+        const checks: Array<{ name: string; status: string; message: string; duration: number }> = [];
 
-        // Mock system health para desarrollo
-        const mockSystemHealth = {
-            status: 'healthy',
-            timestamp: '2024-01-15T10:30:00Z',
-            uptime: 86400, // 24 horas
-            version: '1.0.0',
-            environment: 'production',
-            checks: [
-                {
-                    name: 'database',
-                    status: 'healthy',
-                    message: 'Database connection successful',
-                    duration: 15,
-                    lastCheck: '2024-01-15T10:30:00Z',
-                    details: { connections: 5, maxConnections: 100 }
-                },
-                {
-                    name: 'redis',
-                    status: 'healthy',
-                    message: 'Redis connection successful',
-                    duration: 8,
-                    lastCheck: '2024-01-15T10:30:00Z',
-                    details: { memory: '2.5MB', keys: 1250 }
-                },
-                {
-                    name: 'external-api',
-                    status: 'degraded',
-                    message: 'High response time detected',
-                    duration: 2500,
-                    lastCheck: '2024-01-15T10:30:00Z',
-                    details: { responseTime: 2500, threshold: 1000 }
-                }
-            ],
-            summary: {
-                total: 3,
-                healthy: 2,
-                unhealthy: 0,
-                degraded: 1
-            }
-        };
+        // Database check
+        const dbStart = Date.now();
+        try {
+            await prisma.$queryRaw`SELECT 1`;
+            checks.push({ name: 'database', status: 'healthy', message: 'Connection OK', duration: Date.now() - dbStart });
+        } catch (err) {
+            checks.push({ name: 'database', status: 'unhealthy', message: err instanceof Error ? err.message : 'Connection failed', duration: Date.now() - dbStart });
+        }
+
+        // Redis check
+        const redisStart = Date.now();
+        if (redisService.isConnected()) {
+            checks.push({ name: 'redis', status: 'healthy', message: 'Connected', duration: Date.now() - redisStart });
+        } else {
+            checks.push({ name: 'redis', status: 'unhealthy', message: 'Not connected', duration: Date.now() - redisStart });
+        }
+
+        const healthy = checks.filter(c => c.status === 'healthy').length;
+        const unhealthy = checks.filter(c => c.status === 'unhealthy').length;
+        const overall = unhealthy > 0 ? 'unhealthy' : 'healthy';
 
         res.json({
             success: true,
-            data: mockSystemHealth
+            data: {
+                status: overall,
+                timestamp: new Date().toISOString(),
+                uptime: process.uptime(),
+                environment: process.env.NODE_ENV ?? 'development',
+                checks,
+                summary: { total: checks.length, healthy, unhealthy, degraded: 0 }
+            }
         });
-
     });
 
     getHealthCheck = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { checkName } = req.params;
-        const orgId = req.orgId!;
+        const start = Date.now();
 
-        // Mock health check para desarrollo
-        const mockHealthCheck = {
-            name: checkName,
-            status: 'healthy',
-            message: `${checkName} is working properly`,
-            duration: 15,
-            lastCheck: '2024-01-15T10:30:00Z',
-            details: {
-                responseTime: 15,
-                status: 'ok',
-                version: '1.0.0'
-            }
-        };
+        let status = 'unknown';
+        let message = `Unknown check: ${checkName}`;
+
+        if (checkName === 'database') {
+            try { await prisma.$queryRaw`SELECT 1`; status = 'healthy'; message = 'Connection OK'; }
+            catch (err) { status = 'unhealthy'; message = err instanceof Error ? err.message : 'Failed'; }
+        } else if (checkName === 'redis') {
+            if (redisService.isConnected()) { status = 'healthy'; message = 'Connected'; }
+            else { status = 'unhealthy'; message = 'Not connected'; }
+        } else {
+            res.status(404).json({ success: false, error: `Unknown check: ${checkName}` });
+            return;
+        }
 
         res.json({
             success: true,
-            data: mockHealthCheck
+            data: { name: checkName, status, message, duration: Date.now() - start, lastCheck: new Date().toISOString() }
         });
-
     });
 
     // Gestión de alertas
@@ -700,136 +607,20 @@ export class ObservabilityController {
 
     });
 
-    // Gestión de tests
-    getTestSuites = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-        const orgId = req.orgId!;
-
-        // Mock test suites para desarrollo
-        const mockTestSuites = [
-            {
-                id: 'suite-1',
-                name: 'Unit Tests',
-                type: 'unit',
-                status: 'passed',
-                duration: 45000,
-                startedAt: '2024-01-15T10:00:00Z',
-                completedAt: '2024-01-15T10:00:45Z',
-                tests: [],
-                summary: {
-                    total: 150,
-                    passed: 148,
-                    failed: 2,
-                    skipped: 0,
-                    coverage: {
-                        lines: 85,
-                        functions: 90,
-                        branches: 80,
-                        statements: 87
-                    }
-                },
-                environment: {
-                    nodeVersion: '18.17.0',
-                    platform: 'linux',
-                    arch: 'x64',
-                    memory: 8192
-                }
-            },
-            {
-                id: 'suite-2',
-                name: 'E2E Tests',
-                type: 'e2e',
-                status: 'failed',
-                duration: 120000,
-                startedAt: '2024-01-15T09:30:00Z',
-                completedAt: '2024-01-15T09:32:00Z',
-                tests: [],
-                summary: {
-                    total: 25,
-                    passed: 23,
-                    failed: 2,
-                    skipped: 0
-                },
-                environment: {
-                    nodeVersion: '18.17.0',
-                    platform: 'linux',
-                    arch: 'x64',
-                    memory: 8192
-                }
-            }
-        ];
-
-        res.json({
-            success: true,
-            data: mockTestSuites
+    // Gestión de tests — no hay infraestructura de test monitoring implementada
+    getTestSuites = asyncHandler(async (_req: Request, res: Response, _next: NextFunction) => {
+        res.status(501).json({
+            success: false,
+            error: 'Test monitoring not implemented. Use Jest (backend) or Playwright (E2E) directly.',
+            hint: 'cd backend && npx jest --json | cd .. && npx playwright test --reporter=json'
         });
-
     });
 
-    getTestSuite = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-        const { id } = req.params;
-        const orgId = req.orgId!;
-
-        // Mock test suite para desarrollo
-        const mockTestSuite = {
-            id,
-            name: 'Unit Tests',
-            type: 'unit',
-            status: 'passed',
-            duration: 45000,
-            startedAt: '2024-01-15T10:00:00Z',
-            completedAt: '2024-01-15T10:00:45Z',
-            tests: [
-                {
-                    id: 'test-1',
-                    name: 'should create user successfully',
-                    type: 'unit',
-                    status: 'passed',
-                    duration: 150,
-                    startedAt: '2024-01-15T10:00:00Z',
-                    completedAt: '2024-01-15T10:00:00.15Z'
-                },
-                {
-                    id: 'test-2',
-                    name: 'should validate email format',
-                    type: 'unit',
-                    status: 'failed',
-                    duration: 200,
-                    startedAt: '2024-01-15T10:00:00Z',
-                    completedAt: '2024-01-15T10:00:00.2Z',
-                    errors: [
-                        {
-                            test: 'should validate email format',
-                            message: 'Expected valid email but got invalid format',
-                            stack: 'Error: Expected valid email...'
-                        }
-                    ]
-                }
-            ],
-            summary: {
-                total: 150,
-                passed: 148,
-                failed: 2,
-                skipped: 0,
-                coverage: {
-                    lines: 85,
-                    functions: 90,
-                    branches: 80,
-                    statements: 87
-                }
-            },
-            environment: {
-                nodeVersion: '18.17.0',
-                platform: 'linux',
-                arch: 'x64',
-                memory: 8192
-            }
-        };
-
-        res.json({
-            success: true,
-            data: mockTestSuite
+    getTestSuite = asyncHandler(async (_req: Request, res: Response, _next: NextFunction) => {
+        res.status(501).json({
+            success: false,
+            error: 'Test monitoring not implemented. Use Jest or Playwright directly.'
         });
-
     });
 
     runTestSuite = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
@@ -866,111 +657,35 @@ export class ObservabilityController {
 
     });
 
-    getTestResult = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
-        const { id } = req.params;
-        const orgId = req.orgId!;
-
-        // Mock test result para desarrollo
-        const mockTestResult = {
-            id,
-            name: 'should create user successfully',
-            type: 'unit',
-            status: 'passed',
-            duration: 150,
-            startedAt: '2024-01-15T10:00:00Z',
-            completedAt: '2024-01-15T10:00:00.15Z',
-            coverage: {
-                lines: 100,
-                functions: 100,
-                branches: 100,
-                statements: 100
-            },
-            results: {
-                total: 1,
-                passed: 1,
-                failed: 0,
-                skipped: 0
-            }
-        };
-
-        res.json({
-            success: true,
-            data: mockTestResult
+    getTestResult = asyncHandler(async (_req: Request, res: Response, _next: NextFunction) => {
+        res.status(501).json({
+            success: false,
+            error: 'Test monitoring not implemented. Use Jest or Playwright directly.'
         });
-
     });
 
-    // Estadísticas de observabilidad
+    // Estadísticas de observabilidad — datos reales agregados
     getObservabilityStats = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const orgId = req.orgId!;
 
-        // Mock observability stats para desarrollo
-        const mockStats = {
-            logs: {
-                total: 12500,
-                byLevel: {
-                    error: 150,
-                    warn: 300,
-                    info: 11000,
-                    debug: 1050
-                },
-                byRoute: [
-                    { route: '/api/telemetry/sessions', count: 4500 },
-                    { route: '/api/panel/kpis', count: 3000 },
-                    { route: '/api/auth/login', count: 2000 }
-                ],
-                errorRate: 2.5,
-                averageResponseTime: 250
-            },
-            metrics: {
-                total: 50,
-                byType: {
-                    counter: 20,
-                    gauge: 15,
-                    histogram: 10,
-                    summary: 5
-                },
-                topMetrics: [
-                    { name: 'cpu.usage', value: 45, unit: 'percentage' },
-                    { name: 'memory.used', value: 2048, unit: 'MB' },
-                    { name: 'requests.total', value: 1250, unit: 'count' }
-                ]
-            },
-            alerts: {
-                total: 25,
-                active: 5,
-                bySeverity: {
-                    critical: 1,
-                    high: 2,
-                    medium: 2,
-                    low: 0
-                },
-                byType: {
-                    metric: 20,
-                    log: 3,
-                    health: 2
-                }
-            },
-            tests: {
-                total: 175,
-                passed: 171,
-                failed: 4,
-                coverage: 85,
-                lastRun: '2024-01-15T10:00:00Z'
-            },
-            performance: {
-                averageResponseTime: 250,
-                errorRate: 2.5,
-                throughput: 1250,
-                uptime: 99.9
-            }
-        };
+        const [logsTotal, metricsTotal, alertsTotal, alertsActive, perfAlertsTotal, perfAlertsResolved] = await Promise.all([
+            prisma.application_logs.count({ where: { organizationId: orgId } }),
+            prisma.metrics.count({ where: { organizationId: orgId } }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId } }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId, resolved: false } }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId } }),
+            prisma.performance_alerts.count({ where: { organizationId: orgId, resolved: true } })
+        ]);
 
         res.json({
             success: true,
-            data: mockStats
+            data: {
+                logs: { total: logsTotal },
+                metrics: { total: metricsTotal },
+                alerts: { total: alertsTotal, active: alertsActive, resolved: perfAlertsResolved },
+                performance: { uptime: process.uptime() }
+            }
         });
-
     });
 
     // Métricas de caché y BullMQ
