@@ -90,8 +90,25 @@ if (config.security?.csrf === false) {
     logger.warn('[SECURITY] CSRF protection DISABLED. Set ENABLE_CSRF=true in production.');
 }
 
+// Rutas exentas de CSRF: usan Bearer token (no cookies), no son vulnerables a CSRF
+// req.path dentro de app.use('/api', ...) NO tiene el prefijo /api
+// req.originalUrl SÍ tiene la URL completa
+const CSRF_EXEMPT_PREFIXES = [
+    '/api/auth/',           // Login, register, refresh
+    '/api/upload/',         // Upload de archivos (firmware, scripts, batch)
+    '/api/training/auth/',  // Training auth (RFID, kiosk)
+    '/api/training/health', // Training health check
+    '/api/health',          // Health check
+    '/api/csrf-token',      // El propio endpoint de CSRF token
+];
+
 export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) => {
     if (config.security?.csrf === false) {
+        return next();
+    }
+    // Skip CSRF for exempt paths (API-only, Bearer token auth)
+    const url = req.originalUrl || req.url;
+    if (CSRF_EXEMPT_PREFIXES.some(p => url.startsWith(p))) {
         return next();
     }
     return doubleCsrfProtection(req, res, next);
