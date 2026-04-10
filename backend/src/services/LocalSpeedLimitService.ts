@@ -54,14 +54,19 @@ export function mapToRoadTypeCode(
         return 'URBANA_1_CARRIL';
     }
     const rt = (roadType || highway || '').toUpperCase();
-    if (rt.includes('AUTOPISTA') || rt.includes('AUTOVIA') || rt.includes('HIGHWAY') || rt.includes('MOTORWAY')) {
+    if (rt.includes('AUTOPISTA') || rt.includes('AUTOVIA') || rt.includes('HIGHWAY') || rt === 'MOTORWAY' || rt === 'MOTORWAY_LINK') {
         return 'AUTOPISTA_AUTOVIA';
     }
-    if (rt.includes('CONVENCIONAL') || rt.includes('INTERURBAN') || rt.includes('PRIMARY') || rt.includes('SECONDARY')) {
+    if (rt.includes('CONVENCIONAL') || rt.includes('INTERURBAN') || rt === 'PRIMARY' || rt === 'PRIMARY_LINK' || rt === 'TRUNK' || rt === 'TRUNK_LINK') {
         return 'CONVENCIONAL_INTERURBANO';
     }
-    if (rt.includes('PLATAFORMA') || rt.includes('LIVING_STREET')) {
-        // Respetar maxspeed cuando es 30 o 50: evita falsos positivos en living_street (Madrid centro)
+    if (rt === 'SECONDARY' || rt === 'SECONDARY_LINK') {
+        return maxspeed >= 70 ? 'CONVENCIONAL_INTERURBANO' : 'URBANA_2_CARRILES';
+    }
+    if (rt === 'TERTIARY' || rt === 'TERTIARY_LINK' || rt === 'RESIDENTIAL') {
+        return 'URBANA_2_CARRILES';
+    }
+    if (rt === 'SERVICE' || rt.includes('PLATAFORMA') || rt.includes('LIVING_STREET')) {
         if (maxspeed >= 45 && maxspeed <= 55) return 'URBANA_2_CARRILES';
         if (maxspeed >= 25 && maxspeed <= 35) return 'URBANA_1_CARRIL';
         return 'PLATAFORMA_UNICA';
@@ -317,9 +322,9 @@ export class LocalSpeedLimitService {
             `, idxArr, latArr, lonArr, SEARCH_RADIUS_SECONDARY_M, safeK);
 
             for (const row of rows ?? []) {
-                if (!row || row.maxspeed <= 0) continue;
+                if (!row) continue;
                 const key = `${Number(row.lat).toFixed(4)}_${Number(row.lon).toFixed(4)}`;
-                const maxspeed = Number(row.maxspeed);
+                const maxspeed = Number(row.maxspeed) || 0;
                 const roadType = mapToRoadTypeCode(row.road_type, maxspeed, row.highway ?? null, row.zone_maxspeed ?? null);
                 const speedLimit = getSpeedLimitForRoadType(roadType);
                 const candidate: SpatialCandidate = {
@@ -330,7 +335,7 @@ export class LocalSpeedLimitService {
                     highway: row.highway ?? null,
                     zoneMaxspeed: row.zone_maxspeed ?? null,
                     rawOsmTags: {
-                        maxspeed,
+                        maxspeed: maxspeed || undefined,
                         road_type: row.road_type,
                         highway: row.highway ?? undefined,
                         zone_maxspeed: row.zone_maxspeed ?? undefined
