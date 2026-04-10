@@ -17,6 +17,8 @@ export const SPAIN_BOUNDS = {
   maxLat: 44,
   minLon: -10,
   maxLon: 5,
+  /** Altitud máxima válida en España (Mulhacén 3,478m + margen GPS) */
+  maxAltitude: 3600,
 } as const;
 
 // ============================================================================

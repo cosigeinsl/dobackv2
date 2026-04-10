@@ -545,8 +545,6 @@ model GpsMeasurement {
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
-  @@index([sessionId, timestamp], map: "idx_gps_measurement_session_timestamp")
-  @@index([organizationId, timestamp], map: "idx_gps_org_timestamp")
 }
 
 model InformeGenerado {
@@ -1113,10 +1111,7 @@ model RotativoMeasurement {
   @@unique([sessionId, timestamp], map: "rotativomeasurement_sessionid_timestamp_unique")
   @@index([sessionId])
   @@index([timestamp])
-  @@index([sessionId, key, timestamp], map: "idx_rotativo_key_time")
-  @@index([sessionId, timestamp], map: "idx_rotativo_measurement_session_timestamp")
   @@index([sessionId, state, timestamp], map: "idx_rotativo_state_time")
-  @@index([organizationId, timestamp], map: "idx_rotativo_org_timestamp")
 }
 
 model ScheduledReport {
@@ -1447,10 +1442,6 @@ model StabilityMeasurement {
   Organization        Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
-  @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
-  @@index([timestamp], map: "idx_stability_measurement_timestamp")
-  @@index([sessionId, timestamp], map: "idx_stability_timestamp")
-  @@index([organizationId, timestamp], map: "idx_stability_org_timestamp")
 }
 
 model SugerenciaIA {
@@ -1997,11 +1988,8 @@ model SpeedViolation {
   Session                             Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle                             Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
-  @@index([organizationId, violationType, timestamp(sort: Desc)], map: "idx_speed_org_type_time")
   @@index([sessionId], map: "idx_speed_violations_session")
-  @@index([sessionId, timestamp], map: "idx_speed_violations_session_timestamp")
   @@index([sessionId, violationType], map: "idx_speed_violations_session_type")
-  @@index([timestamp], map: "idx_speed_violations_timestamp")
   @@index([violationType], map: "idx_speed_violations_type")
   @@index([organizationId])
   @@index([vehicleId])

@@ -482,7 +482,18 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                 continue;
             }
 
-            // ✅ VALIDACIÓN 5: Rango España
+            // ✅ VALIDACIÓN 5: Altitud válida (glitch GPS sin fix produce altitudes imposibles)
+            if (!isNaN(altitude) && altitude > SPAIN_BOUNDS.maxAltitude) {
+                contadores.coordenadasInvalidas++;
+                problemas.push({
+                    tipo: 'ALTITUD_INVALIDA',
+                    linea: i + 1,
+                    descripcion: `Altitud ${altitude.toFixed(0)}m supera máximo España (${SPAIN_BOUNDS.maxAltitude}m). Glitch GPS.`
+                });
+                continue;
+            }
+
+            // ✅ VALIDACIÓN 6: Rango España
             // Usar SPAIN_BOUNDS desde config centralizada
             if (lat < SPAIN_BOUNDS.minLat || lat > SPAIN_BOUNDS.maxLat) {
                 contadores.coordenadasInvalidas++;

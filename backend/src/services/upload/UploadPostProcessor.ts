@@ -77,12 +77,18 @@ export class UploadPostProcessor {
         }
 
         const BATCH_SIZE = 50;
+        const SESSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos por sesión
         const runPass = async (ids: string[], isRetry: boolean) => {
             const prefix = isRetry ? '[reintento] ' : '';
             for (let i = 0; i < ids.length; i++) {
                 const sessionId = ids[i];
                 try {
-                    const sessionSummary = await this.processSession(sessionId, results);
+                    const sessionSummary = await Promise.race([
+                        this.processSession(sessionId, results),
+                        new Promise<never>((_, reject) =>
+                            setTimeout(() => reject(new Error(`Timeout: sesión ${sessionId} excedió ${SESSION_TIMEOUT_MS / 1000}s`)), SESSION_TIMEOUT_MS)
+                        )
+                    ]);
                     if (sessionSummary) {
                         results.sessionDetails!.push(sessionSummary);
                     }

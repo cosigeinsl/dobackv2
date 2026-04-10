@@ -480,6 +480,7 @@ export async function guardarSesion(
                         hdop: (p.hdop as number) || 0,
                         speed: p.speed as number,
                         satellites: p.satellites as number,
+                        fix: (p as { fix?: string }).fix ?? null,
                         confidence: p.confidence as number | undefined,
                         updatedAt: new Date()
                     }));
@@ -510,6 +511,7 @@ export async function guardarSesion(
                             hdop: (p.hdop as number) || 0,
                             speed: p.speed as number,
                             satellites: p.satellites as number,
+                            fix: (p as { fix?: string }).fix ?? null,
                             confidence: p.confidence as number | undefined,
                             updatedAt: new Date()
                         }));
@@ -627,6 +629,7 @@ export async function guardarSesion(
             hdop: (p.hdop as number) || 0,
             speed: p.speed as number,
             satellites: p.satellites as number,
+            fix: (p as { fix?: string }).fix ?? null,
             confidence: p.confidence as number | undefined,
             updatedAt: new Date()
         }));
@@ -826,6 +829,7 @@ export async function guardarMedicionesGPSArray(
                 hdop: p.hdop || 0,
                 speed: p.speed,
                 satellites: p.satellites,
+                fix: (p as { fix?: string }).fix ?? null,
                 confidence: p.confidence,
                 updatedAt: new Date()
             }));
