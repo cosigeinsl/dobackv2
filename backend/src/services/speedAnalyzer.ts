@@ -68,7 +68,7 @@ export interface ExcesoVelocidad {
     vehicleId: string;
     sessionId: string;
     /** Origen del límite usado. Para auditoría ante reclamaciones. */
-    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass';
+    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default';
     /** OSM way_id del segmento (Valhalla edge) para auditoría y cache por tramo */
     wayId?: number | null;
     /** Decisión completa de límite para auditoría (plan Speed Limit Auditable System) */
@@ -125,7 +125,7 @@ export interface EpisodioExceso {
     totalViolations: number; // Número de puntos GPS que excedieron el límite
     distanceKm: number; // Distancia recorrida durante el episodio (aproximada)
     /** Origen del límite (del punto con máximo exceso). Para auditoría. */
-    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass';
+    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default';
     /** OSM way_id del segmento (Valhalla edge) para auditoría y cache por tramo */
     osmWayId?: number | null;
     /** Decisión completa de límite para auditoría (plan Speed Limit Auditable System) */
@@ -190,6 +190,7 @@ export interface NoEvidencePoint {
 export interface SessionDiagnostics {
     puntosCanonicalValhalla: number;
     puntosCanonicalDefaultByRoadClass: number;
+    puntosCanonicalRoadClassDefault: number;
     puntosCanonicalOsm: number;
     puntosCanonicalDefault: number;
     puntosOverrideApplied: number;
@@ -244,9 +245,11 @@ export function computeConfidenceAndReview(episodio: EpisodioExceso): {
     let sourceScore =
         episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla' || episodio.limitSource === 'default_by_roadClass'
             ? 1.0
-            : episodio.limitSource === 'heuristic'
+            : episodio.limitSource === 'road_class_default'
               ? 0.5
-              : 0.2;
+              : episodio.limitSource === 'heuristic'
+                ? 0.5
+                : 0.2;
     if (episodio.limitSource === 'heuristic') sourceScore -= 0.2;
     if (episodio.limitSource === 'default' || episodio.limitSource === 'fallback') sourceScore -= 0.4;
     if (episodio.decision?.plausible === false) sourceScore -= 0.5;
@@ -274,7 +277,8 @@ export function computeConfidenceAndReview(episodio: EpisodioExceso): {
         reviewStatus = 'DUDOSA';
     } else if (
         episodio.limitSource === 'default' ||
-        episodio.limitSource === 'fallback'
+        episodio.limitSource === 'fallback' ||
+        episodio.limitSource === 'road_class_default'
     ) {
         reviewStatus = 'DUDOSA';
     } else if (
@@ -339,6 +343,10 @@ export function computeConfirmationStatusAndReasons(episodio: ConfirmationInput)
         reasons.push('NO_EVIDENCE');
     }
     if (src === 'default' || rule === 'FALLBACK_URBANA_50') {
+        reasons.push('FALLBACK_LIMIT');
+    }
+    // road_class_default: límite estimado por tipo de vía — es evidencia, pero no exacta
+    if (src === 'road_class_default' || rule === 'ROAD_CLASS_DEFAULT') {
         reasons.push('FALLBACK_LIMIT');
     }
     if (rule === 'INFERRED_FROM_VELOCITY') {
@@ -426,9 +434,11 @@ function computePointConfidenceAndReview(exceso: ExcesoVelocidad): {
     let sourceScore =
         exceso.limitSource === 'osm' || exceso.limitSource === 'valhalla' || exceso.limitSource === 'default_by_roadClass'
             ? 1.0
-            : exceso.limitSource === 'heuristic'
+            : exceso.limitSource === 'road_class_default'
               ? 0.5
-              : 0.2;
+              : exceso.limitSource === 'heuristic'
+                ? 0.5
+                : 0.2;
     if (exceso.limitSource === 'heuristic') sourceScore -= 0.2;
     if (exceso.limitSource === 'default' || exceso.limitSource === 'fallback') sourceScore -= 0.4;
     if (exceso.decision?.plausible === false) sourceScore -= 0.5;
@@ -452,7 +462,7 @@ function computePointConfidenceAndReview(exceso: ExcesoVelocidad): {
         reviewStatus = 'DESCARTADA';
     } else if (isSuspicious20 || exceso.decision?.plausible === false || exceso.decision?.needsReview) {
         reviewStatus = 'DUDOSA';
-    } else if (exceso.limitSource === 'default' || exceso.limitSource === 'fallback') {
+    } else if (exceso.limitSource === 'default' || exceso.limitSource === 'fallback' || exceso.limitSource === 'road_class_default') {
         reviewStatus = 'DUDOSA';
     } else {
         reviewStatus = 'EVALUABLE';
@@ -470,6 +480,7 @@ function buildPointExplanation(decision: SpeedLimitDecision): string {
     }
     if (decision.source === 'valhalla') return 'Valhalla edge.speed_limit';
     if (decision.source === 'default_by_roadClass') return 'DGT por roadClass (Valhalla sin maxspeed)';
+    if (decision.source === 'road_class_default') return `Estimado por road_class (sin maxspeed ni OSM): ${decision.valhallaSnippet?.road_class ?? 'desconocido'}`;
     if (decision.source === 'osm_explicit') {
         const ms = decision.rawOsmTags?.maxspeed;
         const hw = decision.rawOsmTags?.highway ?? decision.rawOsmTags?.road_type;
@@ -483,7 +494,7 @@ function buildPointExplanation(decision: SpeedLimitDecision): string {
 export function excesoToPointAuditRecord(exceso: ExcesoVelocidad): PointAuditRecord {
     const { confidenceScore, reviewStatus } = computePointConfidenceAndReview(exceso);
     const decision = exceso.decision;
-    const source = (decision?.source ?? (exceso.limitSource === 'valhalla' ? 'valhalla' : exceso.limitSource === 'default_by_roadClass' ? 'default_by_roadClass' : exceso.limitSource === 'osm' ? 'osm_explicit' : 'default')) as LimitSource;
+    const source = (decision?.source ?? (exceso.limitSource === 'valhalla' ? 'valhalla' : exceso.limitSource === 'default_by_roadClass' ? 'default_by_roadClass' : exceso.limitSource === 'road_class_default' ? 'road_class_default' : exceso.limitSource === 'osm' ? 'osm_explicit' : 'default')) as LimitSource;
     const ruleApplied = (decision?.ruleApplied ?? 'FALLBACK_URBANA_50') as LimitRule;
     const rawOsmTags = decision?.rawOsmTags
         ? { ...decision.rawOsmTags, highway: decision.rawOsmTags.highway, zone_maxspeed: decision.rawOsmTags.zone_maxspeed }
@@ -571,7 +582,7 @@ interface SpeedLimitCacheEntry {
     speedLimit: number;
     roadType: string;
     /** Origen del límite: osm, heuristic, default, fallback, valhalla, default_by_roadClass (DGT por roadClass) */
-    limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass';
+    limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default';
     timestamp: number;
     rawOsmTags?: { maxspeed?: number | null; road_type?: string | null; highway?: string | null; zone_maxspeed?: string | null };
     truckLimitDgt?: number;
@@ -616,7 +627,7 @@ export function resolveLimit20WithEvidence(
 /** Construye SpeedLimitDecision para auditoría (plan Speed Limit Auditable System) */
 function buildSpeedLimitDecision(
     finalLimit: number,
-    rawSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass',
+    rawSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default',
     valhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null,
     osmResult: { rawOsmTags?: { maxspeed?: number | null; road_type?: string | null; highway?: string | null; zone_maxspeed?: string | null }; truckLimitDgt?: number; roadLimitReal?: number | null; roadLimitSource?: 'wayId' | 'spatial' | 'valhalla' | null } | null,
     observedSpeed: number,
@@ -653,9 +664,13 @@ function buildSpeedLimitDecision(
         ruleApplied = ruleOverride;
         if (rawSource === 'valhalla') source = 'valhalla';
         else if (rawSource === 'default_by_roadClass') source = 'default_by_roadClass';
+        else if (rawSource === 'road_class_default') source = 'road_class_default';
         else if (rawSource === 'osm') source = 'osm_explicit';
         else if (rawSource === 'heuristic') source = 'heuristic';
         else source = 'default';
+    } else if (rawSource === 'road_class_default') {
+        source = 'road_class_default';
+        ruleApplied = 'ROAD_CLASS_DEFAULT';
     } else if (rawSource === 'valhalla' && (valhallaResult?.speedLimit == null || valhallaResult.speedLimit <= 0)) {
         source = 'default';
         ruleApplied = 'FALLBACK_URBANA_50';
@@ -969,7 +984,7 @@ export async function detectarExcesosSesion(
     const HYSTERESIS_MS = 5000;
     let lastLimit: number | null = null;
     let lastLimitTimestamp = 0;
-    let lastLimitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' = 'fallback';
+    let lastLimitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default' = 'fallback';
     let lastRuleApplied: LimitRule = 'FALLBACK_URBANA_50';
     let lastValhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null | undefined = null;
     let lastLimiteInfo: SpeedLimitCacheEntry | null | undefined = null;
@@ -1060,13 +1075,23 @@ export async function detectarExcesosSesion(
             valhallaResult.matchType ?? null,
             valhallaResult.speedLimit ?? null
         );
-        const valhallaInput = antiParallelRoad ? null : (valhallaResult ? {
-            speedLimit: valhallaResult.speedLimit ?? null,
-            wayId: valhallaResult.wayId ?? null,
-            roadClass: valhallaResult.roadClass ?? null,
-            matchDistance: valhallaResult.matchDistance ?? null,
-            matchType: valhallaResult.matchType ?? null
-        } : null);
+        // Si Valhalla fue rechazado por anti-paralela, preservamos roadClass para el fallback
+        // road_class_default (paso 3.5 del resolver). speedLimit=null para que no se use como límite real.
+        const valhallaInput = antiParallelRoad
+            ? (valhallaResult?.roadClass ? {
+                speedLimit: null,
+                wayId: null,
+                roadClass: valhallaResult.roadClass,
+                matchDistance: null,
+                matchType: null
+            } : null)
+            : (valhallaResult ? {
+                speedLimit: valhallaResult.speedLimit ?? null,
+                wayId: valhallaResult.wayId ?? null,
+                roadClass: valhallaResult.roadClass ?? null,
+                matchDistance: valhallaResult.matchDistance ?? null,
+                matchType: valhallaResult.matchType ?? null
+            } : null);
         const wayIdResult = valhallaResult?.wayId != null ? wayIdMap.get(valhallaResult.wayId) ?? null : null;
         const cellKey = `${gps.latitude.toFixed(4)}_${gps.longitude.toFixed(4)}`;
         const top3 = spatialCache.get(cellKey) ?? [];
@@ -1318,7 +1343,7 @@ export async function detectarExcesosSesion(
 
         // Corridor Engine: Viterbi ya decidió; corridorConflict solo marca para audit (no override)
         const rawLimit = canonicalForRest.speedLimit;
-        const rawSource = canonicalForRest.source === 'valhalla' ? 'valhalla' : canonicalForRest.source === 'default_by_roadClass' ? 'default_by_roadClass' : canonicalForRest.source === 'osm_explicit' || canonicalForRest.source === 'osm_zone' ? 'osm' : canonicalForRest.source === 'heuristic' ? 'heuristic' : 'fallback';
+        const rawSource = canonicalForRest.source === 'valhalla' ? 'valhalla' : canonicalForRest.source === 'default_by_roadClass' ? 'default_by_roadClass' : canonicalForRest.source === 'road_class_default' ? 'road_class_default' : canonicalForRest.source === 'osm_explicit' || canonicalForRest.source === 'osm_zone' ? 'osm' : canonicalForRest.source === 'heuristic' ? 'heuristic' : 'fallback';
         const pd = perPointData[idx]!;
         const limiteInfo: SpeedLimitCacheEntry | null = {
             lat: gps.latitude,
@@ -1343,7 +1368,7 @@ export async function detectarExcesosSesion(
 
         // Aplicar histeresis: no aceptar cambio de límite hasta 5 s
         let limiteReal: number;
-        let limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass';
+        let limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' | 'default_by_roadClass' | 'road_class_default';
         let effectiveRuleApplied: LimitRule = canonicalForRest.ruleApplied;
         let effectiveValhallaResult: typeof valhallaResult | null | undefined = valhallaResult;
         let effectiveLimiteInfo: SpeedLimitCacheEntry | null | undefined = limiteInfo;
@@ -1571,6 +1596,7 @@ export async function detectarExcesosSesion(
     const sessionDiagnostics: SessionDiagnostics = {
         puntosCanonicalValhalla: 0,
         puntosCanonicalDefaultByRoadClass: 0,
+        puntosCanonicalRoadClassDefault: 0,
         puntosCanonicalOsm: 0,
         puntosCanonicalDefault: 0,
         puntosOverrideApplied: 0,
@@ -1589,6 +1615,7 @@ export async function detectarExcesosSesion(
         const src = effective.source;
         if (src === 'valhalla') sessionDiagnostics.puntosCanonicalValhalla++;
         else if (src === 'default_by_roadClass') sessionDiagnostics.puntosCanonicalDefaultByRoadClass++;
+        else if (src === 'road_class_default') sessionDiagnostics.puntosCanonicalRoadClassDefault++;
         else if (src === 'osm_explicit' || src === 'osm_zone') sessionDiagnostics.puntosCanonicalOsm++;
         else sessionDiagnostics.puntosCanonicalDefault++;
         if (pd.consistencyDecision?.overrideApplied) sessionDiagnostics.puntosOverrideApplied++;
@@ -1624,6 +1651,7 @@ export async function detectarExcesosSesion(
         skipSpatialFetch,
         puntosCanonicalValhalla: sessionDiagnostics.puntosCanonicalValhalla,
         puntosCanonicalDefaultByRoadClass: sessionDiagnostics.puntosCanonicalDefaultByRoadClass,
+        puntosCanonicalRoadClassDefault: sessionDiagnostics.puntosCanonicalRoadClassDefault,
         puntosCanonicalOsm: sessionDiagnostics.puntosCanonicalOsm,
         puntosCanonicalDefault: sessionDiagnostics.puntosCanonicalDefault,
         puntosOverrideApplied: sessionDiagnostics.puntosOverrideApplied,

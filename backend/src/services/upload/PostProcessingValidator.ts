@@ -226,6 +226,7 @@ export async function createProcessingLog(
                 physicsValidationPassed: validation.checks.physicsValidationPassed,
                 errorMessage: validation.errors.join('; ') || null,
                 warnings: validation.warnings,
+                updatedAt: new Date(),
                 metadata: {
                     avgAz: validation.metadata.avgAz,
                     duration: validation.metadata.duration,

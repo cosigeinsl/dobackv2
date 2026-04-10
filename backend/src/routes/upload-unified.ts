@@ -7,21 +7,7 @@ import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
-
-// Inline production config — UploadConfig.ts no se compila en Docker build
-// TODO: investigar por qué tsc no incluye UploadConfig.ts en el build
-const UPLOAD_CONFIG = {
-    requiredFiles: { estabilidad: true, gps: true, rotativo: false },
-    minSessionDuration: 120,
-    maxSessionDuration: 0,
-    allowedVehicles: [] as string[],
-    correlationThresholdSeconds: 300,
-    sessionGapSeconds: 300,
-    minMeasurements: { estabilidad: 100, gps: 12, rotativo: 0 },
-    allowNoGPS: false,
-    skipDuplicates: true,
-    allowedDates: [] as string[]
-};
+import { UPLOAD_CONFIG } from '../services/upload/UploadConfig';
 import { ProcessingResult } from '../services/upload/types/ProcessingResult';
 
 /** ProcessingResult augmented with runtime post-processing fields */

@@ -13,6 +13,7 @@ export type LimitSource =
     | 'osm_explicit'
     | 'osm_zone'
     | 'heuristic'
+    | 'road_class_default'
     | 'default';
 
 export type LimitRule =
@@ -29,6 +30,7 @@ export type LimitRule =
     | 'MAPTOROAD_FROM_HIGHWAY'
     | 'INFERRED_FROM_VELOCITY'
     | 'FALLBACK_URBANA_50'
+    | 'ROAD_CLASS_DEFAULT'
     | 'NO_EVIDENCE';
 
 /** Re-export for use in PointAuditRecord; canonical definition in speedAnalyzer for EpisodioExceso */

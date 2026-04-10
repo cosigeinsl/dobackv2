@@ -9,6 +9,49 @@ import { isLowRoadClass, isHighRoadClass, mapValhallaRoadClassToTipoVia } from '
 import { getSpeedLimitForRoadType, CAMION_SPEED_LIMITS, type RoadTypeCode } from '../config/speedLimits';
 import type { LimitSource, LimitRule } from '../types/speedLimit';
 
+/**
+ * Límites por defecto para vehículos no camión según road_class de Valhalla/OSM.
+ * Se usan como último recurso cuando Valhalla no devuelve maxspeed y la tabla OSM está vacía.
+ * Valores conservadores basados en normativa DGT española.
+ */
+const ROAD_CLASS_DEFAULT_LIMITS: Record<string, number> = {
+    motorway:          120,
+    motorway_link:     80,
+    trunk:             100,
+    trunk_link:        80,
+    primary:           90,
+    primary_link:      70,
+    secondary:         70,
+    secondary_link:    70,
+    tertiary:          50,
+    tertiary_link:     50,
+    residential:       30,
+    living_street:     20,
+    service:           20,
+    unclassified:      50,
+    track:             30,
+    path:              20,
+    footway:           20,
+    cycleway:          20,
+    pedestrian:        20,
+};
+
+/**
+ * Devuelve el límite de velocidad por defecto según road_class.
+ * Retorna null si road_class es desconocido o nulo.
+ */
+export function getDefaultLimitByRoadClass(roadClass: string | null | undefined): number | null {
+    if (!roadClass || typeof roadClass !== 'string') return null;
+    const rc = roadClass.toLowerCase().trim();
+    // Búsqueda directa primero
+    if (rc in ROAD_CLASS_DEFAULT_LIMITS) return ROAD_CLASS_DEFAULT_LIMITS[rc]!;
+    // Búsqueda por substring (cubre variantes como "motorway_link", "trunk_link", etc.)
+    for (const [key, limit] of Object.entries(ROAD_CLASS_DEFAULT_LIMITS)) {
+        if (rc.includes(key)) return limit;
+    }
+    return null;
+}
+
 function truckLimitFromRoadType(roadType: string): number {
     return CAMION_SPEED_LIMITS[roadType as RoadTypeCode] ?? CAMION_SPEED_LIMITS.URBANA_2_CARRILES;
 }
@@ -167,6 +210,30 @@ export function resolveCanonicalLimitSync(
         };
     }
 
+    // 3.5. Fallback road_class: si Valhalla devolvió road_class aunque sin maxspeed, o si el input
+    // contenía road_class pero fue rechazado por anti-paralela (distancia/extrapolado), usamos
+    // el road_class para asignar un límite por defecto conservador.
+    // También cubre el caso Valhalla-caído con road_class en valhallaInput rechazado.
+    const fallbackRoadClass = valhallaInput?.roadClass;
+    if (fallbackRoadClass) {
+        const defaultLimit = getDefaultLimitByRoadClass(fallbackRoadClass);
+        if (defaultLimit != null) {
+            const roadType = mapValhallaRoadClassToTipoVia(fallbackRoadClass);
+            const truckLimit = getSpeedLimitForRoadType(roadType);
+            // Aplicar min(truckLimit, defaultLimit): el límite DGT de camión puede ser menor al general
+            const finalLimit = Math.min(truckLimit, defaultLimit);
+            return {
+                speedLimit: finalLimit,
+                roadType,
+                source: 'road_class_default' as LimitSource,
+                ruleApplied: 'ROAD_CLASS_DEFAULT' as LimitRule,
+                truckLimitDgt: truckLimit,
+                roadLimitReal: defaultLimit,
+                roadLimitSource: null
+            };
+        }
+    }
+
     // 4. Sin evidencia → NO_EVIDENCE (no sancionar)
     return {
         speedLimit: 0,
@@ -286,6 +353,26 @@ export async function resolveCanonicalLimit(
             roadLimitReal: roadLimit,
             roadLimitSource: roadLimit != null ? 'spatial' : null
         };
+    }
+
+    // 3.5. Fallback road_class (igual que en resolveCanonicalLimitSync)
+    const fallbackRoadClassAsync = valhallaInput?.roadClass;
+    if (fallbackRoadClassAsync) {
+        const defaultLimit = getDefaultLimitByRoadClass(fallbackRoadClassAsync);
+        if (defaultLimit != null) {
+            const roadType = mapValhallaRoadClassToTipoVia(fallbackRoadClassAsync);
+            const truckLimit = getSpeedLimitForRoadType(roadType);
+            const finalLimit = Math.min(truckLimit, defaultLimit);
+            return {
+                speedLimit: finalLimit,
+                roadType,
+                source: 'road_class_default' as LimitSource,
+                ruleApplied: 'ROAD_CLASS_DEFAULT' as LimitRule,
+                truckLimitDgt: truckLimit,
+                roadLimitReal: defaultLimit,
+                roadLimitSource: null
+            };
+        }
     }
 
     // 4. Heurística solo si permitido (modo audit/info)

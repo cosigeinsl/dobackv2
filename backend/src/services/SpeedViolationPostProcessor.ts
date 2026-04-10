@@ -122,7 +122,7 @@ export async function processSessionsWithAdvancedViolations(
                     confidence:
                         episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla' || episodio.limitSource === 'default_by_roadClass'
                             ? 'high'
-                            : episodio.limitSource === 'heuristic'
+                            : episodio.limitSource === 'heuristic' || episodio.limitSource === 'road_class_default'
                                 ? 'medium'
                                 : 'low',
                     source: episodio.limitSource ?? 'unknown',

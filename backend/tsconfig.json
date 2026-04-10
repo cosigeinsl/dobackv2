@@ -51,7 +51,6 @@
         "**/test/**",
         "src/tests/**",
         "src/test/**",
-        "src/services/upload/**",
         "src/services/optimizedStabilityService.ts",
         "src/services/optimizedVehicleService.ts",
         "src/services/IngestionHistoryService.ts",
