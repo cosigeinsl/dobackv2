@@ -100,11 +100,12 @@ export class MassUploadController {
             const trainingMode = (org as { formacionHabilitada?: boolean } | null)?.formacionHabilitada === true;
 
             // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta)
+            const { UPLOAD_CONFIG } = await import('../services/upload/UploadConfig');
             const resultado = await unifiedFileProcessorV2.procesarArchivos(
                 archivosParaProcesar,
                 req.orgId,
                 req.user!.id,
-                trainingMode ? { trainingMode: true } : undefined
+                { ...UPLOAD_CONFIG, ...(trainingMode ? { trainingMode: true } : {}) }
             );
 
             // Preparar resultados por vehículo para mantener compatibilidad con frontend

@@ -205,11 +205,12 @@ export async function uploadFiles(req: Request, res: Response) {
 
         logger.info('Training admin upload', { orgId, files: archivosParaProcesar.length });
 
+        const { UPLOAD_CONFIG } = await import('../../services/upload/UploadConfig');
         const resultado = await unifiedFileProcessorV2.procesarArchivos(
             archivosParaProcesar,
             orgId,
             adminUser.id,
-            { trainingMode: true }
+            { ...UPLOAD_CONFIG, trainingMode: true }
         );
 
         // Registrar archivos procesados en el log para evitar duplicados futuros

@@ -8,6 +8,7 @@ import { isRegenerationInProgress } from '../utils/regenerationLock';
 import { IngestionHistoryService } from './IngestionHistoryService';
 import { parseGPSRobust } from './parsers/RobustGPSParser';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
+import { UPLOAD_CONFIG } from './upload/UploadConfig';
 import { SessionDetail } from './upload/types/ProcessingResult';
 import {
     parseFileName,
@@ -670,7 +671,7 @@ export async function processPendingJobs(
                             archivosSubida,
                             firstJob.organizationId,
                             trainingAdminUserId,
-                            undefined,
+                            UPLOAD_CONFIG,
                             existingTrainingSession!.id,
                             firstJob.id
                         );
@@ -969,7 +970,7 @@ export async function processPendingJobs(
                             archivosSubida,
                             firstJob.organizationId,
                             adminUser.id,
-                            undefined,
+                            UPLOAD_CONFIG,
                             unassignedSession.id,
                             firstJob.id
                         );
@@ -1091,7 +1092,7 @@ export async function processPendingJobs(
                     archivosSubida,
                     firstJob.organizationId,
                     adminUserId,
-                    undefined,
+                    UPLOAD_CONFIG,
                     undefined,
                     firstJob.id
                 );
