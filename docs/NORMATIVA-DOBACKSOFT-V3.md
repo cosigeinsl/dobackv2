@@ -171,8 +171,29 @@ Un gap temporal > 300 segundos entre mediciones consecutivas indica nueva sesion
 | Tipo | Obligatorio | Si falta |
 |------|------------|---------|
 | ESTABILIDAD | SI | Sesion INVALIDA |
-| GPS | SI (como archivo) | Sin archivo → INVALIDA. Archivo sin datos (sin fix) → VALIDA con warning "GPS sin datos" |
-| ROTATIVO | NO | Sesion valida (no todos los vehiculos lo tienen) |
+| GPS | SI (como archivo) | Sin archivo → INVALIDA. Archivo sin datos (sin fix satelital) → VALIDA con warning "GPS sin datos" |
+| ROTATIVO | NO | Sesion valida (no todos los vehiculos lo tienen instalado) |
+
+#### 5.3.1 Formatos de archivo soportados
+
+El sistema soporta DOS formatos de firmware:
+
+| Aspecto | Formato viejo (sep-nov 2025) | Formato nuevo (dic 2025+) |
+|---------|------------------------------|---------------------------|
+| Separador fecha/hora header | guion (`04/10/2025-09:54:23`) | espacio (`23/03/2026 09:02:43`) |
+| Separador columnas GPS | coma (`,`) | punto y coma (`;`) |
+| Header GPS | `HoraRaspberry,Fecha,Hora(GPS),...` | `Timestamp;FechaGPS;HoraGPS;...` |
+| GPS sin datos | texto `sin datos GPS` | campos vacios `;;;;;;;;;;` |
+| Header ROTATIVO | `Fecha-Hora;Estado` | `Timestamp;Estado` |
+| Intervalo ROTATIVO | 15 segundos | 1 segundo |
+
+Ambos formatos se parsean automaticamente. El detector de sesiones aplica minimos de mediciones por tipo de sensor:
+
+| Sensor | Frecuencia | Min mediciones por sesion |
+|--------|-----------|-------------------------|
+| ESTABILIDAD | 10 Hz | 100 (~10 segundos) |
+| GPS | 0.2 Hz | 2 (~10 segundos) |
+| ROTATIVO | 0.067-1 Hz | 2 |
 
 *Referencia: `SessionCorrelationRules.ts:63-74`*
 

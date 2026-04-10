@@ -241,4 +241,140 @@ router.get('/summary', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * GET /api/pipeline/report/ecosystem
+ * Reporte completo del ecosistema: flota, sensores, calidad, pipeline
+ */
+router.get('/ecosystem', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+
+        // Fleet overview
+        const fleet = await prisma.$queryRaw<any[]>`
+            SELECT v.identifier,
+                count(s.id)::int as sessions,
+                min(s."startTime")::date as first_session,
+                max(s."startTime")::date as last_session,
+                ROUND(COALESCE(SUM(EXTRACT(EPOCH FROM (s."endTime" - s."startTime")))/3600.0, 0)::numeric, 1) as total_hours
+            FROM "Vehicle" v
+            LEFT JOIN "Session" s ON s."vehicleId" = v.id
+            WHERE v."organizationId" = ${orgId}
+            GROUP BY v.identifier ORDER BY v.identifier
+        `;
+
+        // Sensor health per vehicle
+        const sensorHealth = await prisma.$queryRaw<any[]>`
+            SELECT v.identifier,
+                count(s.id)::int as sessions,
+                count(*) FILTER (WHERE (SELECT count(*) FROM "GpsMeasurement" gm WHERE gm."sessionId"=s.id) >= 12)::int as gps_ok,
+                count(*) FILTER (WHERE (SELECT count(*) FROM "GpsMeasurement" gm WHERE gm."sessionId"=s.id) = 0)::int as no_gps,
+                count(*) FILTER (WHERE (SELECT count(*) FROM "RotativoMeasurement" rm WHERE rm."sessionId"=s.id) > 0)::int as has_rotativo,
+                ROUND(AVG((SELECT count(*) FROM "StabilityMeasurement" sm WHERE sm."sessionId"=s.id)))::int as avg_stability
+            FROM "Session" s
+            JOIN "Vehicle" v ON s."vehicleId" = v.id
+            WHERE s."organizationId" = ${orgId}
+            GROUP BY v.identifier ORDER BY v.identifier
+        `;
+
+        // Data quality
+        const quality = await prisma.$queryRaw<any[]>`
+            SELECT
+                count(*)::int as total,
+                count(*) FILTER (WHERE estab > 0 AND gps >= 12 AND rot > 0)::int as complete,
+                count(*) FILTER (WHERE estab > 0 AND gps >= 12 AND rot = 0)::int as no_rotativo,
+                count(*) FILTER (WHERE estab > 0 AND gps > 0 AND gps < 12)::int as gps_partial,
+                count(*) FILTER (WHERE estab > 0 AND gps = 0)::int as no_gps
+            FROM (
+                SELECT
+                    (SELECT count(*) FROM "StabilityMeasurement" sm WHERE sm."sessionId"=s.id) as estab,
+                    (SELECT count(*) FROM "GpsMeasurement" gm WHERE gm."sessionId"=s.id) as gps,
+                    (SELECT count(*) FROM "RotativoMeasurement" rm WHERE rm."sessionId"=s.id) as rot
+                FROM "Session" s WHERE s."organizationId" = ${orgId}
+            ) sub
+        `;
+
+        // Measurement totals
+        const measurements = await prisma.$queryRaw<any[]>`
+            SELECT
+                (SELECT count(*) FROM "StabilityMeasurement" sm
+                    JOIN "Session" s ON sm."sessionId"=s.id WHERE s."organizationId" = ${orgId})::bigint as stability,
+                (SELECT count(*) FROM "GpsMeasurement" gm
+                    JOIN "Session" s ON gm."sessionId"=s.id WHERE s."organizationId" = ${orgId})::bigint as gps,
+                (SELECT count(*) FROM "RotativoMeasurement" rm
+                    JOIN "Session" s ON rm."sessionId"=s.id WHERE s."organizationId" = ${orgId})::bigint as rotativo
+        `;
+
+        // Duration distribution
+        const duration = await prisma.$queryRaw<any[]>`
+            SELECT
+                CASE
+                    WHEN dur < 120 THEN '< 2 min'
+                    WHEN dur < 300 THEN '2-5 min'
+                    WHEN dur < 900 THEN '5-15 min'
+                    WHEN dur < 3600 THEN '15-60 min'
+                    WHEN dur < 14400 THEN '1-4 hours'
+                    ELSE '> 4 hours'
+                END as range,
+                count(*)::int as sessions
+            FROM (
+                SELECT EXTRACT(EPOCH FROM (s."endTime" - s."startTime"))::int as dur
+                FROM "Session" s WHERE s."organizationId" = ${orgId}
+            ) sub
+            GROUP BY 1 ORDER BY min(dur)
+        `;
+
+        // Speed limits
+        const speedLimits = await prisma.$queryRaw<any[]>`
+            SELECT road_type, speed_limit::int, emergency_bonus::int,
+                (speed_limit + emergency_bonus)::int as with_rotativo
+            FROM speed_limits_config ORDER BY road_type
+        `;
+
+        const q = quality[0] || {};
+        const m = measurements[0] || {};
+
+        res.json({
+            success: true,
+            data: {
+                generatedAt: new Date().toISOString(),
+                fleet: fleet.map(v => ({
+                    ...v,
+                    status: v.sessions === 0 ? 'NO_DATA'
+                        : (new Date().getTime() - new Date(v.last_session).getTime()) > 30 * 24 * 3600000 ? 'INACTIVE'
+                        : 'ACTIVE',
+                    total_hours: Number(v.total_hours)
+                })),
+                sensorHealth: sensorHealth.map(v => ({
+                    ...v,
+                    gps_ok_pct: v.sessions > 0 ? Math.round(100 * v.gps_ok / v.sessions) : 0,
+                    no_gps_pct: v.sessions > 0 ? Math.round(100 * v.no_gps / v.sessions) : 0,
+                    rotativo_pct: v.sessions > 0 ? Math.round(100 * v.has_rotativo / v.sessions) : 0,
+                    gps_status: v.sessions === 0 ? 'NO_DATA'
+                        : (v.gps_ok / v.sessions) >= 0.8 ? 'HEALTHY'
+                        : (v.gps_ok / v.sessions) >= 0.6 ? 'DEGRADED'
+                        : 'FAULTY'
+                })),
+                dataQuality: {
+                    total: q.total || 0,
+                    complete: q.complete || 0,
+                    noRotativo: q.no_rotativo || 0,
+                    gpsPartial: q.gps_partial || 0,
+                    noGps: q.no_gps || 0,
+                    completePct: q.total > 0 ? Math.round(100 * q.complete / q.total) : 0
+                },
+                measurements: {
+                    stability: Number(m.stability || 0),
+                    gps: Number(m.gps || 0),
+                    rotativo: Number(m.rotativo || 0)
+                },
+                durationDistribution: duration,
+                speedLimits
+            }
+        });
+    } catch (error) {
+        logger.error('Error generando ecosystem report:', error);
+        res.status(500).json({ success: false, error: 'Error generando reporte' });
+    }
+});
+
 export default router;
