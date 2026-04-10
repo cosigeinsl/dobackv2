@@ -397,7 +397,8 @@ app.use((err: Error, req: express.Request, res: express.Response, _next: express
         return sendError(res, 'Error en la base de datos', 400, 'BAD_REQUEST', context);
     }
 
-    // Error interno (nunca exponer stack ni mensaje crudo en producción)
+    // Error interno — loguear stack SIEMPRE para diagnóstico, nunca exponer al cliente
+    console.error(`[INTERNAL_ERROR] ${req.method} ${req.path}:`, err.message, '\n', err.stack);
     const message = config.app.env === 'production' ? 'Error interno del servidor' : err.message;
     sendError(res, message, 500, 'INTERNAL_ERROR', context);
 });
