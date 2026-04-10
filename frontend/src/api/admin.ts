@@ -119,6 +119,20 @@ export class AdminAPI {
         }
     }
 
+    // Gestión de vehículos (backend: /api/dashboard/vehicles)
+    static async getVehicles(): Promise<Record<string, unknown>[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<Record<string, unknown>[]>>(
+                '/api/dashboard/vehicles'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo vehículos');
+            return (Array.isArray(response.data) ? response.data : []) as Record<string, unknown>[];
+        } catch (error) {
+            logger.error('Error obteniendo vehículos', { error });
+            return [];
+        }
+    }
+
     // Gestión de organizaciones (backend: /api/organizations)
     static async getOrganizations(): Promise<OrganizationDTO[]> {
         try {

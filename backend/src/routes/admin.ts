@@ -19,6 +19,7 @@ import { kpiCacheService } from '../services/KPICacheService';
 import { setMaintenanceMode } from '../services/maintenanceModeService';
 import { UserRole } from '../types/domain';
 import { createLogger } from '../utils/logger';
+import { MissionControlService } from '../services/MissionControlService';
 import uploadBatchRoutes from './uploadOps';
 
 const router = Router();
@@ -50,6 +51,20 @@ router.put('/maintenance-mode', authenticate, requireOrg, requireRole([UserRole.
     } catch (error: unknown) {
         logger.error('Error actualizando modo mantenimiento', error);
         return res.status(500).json({ success: false, error: 'Error al actualizar modo mantenimiento' });
+    }
+});
+
+/**
+ * GET /api/admin/mission-control
+ * Aggregated system governance status for admin Mission Control.
+ */
+router.get('/mission-control', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (_req: Request, res: Response) => {
+    try {
+        const status = await MissionControlService.getFullStatus();
+        return res.json({ success: true, data: status });
+    } catch (error: unknown) {
+        logger.error('Error fetching mission control status', error);
+        return res.status(500).json({ success: false, error: 'Error al obtener estado del sistema' });
     }
 });
 

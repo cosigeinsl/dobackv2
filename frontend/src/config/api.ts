@@ -282,6 +282,11 @@ export const INGESTION_ENDPOINTS = {
     EXPECTED_VS_ACTUAL: `${API_BASE_URL}/api/ingestion/expected-vs-actual`,
 } as const;
 
+// Mission Control — Admin governance dashboard
+export const MISSION_CONTROL_ENDPOINTS = {
+    STATUS: `${API_BASE_URL}/api/admin/mission-control`,
+} as const;
+
 // Modo mantenimiento del sistema (GET público, PUT solo ADMIN)
 export const MAINTENANCE_MODE_ENDPOINTS = {
     GET: `${API_BASE_URL}/api/system/maintenance-mode`,

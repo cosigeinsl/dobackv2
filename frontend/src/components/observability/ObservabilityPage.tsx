@@ -526,6 +526,12 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
 
     return (
         <Box className="h-full flex flex-col overflow-hidden">
+            {/* Warning: datos parciales */}
+            {(!systemHealth || !systemMetrics) && (
+                <Alert severity="warning" sx={{ m: 1 }}>
+                    Algunos datos de observabilidad no están disponibles. Los valores mostrados como &ldquo;—&rdquo; no tienen datos reales del servidor.
+                </Alert>
+            )}
             {/* Header compacto */}
             <Box className="mb-3 px-1">
                 <Box className="flex items-center justify-between">
@@ -595,7 +601,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                             <Box className="flex items-center justify-between">
                                                 <Box>
                                                     <Typography variant="h5" className="font-bold">
-                                                        {systemHealth?.summary?.healthy ?? mockSystemHealth.summary.healthy}
+                                                        {systemHealth?.summary?.healthy ?? '—'}
                                                     </Typography>
                                                     <Typography variant="caption" className="text-gray-600">
                                                         Saludables
@@ -612,7 +618,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                             <Box className="flex items-center justify-between">
                                                 <Box>
                                                     <Typography variant="h5" className="font-bold">
-                                                        {systemHealth?.summary?.degraded ?? mockSystemHealth.summary.degraded}
+                                                        {systemHealth?.summary?.degraded ?? '—'}
                                                     </Typography>
                                                     <Typography variant="caption" className="text-gray-600">
                                                         Degradados
@@ -629,7 +635,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                             <Box className="flex items-center justify-between">
                                                 <Box>
                                                     <Typography variant="h5" className="font-bold">
-                                                        {systemHealth?.summary?.unhealthy ?? mockSystemHealth.summary.unhealthy}
+                                                        {systemHealth?.summary?.unhealthy ?? '—'}
                                                     </Typography>
                                                     <Typography variant="caption" className="text-gray-600">
                                                         No Saludables
@@ -646,7 +652,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                             <Box className="flex items-center justify-between">
                                                 <Box>
                                                     <Typography variant="h5" className="font-bold text-xs">
-                                                        {formatUptime(systemHealth?.uptime ?? mockSystemHealth.uptime)}
+                                                        {formatUptime(systemHealth?.uptime ?? 0)}
                                                     </Typography>
                                                     <Typography variant="caption" className="text-gray-600">
                                                         Tiempo activo
@@ -666,7 +672,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                         Health Checks
                                     </Typography>
                                     <List dense>
-                                        {(systemHealth?.checks ?? mockSystemHealth.checks).map((check, index) => (
+                                        {(systemHealth?.checks ?? []).map((check, index) => (
                                             <React.Fragment key={check.name}>
                                                 <ListItem className="px-0 py-1">
                                                     <ListItemIcon className="min-w-0 mr-2">
@@ -698,7 +704,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                         }
                                                     />
                                                 </ListItem>
-                                                {index < (systemHealth?.checks ?? mockSystemHealth.checks).length - 1 && <Divider />}
+                                                {index < (systemHealth?.checks ?? []).length - 1 && <Divider />}
                                             </React.Fragment>
                                         ))}
                                     </List>

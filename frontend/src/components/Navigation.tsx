@@ -641,6 +641,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const adminMenuMvpCategories: NavCategory[] = useMemo(() => [
         {
             id: 'centro-control', title: 'Centro de Control', icon: <DashboardIcon fontSize="small" />, items: [
+                { text: 'Mission Control', path: '/admin/mission-control', icon: <DashboardIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Centro de Mando', path: '/command-center', icon: <DashboardIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Panel de Control', path: '/dashboard', icon: <DashboardIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Gestión de Datos', path: '/admin/operations', icon: <TvIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },

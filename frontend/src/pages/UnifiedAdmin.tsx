@@ -171,10 +171,11 @@ const UnifiedAdmin: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const [usersList, orgsList, stats] = await Promise.all([
+            const [usersList, orgsList, stats, vehiclesList] = await Promise.all([
                 AdminAPI.getUsers().catch(() => []),
                 AdminAPI.getOrganizations().catch(() => []),
-                AdminAPI.getAdminStats().catch(() => null)
+                AdminAPI.getAdminStats().catch(() => null),
+                AdminAPI.getVehicles().catch(() => [])
             ]);
 
             const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: { id?: string; name?: string; email?: string; role?: string; organizationId?: string; orgId?: string; status?: string; lastLoginAt?: string; createdAt?: string }) => ({
@@ -199,9 +200,20 @@ const UnifiedAdmin: React.FC = () => {
                 formacionHabilitada: o.formacionHabilitada ?? false
             }));
 
+            const mappedVehicles: Vehicle[] = (Array.isArray(vehiclesList) ? vehiclesList : []).map((v: { id?: string; name?: string; licensePlate?: string; model?: string; status?: string; type?: string; parkId?: string }) => ({
+                id: v.id ?? '',
+                name: v.name ?? '',
+                plate: v.licensePlate ?? '',
+                type: v.model ?? v.type ?? 'unknown',
+                status: (v.status === 'ACTIVE' ? 'active' : v.status === 'MAINTENANCE' ? 'maintenance' : 'inactive') as 'active' | 'inactive' | 'maintenance',
+                department: v.parkId ?? '-',
+                lastLocation: '',
+                lastUpdate: ''
+            }));
+
             setUsers(mappedUsers);
             setDepartments(mappedDepartments);
-            setVehicles([]);
+            setVehicles(mappedVehicles);
 
             if (stats) {
                 setSystemStats({
