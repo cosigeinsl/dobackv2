@@ -4,11 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Antonio Hermoso — El sistema que monitoriza Bomberos de Madrid</title>
-  <meta name="description" content="Plataforma de telemetria vehicular para flotas de emergencia. 7 vehiculos en produccion. 1 persona. 1 año.">
-  <meta property="og:title" content="Antonio Hermoso — Portfolio de ingenieria">
-  <meta property="og:description" content="Construi una plataforma end-to-end de telemetria vehicular para Bomberos de Madrid. Solo. En produccion.">
+  <meta name="description" content="Plataforma end-to-end de telemetria vehicular para flotas de emergencia. 7 vehiculos en produccion. 1 persona. 794 commits.">
+  <meta property="og:title" content="Antonio Hermoso — Senior Full-Stack Engineer">
+  <meta property="og:description" content="Construi una plataforma de telemetria vehicular para Bomberos de Madrid. Tiempo real, 4 sensores, 99 modelos, pipeline completo. Solo. En produccion.">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#0d0d0d">
+  <meta property="og:url" content="https://hermoso92.github.io/dobackv2/">
+  <meta property="og:site_name" content="Antonio Hermoso — Portfolio">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Antonio Hermoso — Senior Full-Stack Engineer">
+  <meta name="twitter:description" content="Construi una plataforma de telemetria vehicular para Bomberos de Madrid. Solo. En produccion.">
+  <meta name="theme-color" content="#d97706">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -45,7 +50,7 @@
     /* ─── SCROLL PROGRESS ─── */
     .scroll-progress {
       position: fixed; top: 0; left: 0; right: 0;
-      height: 3px; background: var(--surface); z-index: 1000;
+      height: 3px; background: var(--surface); z-index: 1001;
     }
     .scroll-progress-bar {
       height: 100%; width: 0%;
@@ -60,7 +65,9 @@
       padding: 0 2rem; height: 56px;
       background: rgba(13,13,13,0.85); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
+      transition: box-shadow 0.3s;
     }
+    nav.scrolled { box-shadow: 0 4px 30px rgba(0,0,0,0.4); }
     .nav-logo {
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.9rem; font-weight: 600;
@@ -76,8 +83,48 @@
     .nav-links a {
       font-size: 0.85rem; color: var(--text2);
       text-decoration: none; transition: color 0.2s;
+      position: relative;
     }
     .nav-links a:hover { color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+    .nav-links a::after {
+      content: ''; position: absolute; bottom: -4px; left: 0; right: 0;
+      height: 2px; background: var(--accent);
+      transform: scaleX(0); transition: transform 0.2s;
+    }
+    .nav-links a:hover::after,
+    .nav-links a.active::after { transform: scaleX(1); }
+
+    /* Hamburger */
+    .hamburger {
+      display: none; background: none; border: none; cursor: pointer;
+      width: 32px; height: 24px; position: relative; z-index: 110;
+    }
+    .hamburger span {
+      display: block; width: 100%; height: 2px;
+      background: var(--text); border-radius: 2px;
+      position: absolute; left: 0; transition: all 0.3s ease;
+    }
+    .hamburger span:nth-child(1) { top: 0; }
+    .hamburger span:nth-child(2) { top: 50%; transform: translateY(-50%); }
+    .hamburger span:nth-child(3) { bottom: 0; }
+    .hamburger.open span:nth-child(1) { top: 50%; transform: translateY(-50%) rotate(45deg); }
+    .hamburger.open span:nth-child(2) { opacity: 0; }
+    .hamburger.open span:nth-child(3) { bottom: 50%; transform: translateY(50%) rotate(-45deg); }
+
+    .mobile-overlay {
+      display: none; position: fixed; inset: 0; z-index: 99;
+      background: rgba(13,13,13,0.97); backdrop-filter: blur(20px);
+      flex-direction: column; align-items: center; justify-content: center;
+      gap: 2rem;
+    }
+    .mobile-overlay.open { display: flex; }
+    .mobile-overlay a {
+      font-size: 1.4rem; color: var(--text2);
+      text-decoration: none; transition: color 0.2s;
+      font-weight: 500;
+    }
+    .mobile-overlay a:hover { color: var(--accent); }
 
     /* ─── LAYOUT ─── */
     .container { max-width: 1100px; margin: 0 auto; padding: 0 2rem; }
@@ -183,13 +230,27 @@
       cursor: pointer;
     }
     .btn-primary { background: var(--accent); color: #000; }
-    .btn-primary:hover { background: var(--accent2); transform: translateY(-2px); }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-2px); box-shadow: 0 4px 20px rgba(217,119,6,0.25); }
     .btn-ghost {
       background: transparent; color: var(--text); border: 1px solid var(--border);
     }
-    .btn-ghost:hover { border-color: var(--text3); background: var(--surface); }
+    .btn-ghost:hover { border-color: var(--text3); background: var(--surface); transform: translateY(-2px); }
 
-    /* ─── CARDS GRID ─── */
+    /* ─── PROBLEM CARDS ─── */
+    .problem-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem; margin-top: 2rem;
+    }
+    .problem-card {
+      padding: 1.25rem; border-left: 2px solid var(--red);
+      background: var(--surface); border-radius: 0 8px 8px 0;
+      transition: all 0.2s;
+    }
+    .problem-card:hover { background: var(--surface2); border-left-color: var(--accent); }
+    .problem-card p { font-size: 0.9rem; color: var(--text2); }
+    .problem-card strong { color: var(--text); }
+
+    /* ─── SOLUTION CARDS ─── */
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -258,8 +319,9 @@
       font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
       color: var(--text2); background: var(--surface);
       border: 1px solid var(--border); padding: 0.5rem 0.85rem;
-      border-radius: 6px; display: inline-block;
+      border-radius: 6px; display: inline-block; transition: all 0.2s;
     }
+    .pill:hover { border-color: var(--accent); color: var(--text); }
 
     /* ─── COMMIT BARS ─── */
     .commit-bars { margin-top: 1.5rem; }
@@ -276,7 +338,8 @@
       border-radius: 4px; overflow: hidden;
     }
     .commit-bar-fill {
-      height: 100%; border-radius: 4px; transition: width 1s ease;
+      height: 100%; border-radius: 4px;
+      width: 0; transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .commit-bar-pct {
       font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
@@ -288,7 +351,9 @@
     .timeline-row {
       display: flex; align-items: baseline; gap: 1rem;
       padding: 0.6rem 0; border-bottom: 1px solid rgba(51,51,51,0.5);
+      transition: background 0.2s;
     }
+    .timeline-row:hover { background: var(--surface); }
     .timeline-month {
       font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
       color: var(--accent); min-width: 40px; font-weight: 600;
@@ -297,6 +362,14 @@
     .timeline-commits {
       font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
       color: var(--text3);
+    }
+    .timeline-bar {
+      width: 60px; height: 6px; background: var(--surface2);
+      border-radius: 3px; overflow: hidden;
+    }
+    .timeline-bar-fill {
+      height: 100%; border-radius: 3px; background: var(--accent);
+      width: 0; transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* ─── SCORE ─── */
@@ -338,6 +411,9 @@
     }
     .metric-label { font-size: 0.72rem; color: var(--text3); margin-top: 0.15rem; }
 
+    /* Animated counter */
+    .counter { display: inline-block; }
+
     /* ─── STACK ─── */
     .stack-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
     .stack-pill {
@@ -347,6 +423,27 @@
       border-radius: 6px; transition: all 0.2s;
     }
     .stack-pill:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ─── ARCHITECTURE EMBED ─── */
+    .arch-container {
+      margin-top: 2rem;
+      border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; background: var(--surface);
+      position: relative;
+    }
+    .arch-container iframe {
+      width: 100%; height: 500px; border: none;
+      background: var(--bg);
+    }
+    .arch-expand {
+      position: absolute; top: 1rem; right: 1rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+      color: var(--text2); background: rgba(13,13,13,0.9);
+      border: 1px solid var(--border); padding: 0.4rem 0.75rem;
+      border-radius: 6px; text-decoration: none; transition: all 0.2s;
+      z-index: 10;
+    }
+    .arch-expand:hover { color: var(--text); border-color: var(--accent); }
 
     /* ─── CONTACT ─── */
     .contact-links {
@@ -381,11 +478,28 @@
     .footer-links a:hover { color: var(--text); }
     .footer-copy { font-size: 0.75rem; color: var(--text3); }
 
+    /* ─── BACK TO TOP ─── */
+    .back-to-top {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 90;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text2); font-size: 1.2rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transform: translateY(20px); pointer-events: none;
+      transition: all 0.3s ease;
+    }
+    .back-to-top.visible {
+      opacity: 1; transform: translateY(0); pointer-events: auto;
+    }
+    .back-to-top:hover {
+      background: var(--accent); color: #000; border-color: var(--accent);
+    }
+
     /* ─── RESPONSIVE ─── */
     @media (max-width: 768px) {
       nav { padding: 0 1rem; }
-      .nav-links { gap: 0.75rem; }
-      .nav-links a { font-size: 0.78rem; }
+      .nav-links { display: none; }
+      .hamburger { display: block; }
       .hero { padding: 7rem 1rem 3rem; }
       .hero-stats { flex-wrap: wrap; }
       .hero-stat { flex: 1; min-width: 100px; }
@@ -399,10 +513,12 @@
       .impact-after::before { content: 'Ahora: '; font-weight: 600; color: var(--green); }
       .commit-bar-label { min-width: 80px; font-size: 0.72rem; }
       .contact-links { flex-direction: column; }
+      .arch-container iframe { height: 350px; }
     }
     @media (max-width: 480px) {
       .hero-stat { min-width: 80px; padding: 0.75rem 1rem; }
       .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .arch-container iframe { height: 280px; }
     }
   </style>
 </head>
@@ -413,17 +529,32 @@
   </div>
 
   <!-- NAV -->
-  <nav>
-    <a href="index.html" class="nav-logo"><span class="dot"></span> antonio hermoso</a>
+  <nav id="mainNav">
+    <a href="#" class="nav-logo"><span class="dot"></span> antonio hermoso</a>
     <div class="nav-links">
       <a href="#solucion">Solucion</a>
       <a href="#impacto">Impacto</a>
       <a href="#sobre-mi">Sobre mi</a>
+      <a href="#arquitectura">Arquitectura</a>
       <a href="#evidencia">Evidencia</a>
       <a href="docs/">Docs</a>
       <a href="#contacto">Contactar</a>
     </div>
+    <button class="hamburger" id="hamburger" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
   </nav>
+
+  <!-- Mobile menu overlay -->
+  <div class="mobile-overlay" id="mobileMenu">
+    <a href="#solucion">Solucion</a>
+    <a href="#impacto">Impacto</a>
+    <a href="#sobre-mi">Sobre mi</a>
+    <a href="#arquitectura">Arquitectura</a>
+    <a href="#evidencia">Evidencia</a>
+    <a href="docs/">Documentacion</a>
+    <a href="#contacto">Contactar</a>
+  </div>
 
   <!-- ═══════════════════════════════════════════════════════ -->
   <!-- HERO                                                    -->
@@ -464,7 +595,7 @@
       </div>
 
       <div class="hero-cta">
-        <a href="#solucion" class="btn btn-primary">Ver que hace →</a>
+        <a href="#solucion" class="btn btn-primary">Ver que hace &#8594;</a>
         <a href="#contacto" class="btn btn-ghost">Contactar</a>
       </div>
     </div>
@@ -478,18 +609,18 @@
     <section id="problema" class="fade-in">
       <p class="section-label">/el problema</p>
       <h2 class="section-title">Asi funcionaba antes</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 2rem;">
-        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
-          <p style="font-size: 0.9rem; color: var(--text2);">Los incidentes de conduccion se reportaban <strong style="color:var(--text);">verbalmente</strong> cuando el conductor volvia a base</p>
+      <div class="problem-grid">
+        <div class="problem-card">
+          <p>Los incidentes de conduccion se reportaban <strong>verbalmente</strong> cuando el conductor volvia a base</p>
         </div>
-        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
-          <p style="font-size: 0.9rem; color: var(--text2);"><strong style="color:var(--text);">Sin datos</strong> para justificar mantenimiento preventivo</p>
+        <div class="problem-card">
+          <p><strong>Sin datos</strong> para justificar mantenimiento preventivo</p>
         </div>
-        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
-          <p style="font-size: 0.9rem; color: var(--text2);">Informes manuales, <strong style="color:var(--text);">dias de retraso</strong></p>
+        <div class="problem-card">
+          <p>Informes manuales, <strong>dias de retraso</strong></p>
         </div>
-        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
-          <p style="font-size: 0.9rem; color: var(--text2);"><strong style="color:var(--text);">Cero visibilidad</strong> sobre el comportamiento en ruta</p>
+        <div class="problem-card">
+          <p><strong>Cero visibilidad</strong> sobre el comportamiento en ruta</p>
         </div>
       </div>
     </section>
@@ -590,15 +721,15 @@
         <div>
           <p style="font-size: 1.05rem; color: var(--text2); line-height: 1.7; margin-bottom: 1rem;">
             <strong style="color: var(--text);">Antonio Hermoso Gonzalez.</strong>
-            Senior Full-Stack Engineer, 15+ años de experiencia.
+            Senior Full-Stack Engineer, 15+ a&ntilde;os de experiencia.
             Fui el arquitecto, el desarrollador, el QA y el responsable de seguridad
-            de DobackSoft. Diseñe cada modulo. Revise cada decision. Audite cada componente.
+            de DobackSoft. Dise&ntilde;e cada modulo. Revise cada decision. Audite cada componente.
           </p>
 
           <p style="font-size: 0.95rem; color: var(--text2); line-height: 1.7; margin-bottom: 1.5rem;">
             Para lograr esta velocidad con esta calidad, dirijo agentes de IA
             como herramientas de ejecucion.
-            <strong style="color: var(--text);">Yo diseño y audito. La IA implementa bajo mi control.</strong>
+            <strong style="color: var(--text);">Yo dise&ntilde;o y audito. La IA implementa bajo mi control.</strong>
             Cada decision queda registrada y es trazable.
           </p>
 
@@ -606,7 +737,7 @@
             <span class="pill">99 modelos de datos</span>
             <span class="pill">298 services</span>
             <span class="pill">12 modulos</span>
-            <span class="pill">Pipeline 3 sensores</span>
+            <span class="pill">Pipeline 4 sensores</span>
             <span class="pill">Motor PDF</span>
             <span class="pill">IA con RAG</span>
           </div>
@@ -617,35 +748,35 @@
             <div class="commit-bar-row">
               <span class="commit-bar-label">Fixes y calidad</span>
               <div class="commit-bar-track">
-                <div class="commit-bar-fill" style="width: 45%; background: var(--green);"></div>
+                <div class="commit-bar-fill" data-width="45" style="background: var(--green);"></div>
               </div>
               <span class="commit-bar-pct">45%</span>
             </div>
             <div class="commit-bar-row">
               <span class="commit-bar-label">Docs y refactor</span>
               <div class="commit-bar-track">
-                <div class="commit-bar-fill" style="width: 25%; background: var(--blue);"></div>
+                <div class="commit-bar-fill" data-width="25" style="background: var(--blue);"></div>
               </div>
               <span class="commit-bar-pct">25%</span>
             </div>
             <div class="commit-bar-row">
               <span class="commit-bar-label">Features</span>
               <div class="commit-bar-track">
-                <div class="commit-bar-fill" style="width: 16%; background: var(--accent);"></div>
+                <div class="commit-bar-fill" data-width="16" style="background: var(--accent);"></div>
               </div>
               <span class="commit-bar-pct">16%</span>
             </div>
             <div class="commit-bar-row">
               <span class="commit-bar-label">Auditorias</span>
               <div class="commit-bar-track">
-                <div class="commit-bar-fill" style="width: 10%; background: var(--purple);"></div>
+                <div class="commit-bar-fill" data-width="10" style="background: var(--purple);"></div>
               </div>
               <span class="commit-bar-pct">10%</span>
             </div>
             <div class="commit-bar-row">
               <span class="commit-bar-label">Seguridad</span>
               <div class="commit-bar-track">
-                <div class="commit-bar-fill" style="width: 4%; background: var(--red);"></div>
+                <div class="commit-bar-fill" data-width="4" style="background: var(--red);"></div>
               </div>
               <span class="commit-bar-pct">4%</span>
             </div>
@@ -659,36 +790,43 @@
             <div class="timeline-row">
               <span class="timeline-month">Oct</span>
               <span class="timeline-label">Genesis — schema, auth, primeros endpoints</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="11"></div></div>
               <span class="timeline-commits">23</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Nov</span>
               <span class="timeline-label">Core build — ingestion, stability, parsers</span>
-              <span class="timeline-commits">168</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="76"></div></div>
+              <span class="timeline-commits">163</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Dic</span>
               <span class="timeline-label">Consolidacion — tests, cleanup, deploy</span>
-              <span class="timeline-commits">52</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="27"></div></div>
+              <span class="timeline-commits">57</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Ene</span>
               <span class="timeline-label">Mantenimiento — bug fixes, monitoring</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="10"></div></div>
               <span class="timeline-commits">22</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Feb</span>
               <span class="timeline-label">Feature wave 2 — training, geofences, AI</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="47"></div></div>
               <span class="timeline-commits">101</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Mar</span>
               <span class="timeline-label">Ofensiva de calidad — auditorias, seguridad</span>
-              <span class="timeline-commits">226</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="100"></div></div>
+              <span class="timeline-commits">214</span>
             </div>
             <div class="timeline-row">
               <span class="timeline-month">Abr</span>
               <span class="timeline-label">Evolucion continua — pipeline v3, docs</span>
+              <div class="timeline-bar"><div class="timeline-bar-fill" data-width="100"></div></div>
               <span class="timeline-commits">214</span>
             </div>
           </div>
@@ -708,6 +846,29 @@
     </section>
 
     <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- ARQUITECTURA                                           -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="arquitectura" class="fade-in">
+      <p class="section-label">/arquitectura</p>
+      <h2 class="section-title">Como esta construido</h2>
+      <p class="section-desc">
+        Diagrama interactivo de la arquitectura real del sistema.
+        Zoom y scroll para explorar cada componente.
+      </p>
+
+      <div class="arch-container">
+        <a href="diagrama.html" target="_blank" class="arch-expand" title="Abrir en pantalla completa">&#x26F6; Pantalla completa</a>
+        <iframe
+          src="https://link.excalidraw.com/readonly/PBCezlsLkxJ8Hp7xrLj0?darkMode=true"
+          allow="clipboard-read; clipboard-write"
+          allowfullscreen
+          loading="lazy"
+          title="Diagrama de arquitectura DobackSoft V3">
+        </iframe>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
     <!-- EVIDENCIA                                              -->
     <!-- ═══════════════════════════════════════════════════════ -->
     <section id="evidencia" class="fade-in">
@@ -717,27 +878,27 @@
 
       <div class="metrics-grid" style="margin-top: 2rem;">
         <div class="metric">
-          <div class="metric-num">298</div>
+          <div class="metric-num"><span class="counter" data-target="298">0</span></div>
           <div class="metric-label">services</div>
         </div>
         <div class="metric">
-          <div class="metric-num">71</div>
+          <div class="metric-num"><span class="counter" data-target="71">0</span></div>
           <div class="metric-label">controllers</div>
         </div>
         <div class="metric">
-          <div class="metric-num">124</div>
+          <div class="metric-num"><span class="counter" data-target="124">0</span></div>
           <div class="metric-label">route files</div>
         </div>
         <div class="metric">
-          <div class="metric-num">373</div>
+          <div class="metric-num"><span class="counter" data-target="440">0</span></div>
           <div class="metric-label">componentes UI</div>
         </div>
         <div class="metric">
-          <div class="metric-num">99</div>
+          <div class="metric-num"><span class="counter" data-target="99">0</span></div>
           <div class="metric-label">modelos DB</div>
         </div>
         <div class="metric">
-          <div class="metric-num">772</div>
+          <div class="metric-num"><span class="counter" data-target="794">0</span></div>
           <div class="metric-label">commits</div>
         </div>
       </div>
@@ -747,23 +908,23 @@
         <span class="stack-pill">Node.js</span>
         <span class="stack-pill">Express</span>
         <span class="stack-pill">React</span>
-        <span class="stack-pill">PostgreSQL</span>
+        <span class="stack-pill">PostgreSQL + PostGIS</span>
         <span class="stack-pill">Prisma</span>
         <span class="stack-pill">Docker</span>
         <span class="stack-pill">Redis</span>
         <span class="stack-pill">BullMQ</span>
         <span class="stack-pill">WebSocket</span>
-        <span class="stack-pill">PostGIS</span>
         <span class="stack-pill">OpenAI</span>
         <span class="stack-pill">Valhalla</span>
         <span class="stack-pill">Zustand</span>
         <span class="stack-pill">Tailwind</span>
         <span class="stack-pill">Zod</span>
+        <span class="stack-pill">Jest</span>
+        <span class="stack-pill">Playwright</span>
       </div>
 
       <div style="margin-top: 2rem; display: flex; gap: 1rem; flex-wrap: wrap;">
-        <a href="docs/" class="btn btn-primary">Ver documentacion tecnica completa →</a>
-        <a href="diagrama.html" class="btn btn-ghost" target="_blank">Diagrama de arquitectura →</a>
+        <a href="docs/" class="btn btn-primary">Ver documentacion tecnica completa &#8594;</a>
       </div>
     </section>
 
@@ -785,13 +946,13 @@
             ia@cosigein.es
           </div>
         </a>
-        <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" class="contact-link">
+        <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" rel="noopener" class="contact-link">
           <div>
             <span class="cl-label">LinkedIn</span>
             antonio-hermoso-gonzalez
           </div>
         </a>
-        <a href="https://github.com/hermoso92" target="_blank" class="contact-link">
+        <a href="https://github.com/hermoso92" target="_blank" rel="noopener" class="contact-link">
           <div>
             <span class="cl-label">GitHub</span>
             hermoso92
@@ -806,31 +967,121 @@
   <footer>
     <div class="footer-links">
       <a href="docs/">Documentacion tecnica</a>
-      <a href="diagrama.html" target="_blank">Diagrama</a>
-      <a href="https://github.com/hermoso92/dobackv2" target="_blank">Repositorio</a>
+      <a href="#arquitectura">Arquitectura</a>
+      <a href="https://github.com/hermoso92/dobackv2" target="_blank" rel="noopener">Repositorio</a>
     </div>
-    <p class="footer-copy">Antonio Hermoso Gonzalez · 2026</p>
+    <p class="footer-copy">Antonio Hermoso Gonzalez &middot; 2026</p>
   </footer>
 
+  <!-- Back to top -->
+  <button class="back-to-top" id="backToTop" aria-label="Volver arriba">&#8593;</button>
+
   <script>
-    // Scroll progress
+    // ── Scroll progress + nav shadow ──
+    const scrollBar = document.getElementById('scrollBar');
+    const mainNav = document.getElementById('mainNav');
+    const backToTop = document.getElementById('backToTop');
+
     window.addEventListener('scroll', () => {
       const s = document.documentElement.scrollTop;
       const h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      document.getElementById('scrollBar').style.width = (h > 0 ? (s / h) * 100 : 0) + '%';
+      scrollBar.style.width = (h > 0 ? (s / h) * 100 : 0) + '%';
+      mainNav.classList.toggle('scrolled', s > 20);
+      backToTop.classList.toggle('visible', s > 600);
     });
 
-    // Intersection observer for fade-in
-    const observer = new IntersectionObserver((entries) => {
+    backToTop.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // ── Hamburger menu ──
+    const hamburger = document.getElementById('hamburger');
+    const mobileMenu = document.getElementById('mobileMenu');
+
+    hamburger.addEventListener('click', () => {
+      hamburger.classList.toggle('open');
+      mobileMenu.classList.toggle('open');
+      document.body.style.overflow = mobileMenu.classList.contains('open') ? 'hidden' : '';
+    });
+
+    mobileMenu.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        hamburger.classList.remove('open');
+        mobileMenu.classList.remove('open');
+        document.body.style.overflow = '';
+      });
+    });
+
+    // ── Active nav link on scroll ──
+    const sections = document.querySelectorAll('section[id]');
+    const navLinks = document.querySelectorAll('.nav-links a[href^="#"]');
+
+    const navObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          navLinks.forEach(link => {
+            link.classList.toggle('active',
+              link.getAttribute('href') === '#' + entry.target.id
+            );
+          });
+        }
+      });
+    }, { threshold: 0.3, rootMargin: '-56px 0px -40% 0px' });
+
+    sections.forEach(sec => navObserver.observe(sec));
+
+    // ── Fade-in observer ──
+    const fadeObserver = new IntersectionObserver((entries) => {
       entries.forEach(e => {
         if (e.isIntersecting) {
           e.target.classList.add('visible');
-          observer.unobserve(e.target);
+          fadeObserver.unobserve(e.target);
         }
       });
     }, { threshold: 0.1 });
 
-    document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+    document.querySelectorAll('.fade-in').forEach(el => fadeObserver.observe(el));
+
+    // ── Animated counters ──
+    const counterObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const el = entry.target;
+          const target = parseInt(el.dataset.target, 10);
+          const duration = 1500;
+          const start = performance.now();
+
+          function tick(now) {
+            const elapsed = now - start;
+            const progress = Math.min(elapsed / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = Math.round(eased * target);
+            if (progress < 1) requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+          counterObserver.unobserve(el);
+        }
+      });
+    }, { threshold: 0.5 });
+
+    document.querySelectorAll('.counter').forEach(el => counterObserver.observe(el));
+
+    // ── Animated bars (commit + timeline) ──
+    const barObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const fills = entry.target.querySelectorAll('[data-width]');
+          fills.forEach((fill, i) => {
+            setTimeout(() => {
+              fill.style.width = fill.dataset.width + '%';
+            }, i * 100);
+          });
+          barObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('.commit-bars, .timeline').forEach(el => barObserver.observe(el));
   </script>
 </body>
 </html>
