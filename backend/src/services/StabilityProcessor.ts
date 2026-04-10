@@ -95,7 +95,7 @@ export class StabilityProcessor {
      * CAMBIO v2: Usa una ventana de las últimas N mediciones para calcular
      * medianas (robustas a outliers) en vez de solo la última muestra.
      */
-    public processMeasurements(measurements: StabilityMeasurements[]): StabilityResult {
+    public processMeasurements(measurements: StabilityMeasurements[], gpsSpeed?: number): StabilityResult {
         const qualityNotes: string[] = [];
 
         if (!measurements || measurements.length === 0) {
@@ -149,7 +149,7 @@ export class StabilityProcessor {
                 rollAngle,
                 pitchAngle,
                 yawAngle,
-                speed: 0,
+                speed: gpsSpeed ?? 0,
                 lateralAcceleration,
                 longitudinalAcceleration,
                 verticalAcceleration,

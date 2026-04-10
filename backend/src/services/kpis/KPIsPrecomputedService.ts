@@ -58,8 +58,8 @@ export class KPIsPrecomputedService {
 
         let kmTotal = 0;
         let drivingMinutes = 0;
-        let rotativoOnMinutes = 0;
-        let totalMinutesObserved = 0;
+        let rotativoOnMinutesFueraParque = 0;
+        let tiempoFueraParqueMinutes = 0;
 
         let criticalEvents = 0;
         let dangerousEvents = 0;
@@ -99,8 +99,9 @@ export class KPIsPrecomputedService {
             // Actividad
             kmTotal += Number(record.distanciaRecorrida ?? 0);
             drivingMinutes += toNumber(record.tiempoEnMovimiento);
-            rotativoOnMinutes += toNumber(record.tiempoEnParqueConRotativo) + outsideRotOnMinutes + toNumber(record.tiempoEnTallerConRotativo);
-            totalMinutesObserved += totalMinutesDay;
+            // Rotativo%: denominador = tiempo fuera de parque (consistente con todos los paths)
+            rotativoOnMinutesFueraParque += outsideRotOnMinutes;
+            tiempoFueraParqueMinutes += outsideRotOnMinutes + toNumber(record.clave5Minutes);
 
             // Eventos
             criticalEvents += toNumber(record.eventosCriticos);
@@ -148,9 +149,9 @@ export class KPIsPrecomputedService {
         const totalTimeSeconds = KPI_KEYS.reduce((sum, key) => sum + durations[key], 0);
         const timeOutsideSeconds = durations[2] + durations[3] + durations[5];
         const drivingHours = drivingMinutes / 60;
-        const rotativoOnSeconds = Math.round(rotativoOnMinutes * 60);
-        const rotativoPct = totalMinutesObserved > 0
-            ? Math.min(100, Math.max(0, (rotativoOnMinutes / totalMinutesObserved) * 100))
+        const rotativoOnSeconds = Math.round(rotativoOnMinutesFueraParque * 60);
+        const rotativoPct = tiempoFueraParqueMinutes > 0
+            ? Math.min(100, Math.max(0, (rotativoOnMinutesFueraParque / tiempoFueraParqueMinutes) * 100))
             : 0;
         const averageSpeed = drivingHours > 0
             ? Math.round((kmTotal / drivingHours) * 10) / 10

@@ -40,7 +40,8 @@ export class StabilityAnalysisService {
      */
     public async analyzeData(
         measurements: StabilityMeasurements[],
-        vehicleId?: string
+        vehicleId?: string,
+        gpsSpeed?: number
     ): Promise<AnalysisResult> {
         if (!measurements || measurements.length === 0) {
             return {
@@ -62,7 +63,7 @@ export class StabilityAnalysisService {
             }
         }
 
-        const metrics = this.calculateMetrics(measurements, vehicleParams, physicalLimits);
+        const metrics = this.calculateMetrics(measurements, vehicleParams, physicalLimits, gpsSpeed);
         const events = this.detectEvents(measurements, metrics);
 
         return { metrics, events };
@@ -94,7 +95,8 @@ export class StabilityAnalysisService {
     private calculateMetrics(
         measurements: StabilityMeasurements[],
         vehicleParams?: VehicleStabilityParams,
-        physicalLimits?: VehiclePhysicalLimits
+        physicalLimits?: VehiclePhysicalLimits,
+        gpsSpeed?: number
     ): StabilityMetrics {
         // Paso 1: Sanitizar — validación física + spike filtering
         const { cleaned, report } = sanitizeMeasurements(
@@ -112,7 +114,7 @@ export class StabilityAnalysisService {
 
         // Paso 2: Procesar con StabilityProcessor v2
         const proc = new StabilityProcessor(vehicleParams ?? DEFAULT_VEHICLE_PARAMS);
-        const result = proc.processMeasurements(cleaned);
+        const result = proc.processMeasurements(cleaned, gpsSpeed);
 
         if (result.meta.quality !== 'FULL') {
             logger.warn('Stability calculation quality degraded', {

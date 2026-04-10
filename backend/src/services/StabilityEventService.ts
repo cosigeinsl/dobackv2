@@ -222,8 +222,8 @@ function compareStabilityLevel(a: StabilityLevel, b: StabilityLevel): number {
 export async function generateStabilityEvents(sessionId: string): Promise<{ events: StabilityEvent[], quality: { total, interpolated, exact, discarded } }> {
     logger.info('Iniciando generación de eventos de estabilidad', { sessionId });
 
-    // Obtener datos de la sesión
-    const [stabilityData, gpsData, canData] = await Promise.all([
+    // Obtener datos de la sesión (incluye RotativoMeasurement para estado real del rotativo)
+    const [stabilityData, gpsData, canData, rotativoData] = await Promise.all([
         prisma.stabilityMeasurement.findMany({
             where: { sessionId },
             orderBy: { timestamp: 'asc' }
@@ -235,6 +235,11 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         prisma.canMeasurement.findMany({
             where: { sessionId },
             orderBy: { timestamp: 'asc' }
+        }),
+        prisma.rotativoMeasurement.findMany({
+            where: { sessionId },
+            orderBy: { timestamp: 'asc' },
+            select: { timestamp: true, state: true }
         })
     ]);
 
@@ -338,13 +343,31 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         });
     });
 
+    // Interpolar estado del rotativo desde RotativoMeasurement (estado real, no hardcoded)
+    const ROTATIVO_ON_STATES = new Set(['1', '2', '5']);
+    const sortedRotativo = rotativoData; // ya viene ordenado por timestamp ASC
+
+    const interpolateRotativo = (targetTimestamp: Date): boolean => {
+        if (sortedRotativo.length === 0) return false; // Sin datos → asumir apagado
+        // Buscar el último RotativoMeasurement con timestamp <= target
+        let lastState = false;
+        for (const rm of sortedRotativo) {
+            if (rm.timestamp <= targetTimestamp) {
+                lastState = ROTATIVO_ON_STATES.has(rm.state);
+            } else {
+                break;
+            }
+        }
+        return lastState;
+    };
+
     const canMap = new Map<string, CANPoint>();
     canData.forEach(can => {
         canMap.set(can.timestamp.toISOString(), {
             timestamp: can.timestamp.toISOString(),
             engineRPM: can.engineRpm,
             vehicleSpeed: can.vehicleSpeed,
-            rotativo: true // Por defecto asumimos rotativo activo
+            rotativo: interpolateRotativo(can.timestamp)
         });
     });
 

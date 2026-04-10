@@ -179,7 +179,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Zonas encontradas: ${zones.length}`);
 
             // 2. Obtener sesiones del vehículo en el rango de fechas
-            const sessions = await this.getSessionsInRange(vehicleId, startDate, endDate);
+            const sessions = await this.getSessionsInRange(vehicleId, startDate, endDate, organizationId);
             logger.info(`[AdvancedKPI] Sesiones encontradas en rango: ${sessions.length}`);
 
             if (sessions.length === 0) {
@@ -269,7 +269,7 @@ export class AdvancedKPIService {
     /**
      * Obtiene las sesiones de un vehículo en un rango de fechas
      */
-    private async getSessionsInRange(vehicleId: string, startDate: Date, endDate: Date) {
+    private async getSessionsInRange(vehicleId: string, startDate: Date, endDate: Date, organizationId: string) {
         const startOfRange = new Date(startDate);
         startOfRange.setHours(0, 0, 0, 0);
         const endOfRange = new Date(endDate);
@@ -278,6 +278,7 @@ export class AdvancedKPIService {
         const sessions = await prisma.session.findMany({
             where: {
                 vehicleId,
+                organizationId,
                 startTime: { gte: startOfRange, lte: endOfRange }
             },
             select: { id: true, startTime: true, endTime: true }
@@ -631,6 +632,9 @@ export class AdvancedKPIService {
             switch (sev) {
                 case 'grave':
                     eventosCriticos++;
+                    break;
+                case 'peligrosa':
+                    eventosPeligrosos++;
                     break;
                 case 'moderada':
                     eventosModerados++;

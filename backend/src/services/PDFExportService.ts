@@ -1959,142 +1959,72 @@ export class PDFExportService {
                 return [];
             }
 
-            // Obtener filtros de fecha
             const filters = config.filters || {};
             const dateFrom = filters.from || filters.startDate || ((config as KPIsConfig).dateRange?.start);
             const dateTo = filters.to || filters.endDate || ((config as KPIsConfig).dateRange?.end);
             const vehicleIds = filters.vehicleIds || filters.vehicles;
 
-            // Si no hay fechas, usar últimos 30 días
             const endDate = dateTo ? new Date(dateTo as string) : new Date();
             const startDate = dateFrom ? new Date(dateFrom as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-            // Obtener sesiones en el rango
-            const sessionsWhere: Prisma.SessionWhereInput = {
+            // Leer de advancedVehicleKPI (misma fuente que el dashboard)
+            const where: Prisma.AdvancedVehicleKPIWhereInput = {
                 organizationId: config.organizationId,
-                startTime: {
-                    gte: startDate,
-                    lte: endDate
-                }
+                date: { gte: startDate, lte: endDate },
+                isValid: true
             };
-
             if (vehicleIds && Array.isArray(vehicleIds) && vehicleIds.length > 0) {
-                sessionsWhere!.vehicleId = { in: vehicleIds };
+                where.vehicleId = { in: vehicleIds as string[] };
             }
 
-            const sessions = await prisma.session.findMany({
-                where: sessionsWhere,
+            const kpiRows = await prisma.advancedVehicleKPI.findMany({
+                where,
                 select: {
-                    id: true,
-                    startTime: true,
-                    endTime: true,
-                    vehicleId: true
+                    tiempoEnMovimiento: true,
+                    tiempoEnParque: true,
+                    distanciaRecorrida: true,
+                    tiempoFueraParqueConRotativo: true,
+                    tiempoFueraParqueSinRotativo: true,
+                    eventosCriticos: true,
+                    eventosPeligrosos: true,
+                    eventosModerados: true,
+                    eventosLeves: true,
                 }
             });
 
-            if (sessions.length === 0) {
-                logger.warn('No hay sesiones disponibles para calcular KPIs', {
-                    organizationId: config.organizationId,
-                    dateRange: { startDate, endDate }
-                });
-                return [];
+            if (kpiRows.length === 0) return [];
+
+            // Agregar todos los rows
+            let drivingMinutes = 0, parkMinutes = 0, km = 0;
+            let rotOnMin = 0, rotTotalFueraMin = 0;
+            let critical = 0, dangerous = 0, moderate = 0, light = 0;
+
+            for (const r of kpiRows) {
+                drivingMinutes += r.tiempoEnMovimiento;
+                parkMinutes += r.tiempoEnParque;
+                km += Number(r.distanciaRecorrida);
+                rotOnMin += r.tiempoFueraParqueConRotativo;
+                rotTotalFueraMin += r.tiempoFueraParqueConRotativo + r.tiempoFueraParqueSinRotativo;
+                critical += r.eventosCriticos;
+                dangerous += r.eventosPeligrosos;
+                moderate += r.eventosModerados;
+                light += r.eventosLeves;
             }
 
-            const sessionIds = sessions.map(s => s.id);
-
-            // Calcular horas de conducción
-            let totalDrivingSeconds = 0;
-            sessions.forEach(session => {
-                const start = session.startTime;
-                const end = session.endTime || new Date();
-                const duration = Math.max(0, end.getTime() - start.getTime());
-                totalDrivingSeconds += Math.floor(duration / 1000);
-            });
-
-            const hours = Math.floor(totalDrivingSeconds / 3600);
-            const minutes = Math.floor((totalDrivingSeconds % 3600) / 60);
-            const drivingHoursFormatted = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-
-            // Calcular kilómetros recorridos
-            const gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: { in: sessionIds } },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    timestamp: true,
-                    sessionId: true
-                },
-                orderBy: { timestamp: 'asc' }
-            });
-
-            let totalKm = 0;
-            const gpsBySession = new Map<string, typeof gpsPoints>();
-            gpsPoints.forEach(point => {
-                if (!gpsBySession.has(point.sessionId)) {
-                    gpsBySession.set(point.sessionId, []);
-                }
-                gpsBySession.get(point.sessionId)!.push(point);
-            });
-
-            // Calcular distancia usando Haversine
-            gpsBySession.forEach((points, sessionId) => {
-                if (points.length < 2) return;
-                for (let i = 1; i < points.length; i++) {
-                    const prev = points[i - 1];
-                    const curr = points[i];
-                    const distance = this.haversineDistance(
-                        prev.latitude,
-                        prev.longitude,
-                        curr.latitude,
-                        curr.longitude
-                    );
-                    totalKm += distance;
-                }
-            });
-
-            // Calcular tiempo en parque (Clave 1)
-            const parkSegments = await prisma.operationalStateSegment.findMany({
-                where: {
-                    sessionId: { in: sessionIds },
-                    clave: 1
-                },
-                select: {
-                    durationSeconds: true
-                }
-            });
-
-            let totalParkSeconds = 0;
-            parkSegments.forEach(seg => {
-                totalParkSeconds += seg.durationSeconds || 0;
-            });
-
-            const parkHours = Math.floor(totalParkSeconds / 3600);
-            const parkMinutes = Math.floor((totalParkSeconds % 3600) / 60);
-            const parkTimeFormatted = `${parkHours.toString().padStart(2, '0')}:${parkMinutes.toString().padStart(2, '0')}`;
-
-            // Calcular tiempo con rotativo (porcentaje)
-            const rotativoMeasurements = await prisma.rotativoMeasurement.findMany({
-                where: { sessionId: { in: sessionIds } },
-                select: { state: true }
-            });
-
-            const rotativoOnCount = rotativoMeasurements.filter(m => m.state === '1' || m.state === 'ON' || m.state === 'on').length;
-            const rotativoPercentage = rotativoMeasurements.length > 0
-                ? ((rotativoOnCount / rotativoMeasurements.length) * 100).toFixed(1)
+            const drivingH = Math.floor(drivingMinutes / 60);
+            const drivingM = Math.round(drivingMinutes % 60);
+            const parkH = Math.floor(parkMinutes / 60);
+            const parkM = Math.round(parkMinutes % 60);
+            const rotPct = rotTotalFueraMin > 0
+                ? ((rotOnMin / rotTotalFueraMin) * 100).toFixed(1)
                 : '0.0';
-
-            // Calcular total de incidencias (eventos de estabilidad)
-            const totalEvents = await prisma.stability_events.count({
-                where: {
-                    session_id: { in: sessionIds }
-                }
-            });
+            const totalEvents = critical + dangerous + moderate + light;
 
             return [
-                { name: 'Horas de Conducción', value: drivingHoursFormatted, unit: 'horas' },
-                { name: 'Kilómetros Recorridos', value: totalKm.toFixed(1), unit: 'km' },
-                { name: 'Tiempo en Parque', value: parkTimeFormatted, unit: 'horas' },
-                { name: 'Tiempo con Rotativo', value: rotativoPercentage, unit: '%' },
+                { name: 'Horas de Conducción', value: `${drivingH.toString().padStart(2, '0')}:${drivingM.toString().padStart(2, '0')}`, unit: 'horas' },
+                { name: 'Kilómetros Recorridos', value: km.toFixed(1), unit: 'km' },
+                { name: 'Tiempo en Parque', value: `${parkH.toString().padStart(2, '0')}:${parkM.toString().padStart(2, '0')}`, unit: 'horas' },
+                { name: 'Tiempo con Rotativo', value: rotPct, unit: '%' },
                 { name: 'Total de Incidencias', value: totalEvents.toString(), unit: 'eventos' }
             ];
         } catch (error) {

@@ -195,7 +195,7 @@ export class KPIStabilityService {
                 raw_si: rawSi ?? undefined,
                 details
             });
-            const bucketKey = sev === 'grave' ? 'critical' : sev === 'moderada' ? 'moderate' : 'light';
+            const bucketKey = (sev === 'grave' || sev === 'peligrosa') ? 'critical' : sev === 'moderada' ? 'moderate' : 'light';
 
             totalIncidents += 1;
             if (bucketKey === 'critical') critical += 1;

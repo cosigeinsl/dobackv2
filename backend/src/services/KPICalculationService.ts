@@ -172,11 +172,11 @@ export class KPICalculationService {
                 incidents,
                 speeding: {
                     on: {
-                        count: Math.round(speedingTotal * 0.7),
+                        count: speedingTotal,
                         duration: this.formatDuration(speedingFuera * 60),
                     },
                     off: {
-                        count: Math.round(speedingTotal * 0.3),
+                        count: 0,
                         duration: this.formatDuration(speedingParque * 60),
                     },
                 },
