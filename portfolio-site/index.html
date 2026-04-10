@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antonio Hermoso — El sistema que monitoriza Bomberos de Madrid</title>
+  <meta name="description" content="Plataforma de telemetria vehicular para flotas de emergencia. 7 vehiculos en produccion. 1 persona. 1 año.">
+  <meta property="og:title" content="Antonio Hermoso — Portfolio de ingenieria">
+  <meta property="og:description" content="Construi una plataforma end-to-end de telemetria vehicular para Bomberos de Madrid. Solo. En produccion.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0d0d0d">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0d0d;
+      --bg-alt:   #111111;
+      --surface:  #1a1a1a;
+      --surface2: #222222;
+      --border:   #333333;
+      --text:     #eeeeee;
+      --text2:    #999999;
+      --text3:    #666666;
+      --accent:   #d97706;
+      --accent2:  #f59e0b;
+      --green:    #22c55e;
+      --blue:     #3b82f6;
+      --purple:   #a855f7;
+      --red:      #ef4444;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ─── SCROLL PROGRESS ─── */
+    .scroll-progress {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 3px; background: var(--surface); z-index: 1000;
+    }
+    .scroll-progress-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 0.1s ease;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 56px;
+      background: rgba(13,13,13,0.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem; font-weight: 600;
+      color: var(--text); text-decoration: none;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .nav-logo .dot {
+      width: 8px; height: 8px; background: var(--green);
+      border-radius: 50%; animation: pulse 2s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .nav-links { display: flex; gap: 1.5rem; }
+    .nav-links a {
+      font-size: 0.85rem; color: var(--text2);
+      text-decoration: none; transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    /* ─── LAYOUT ─── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 2rem; }
+    section { padding: 5rem 0; }
+    section + section { border-top: 1px solid var(--border); }
+
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; font-weight: 600; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.75rem;
+    }
+    .section-title {
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 700; letter-spacing: -0.03em;
+    }
+    .section-desc {
+      font-size: 1.05rem; color: var(--text2);
+      line-height: 1.65; max-width: 640px; margin-top: 0.75rem;
+    }
+
+    /* ─── ANIMATIONS ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in {
+      opacity: 0; transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+    /* ─── HERO ─── */
+    .hero {
+      min-height: 100vh; display: flex; flex-direction: column;
+      justify-content: center; padding: 8rem 2rem 4rem;
+      max-width: 1100px; margin: 0 auto;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34,197,94,0.06), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 60%, rgba(217,119,6,0.04), transparent);
+      pointer-events: none;
+    }
+    .hero-content { position: relative; z-index: 1; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+      color: var(--green); background: rgba(34,197,94,0.08);
+      border: 1px solid rgba(34,197,94,0.2);
+      padding: 0.35rem 0.75rem; border-radius: 20px; margin-bottom: 1.5rem;
+      animation: fadeUp 0.6s ease 0.1s forwards; opacity: 0;
+    }
+    .hero-title {
+      font-size: clamp(2.5rem, 6vw, 4rem); font-weight: 800;
+      letter-spacing: -0.04em; line-height: 1.1; margin-bottom: 1.25rem;
+      animation: fadeUp 0.6s ease 0.2s forwards; opacity: 0;
+    }
+    .hero-title .accent { color: var(--accent); }
+    .hero-title .green { color: var(--green); }
+    .hero-subtitle {
+      font-size: clamp(1rem, 2.5vw, 1.25rem); color: var(--text2);
+      font-weight: 400; max-width: 620px; margin-bottom: 2rem; line-height: 1.65;
+      animation: fadeUp 0.6s ease 0.35s forwards; opacity: 0;
+    }
+    .hero-subtitle strong { color: var(--text); font-weight: 500; }
+    .hero-stats {
+      display: flex; gap: 0; margin-bottom: 2.5rem;
+      animation: fadeUp 0.6s ease 0.5s forwards; opacity: 0;
+    }
+    .hero-stat {
+      padding: 1rem 1.5rem; border-right: 1px solid var(--border);
+      transition: background 0.2s;
+    }
+    .hero-stat:hover { background: var(--surface); }
+    .hero-stat:last-child { border-right: none; }
+    .hero-stat .val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.75rem; font-weight: 700; color: var(--text);
+      display: block; line-height: 1.2;
+    }
+    .hero-stat .val-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem; font-weight: 700; color: var(--green);
+      display: block; line-height: 1.2; margin-top: 0.2rem;
+    }
+    .hero-stat .lbl {
+      font-size: 0.7rem; color: var(--text3);
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .hero-cta {
+      display: flex; gap: 1rem; flex-wrap: wrap;
+      animation: fadeUp 0.6s ease 0.65s forwards; opacity: 0;
+    }
+
+    /* ─── BUTTONS ─── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.75rem 1.5rem; font-size: 0.9rem; font-weight: 600;
+      text-decoration: none; border-radius: 8px; transition: all 0.2s;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-2px); }
+    .btn-ghost {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--text3); background: var(--surface); }
+
+    /* ─── CARDS GRID ─── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      transition: all 0.25s ease; position: relative;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0;
+      height: 2px; background: linear-gradient(90deg, var(--accent), var(--green));
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .card:hover {
+      border-color: var(--accent); transform: translateY(-4px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    }
+    .card:hover::before { opacity: 1; }
+
+    .card-body { padding: 1.5rem; }
+    .card-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.5rem; font-weight: 700; line-height: 1;
+      margin-bottom: 0.75rem; opacity: 0.15;
+    }
+    .card[data-accent="blue"] .card-num { color: var(--blue); }
+    .card[data-accent="green"] .card-num { color: var(--green); }
+    .card[data-accent="amber"] .card-num { color: var(--accent); }
+    .card-title {
+      font-size: 1.15rem; font-weight: 600; margin-bottom: 0.5rem;
+    }
+    .card-desc {
+      font-size: 0.9rem; color: var(--text2); line-height: 1.55;
+    }
+
+    /* ─── IMPACT TABLE ─── */
+    .impact-grid {
+      display: grid; gap: 0;
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .impact-row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      background: var(--surface); transition: background 0.2s;
+    }
+    .impact-row:hover { background: var(--surface2); }
+    .impact-row + .impact-row { border-top: 1px solid var(--border); }
+    .impact-row.header { background: var(--surface2); }
+    .impact-row.header .impact-cell {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em; padding: 1rem 1.5rem;
+    }
+    .impact-row.header .impact-before { color: var(--text3); }
+    .impact-row.header .impact-after { color: var(--green); }
+    .impact-cell { padding: 1.25rem 1.5rem; font-size: 0.9rem; line-height: 1.5; }
+    .impact-before { color: var(--text3); border-right: 1px solid var(--border); }
+
+    /* ─── PROFILE ─── */
+    .profile-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;
+      align-items: start;
+    }
+    .pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      color: var(--text2); background: var(--surface);
+      border: 1px solid var(--border); padding: 0.5rem 0.85rem;
+      border-radius: 6px; display: inline-block;
+    }
+
+    /* ─── COMMIT BARS ─── */
+    .commit-bars { margin-top: 1.5rem; }
+    .commit-bar-row {
+      display: flex; align-items: center; gap: 1rem;
+      margin-bottom: 0.6rem;
+    }
+    .commit-bar-label {
+      font-size: 0.8rem; color: var(--text2); min-width: 120px;
+      text-align: right;
+    }
+    .commit-bar-track {
+      flex: 1; height: 8px; background: var(--surface2);
+      border-radius: 4px; overflow: hidden;
+    }
+    .commit-bar-fill {
+      height: 100%; border-radius: 4px; transition: width 1s ease;
+    }
+    .commit-bar-pct {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+      color: var(--text3); min-width: 36px;
+    }
+
+    /* ─── TIMELINE ─── */
+    .timeline { margin-top: 2rem; }
+    .timeline-row {
+      display: flex; align-items: baseline; gap: 1rem;
+      padding: 0.6rem 0; border-bottom: 1px solid rgba(51,51,51,0.5);
+    }
+    .timeline-month {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      color: var(--accent); min-width: 40px; font-weight: 600;
+    }
+    .timeline-label { font-size: 0.85rem; color: var(--text2); flex: 1; }
+    .timeline-commits {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      color: var(--text3);
+    }
+
+    /* ─── SCORE ─── */
+    .score-block {
+      background: rgba(217,119,6,0.08);
+      border: 1px solid rgba(217,119,6,0.2);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px; padding: 1.5rem; margin-top: 1.5rem;
+    }
+    .score-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.5rem; font-weight: 700; color: var(--accent);
+      line-height: 1;
+    }
+    .score-label {
+      font-size: 0.85rem; color: var(--text2); margin-top: 0.25rem;
+    }
+    .score-explain {
+      font-size: 0.85rem; color: var(--text3); margin-top: 0.75rem;
+      line-height: 1.5;
+    }
+
+    /* ─── METRICS GRID ─── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden;
+    }
+    .metric {
+      background: var(--surface); padding: 1.25rem;
+      text-align: center; transition: background 0.2s;
+    }
+    .metric:hover { background: var(--surface2); }
+    .metric-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.5rem; font-weight: 700; color: var(--text);
+    }
+    .metric-label { font-size: 0.72rem; color: var(--text3); margin-top: 0.15rem; }
+
+    /* ─── STACK ─── */
+    .stack-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+    .stack-pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+      color: var(--text2); background: var(--surface);
+      border: 1px solid var(--border); padding: 0.4rem 0.75rem;
+      border-radius: 6px; transition: all 0.2s;
+    }
+    .stack-pill:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ─── CONTACT ─── */
+    .contact-links {
+      display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 2rem;
+    }
+    .contact-link {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 1rem 1.5rem; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px;
+      text-decoration: none; color: var(--text); transition: all 0.2s;
+      font-size: 0.95rem; font-weight: 500;
+    }
+    .contact-link:hover {
+      border-color: var(--accent); transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+    .contact-link .cl-label {
+      font-size: 0.7rem; color: var(--text3); text-transform: uppercase;
+      letter-spacing: 0.05em; display: block;
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      padding: 3rem 2rem; text-align: center;
+      border-top: 1px solid var(--border);
+    }
+    .footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; }
+    .footer-links a {
+      font-size: 0.85rem; color: var(--text2); text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy { font-size: 0.75rem; color: var(--text3); }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 768px) {
+      nav { padding: 0 1rem; }
+      .nav-links { gap: 0.75rem; }
+      .nav-links a { font-size: 0.78rem; }
+      .hero { padding: 7rem 1rem 3rem; }
+      .hero-stats { flex-wrap: wrap; }
+      .hero-stat { flex: 1; min-width: 100px; }
+      .container { padding: 0 1rem; }
+      .profile-grid { grid-template-columns: 1fr; }
+      .impact-row { grid-template-columns: 1fr; }
+      .impact-before { border-right: none; border-bottom: 1px solid var(--border); }
+      .impact-row.header { display: none; }
+      .impact-cell { padding: 1rem 1.25rem; }
+      .impact-before::before { content: 'Antes: '; font-weight: 600; color: var(--text3); }
+      .impact-after::before { content: 'Ahora: '; font-weight: 600; color: var(--green); }
+      .commit-bar-label { min-width: 80px; font-size: 0.72rem; }
+      .contact-links { flex-direction: column; }
+    }
+    @media (max-width: 480px) {
+      .hero-stat { min-width: 80px; padding: 0.75rem 1rem; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="scroll-progress">
+    <div class="scroll-progress-bar" id="scrollBar"></div>
+  </div>
+
+  <!-- NAV -->
+  <nav>
+    <a href="index.html" class="nav-logo"><span class="dot"></span> antonio hermoso</a>
+    <div class="nav-links">
+      <a href="#solucion">Solucion</a>
+      <a href="#impacto">Impacto</a>
+      <a href="#sobre-mi">Sobre mi</a>
+      <a href="#evidencia">Evidencia</a>
+      <a href="docs/">Docs</a>
+      <a href="#contacto">Contactar</a>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- HERO                                                    -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-badge"><span>●</span> En produccion · Bomberos de Madrid</div>
+
+      <h1 class="hero-title">
+        Construi el sistema que<br>
+        <span class="green">monitoriza los vehiculos</span><br>
+        de <span class="accent">Bomberos de Madrid</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Una plataforma que sabe donde esta cada vehiculo de emergencia,
+        detecta problemas de conduccion en tiempo real y genera informes automaticos.
+        <strong>7 vehiculos reales. En produccion. Una persona.</strong>
+      </p>
+
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <span class="val">7</span>
+          <span class="lbl">vehiculos monitorizados</span>
+        </div>
+        <div class="hero-stat">
+          <span class="val">4</span>
+          <span class="lbl">tipos de sensor</span>
+        </div>
+        <div class="hero-stat">
+          <span class="val-text">En vivo</span>
+          <span class="lbl">alertas en tiempo real</span>
+        </div>
+        <div class="hero-stat">
+          <span class="val">1</span>
+          <span class="lbl">persona lo construyo</span>
+        </div>
+      </div>
+
+      <div class="hero-cta">
+        <a href="#solucion" class="btn btn-primary">Ver que hace →</a>
+        <a href="#contacto" class="btn btn-ghost">Contactar</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- EL PROBLEMA                                            -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="problema" class="fade-in">
+      <p class="section-label">/el problema</p>
+      <h2 class="section-title">Asi funcionaba antes</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 2rem;">
+        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
+          <p style="font-size: 0.9rem; color: var(--text2);">Los incidentes de conduccion se reportaban <strong style="color:var(--text);">verbalmente</strong> cuando el conductor volvia a base</p>
+        </div>
+        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
+          <p style="font-size: 0.9rem; color: var(--text2);"><strong style="color:var(--text);">Sin datos</strong> para justificar mantenimiento preventivo</p>
+        </div>
+        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
+          <p style="font-size: 0.9rem; color: var(--text2);">Informes manuales, <strong style="color:var(--text);">dias de retraso</strong></p>
+        </div>
+        <div style="padding: 1.25rem; border-left: 2px solid var(--red); background: var(--surface); border-radius: 0 8px 8px 0;">
+          <p style="font-size: 0.9rem; color: var(--text2);"><strong style="color:var(--text);">Cero visibilidad</strong> sobre el comportamiento en ruta</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- LA SOLUCION                                            -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="solucion" class="fade-in">
+      <p class="section-label">/la solucion</p>
+      <h2 class="section-title">Que hace la plataforma</h2>
+      <p class="section-desc">
+        DobackSoft V3 es un sistema end-to-end de telemetria vehicular.
+        Del sensor fisico en el camion al informe del supervisor.
+      </p>
+
+      <div class="cards-grid" style="margin-top: 2rem;">
+        <div class="card" data-accent="blue">
+          <div class="card-body">
+            <div class="card-num">01</div>
+            <div class="card-title">Localizacion en tiempo real</div>
+            <div class="card-desc">
+              Sabe donde esta cada vehiculo en cada momento. Mapa con posiciones GPS,
+              historico de rutas y geocercas por zona operativa.
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-accent="green">
+          <div class="card-body">
+            <div class="card-num">02</div>
+            <div class="card-title">Deteccion de problemas</div>
+            <div class="card-desc">
+              Sensores de estabilidad que detectan frenazos, aceleraciones peligrosas
+              y vuelcos potenciales. Alerta antes de que ocurra un accidente.
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-accent="amber">
+          <div class="card-body">
+            <div class="card-num">03</div>
+            <div class="card-title">Informes automaticos</div>
+            <div class="card-desc">
+              7 tipos de reportes PDF generados automaticamente.
+              KPIs por vehiculo, periodo y conductor.
+              Asistente IA que responde preguntas sobre la flota.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- IMPACTO                                                -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="impacto" class="fade-in">
+      <p class="section-label">/impacto</p>
+      <h2 class="section-title">Que cambia para quien lo usa</h2>
+      <p class="section-desc">Cada funcion resuelve un problema operativo concreto.</p>
+
+      <div class="impact-grid" style="margin-top: 2rem;">
+        <div class="impact-row header">
+          <div class="impact-cell impact-before">Sin la plataforma</div>
+          <div class="impact-cell impact-after">Con DobackSoft</div>
+        </div>
+        <div class="impact-row">
+          <div class="impact-cell impact-before">Incidentes reportados verbalmente al volver a base</div>
+          <div class="impact-cell impact-after">Alertas en tiempo real durante la operacion</div>
+        </div>
+        <div class="impact-row">
+          <div class="impact-cell impact-before">Sin datos para mantenimiento preventivo</div>
+          <div class="impact-cell impact-after">Patrones de estabilidad detectados antes del incidente</div>
+        </div>
+        <div class="impact-row">
+          <div class="impact-cell impact-before">Informes manuales, dias de retraso</div>
+          <div class="impact-cell impact-after">Reportes PDF automaticos, disponibles al instante</div>
+        </div>
+        <div class="impact-row">
+          <div class="impact-cell impact-before">Sin visibilidad sobre conduccion</div>
+          <div class="impact-cell impact-after">KPIs por vehiculo, periodo y conductor</div>
+        </div>
+      </div>
+      <p style="margin-top: 1rem; font-size: 0.85rem; color: var(--text3); font-style: italic;">
+        Sistema en produccion para Bomberos de la Comunidad de Madrid.
+      </p>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- SOBRE MI                                               -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="sobre-mi" class="fade-in">
+      <p class="section-label">/sobre mi</p>
+      <h2 class="section-title">Todo esto lo hizo una persona</h2>
+
+      <div class="profile-grid" style="margin-top: 2rem;">
+
+        <!-- Left: bio -->
+        <div>
+          <p style="font-size: 1.05rem; color: var(--text2); line-height: 1.7; margin-bottom: 1rem;">
+            <strong style="color: var(--text);">Antonio Hermoso Gonzalez.</strong>
+            Senior Full-Stack Engineer, 15+ años de experiencia.
+            Fui el arquitecto, el desarrollador, el QA y el responsable de seguridad
+            de DobackSoft. Diseñe cada modulo. Revise cada decision. Audite cada componente.
+          </p>
+
+          <p style="font-size: 0.95rem; color: var(--text2); line-height: 1.7; margin-bottom: 1.5rem;">
+            Para lograr esta velocidad con esta calidad, dirijo agentes de IA
+            como herramientas de ejecucion.
+            <strong style="color: var(--text);">Yo diseño y audito. La IA implementa bajo mi control.</strong>
+            Cada decision queda registrada y es trazable.
+          </p>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+            <span class="pill">99 modelos de datos</span>
+            <span class="pill">298 services</span>
+            <span class="pill">12 modulos</span>
+            <span class="pill">Pipeline 3 sensores</span>
+            <span class="pill">Motor PDF</span>
+            <span class="pill">IA con RAG</span>
+          </div>
+
+          <!-- Commit breakdown -->
+          <p style="font-size: 0.8rem; color: var(--text3); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">Distribucion de commits</p>
+          <div class="commit-bars">
+            <div class="commit-bar-row">
+              <span class="commit-bar-label">Fixes y calidad</span>
+              <div class="commit-bar-track">
+                <div class="commit-bar-fill" style="width: 45%; background: var(--green);"></div>
+              </div>
+              <span class="commit-bar-pct">45%</span>
+            </div>
+            <div class="commit-bar-row">
+              <span class="commit-bar-label">Docs y refactor</span>
+              <div class="commit-bar-track">
+                <div class="commit-bar-fill" style="width: 25%; background: var(--blue);"></div>
+              </div>
+              <span class="commit-bar-pct">25%</span>
+            </div>
+            <div class="commit-bar-row">
+              <span class="commit-bar-label">Features</span>
+              <div class="commit-bar-track">
+                <div class="commit-bar-fill" style="width: 16%; background: var(--accent);"></div>
+              </div>
+              <span class="commit-bar-pct">16%</span>
+            </div>
+            <div class="commit-bar-row">
+              <span class="commit-bar-label">Auditorias</span>
+              <div class="commit-bar-track">
+                <div class="commit-bar-fill" style="width: 10%; background: var(--purple);"></div>
+              </div>
+              <span class="commit-bar-pct">10%</span>
+            </div>
+            <div class="commit-bar-row">
+              <span class="commit-bar-label">Seguridad</span>
+              <div class="commit-bar-track">
+                <div class="commit-bar-fill" style="width: 4%; background: var(--red);"></div>
+              </div>
+              <span class="commit-bar-pct">4%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: timeline + score -->
+        <div>
+          <p style="font-size: 0.8rem; color: var(--text3); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">Timeline del proyecto</p>
+          <div class="timeline">
+            <div class="timeline-row">
+              <span class="timeline-month">Oct</span>
+              <span class="timeline-label">Genesis — schema, auth, primeros endpoints</span>
+              <span class="timeline-commits">23</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Nov</span>
+              <span class="timeline-label">Core build — ingestion, stability, parsers</span>
+              <span class="timeline-commits">168</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Dic</span>
+              <span class="timeline-label">Consolidacion — tests, cleanup, deploy</span>
+              <span class="timeline-commits">52</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Ene</span>
+              <span class="timeline-label">Mantenimiento — bug fixes, monitoring</span>
+              <span class="timeline-commits">22</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Feb</span>
+              <span class="timeline-label">Feature wave 2 — training, geofences, AI</span>
+              <span class="timeline-commits">101</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Mar</span>
+              <span class="timeline-label">Ofensiva de calidad — auditorias, seguridad</span>
+              <span class="timeline-commits">226</span>
+            </div>
+            <div class="timeline-row">
+              <span class="timeline-month">Abr</span>
+              <span class="timeline-label">Evolucion continua — pipeline v3, docs</span>
+              <span class="timeline-commits">214</span>
+            </div>
+          </div>
+
+          <div class="score-block">
+            <span class="score-num">4.2<span style="font-size: 1rem; color: var(--text3);">/10</span></span>
+            <span class="score-label">Calidad auditada del sistema</span>
+            <p class="score-explain">
+              No es una nota de examen. Es una auditoria forense contra estandares
+              de produccion enterprise. Lo publico porque la transparencia sobre lo
+              que falta es mas valioso que fingir que esta todo bien.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- EVIDENCIA                                              -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="evidencia" class="fade-in">
+      <p class="section-label">/evidencia</p>
+      <h2 class="section-title">Los numeros del sistema</h2>
+      <p class="section-desc">Cada numero tiene un comando de verificacion contra el codigo real.</p>
+
+      <div class="metrics-grid" style="margin-top: 2rem;">
+        <div class="metric">
+          <div class="metric-num">298</div>
+          <div class="metric-label">services</div>
+        </div>
+        <div class="metric">
+          <div class="metric-num">71</div>
+          <div class="metric-label">controllers</div>
+        </div>
+        <div class="metric">
+          <div class="metric-num">124</div>
+          <div class="metric-label">route files</div>
+        </div>
+        <div class="metric">
+          <div class="metric-num">373</div>
+          <div class="metric-label">componentes UI</div>
+        </div>
+        <div class="metric">
+          <div class="metric-num">99</div>
+          <div class="metric-label">modelos DB</div>
+        </div>
+        <div class="metric">
+          <div class="metric-num">772</div>
+          <div class="metric-label">commits</div>
+        </div>
+      </div>
+
+      <div class="stack-grid">
+        <span class="stack-pill">TypeScript</span>
+        <span class="stack-pill">Node.js</span>
+        <span class="stack-pill">Express</span>
+        <span class="stack-pill">React</span>
+        <span class="stack-pill">PostgreSQL</span>
+        <span class="stack-pill">Prisma</span>
+        <span class="stack-pill">Docker</span>
+        <span class="stack-pill">Redis</span>
+        <span class="stack-pill">BullMQ</span>
+        <span class="stack-pill">WebSocket</span>
+        <span class="stack-pill">PostGIS</span>
+        <span class="stack-pill">OpenAI</span>
+        <span class="stack-pill">Valhalla</span>
+        <span class="stack-pill">Zustand</span>
+        <span class="stack-pill">Tailwind</span>
+        <span class="stack-pill">Zod</span>
+      </div>
+
+      <div style="margin-top: 2rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+        <a href="docs/" class="btn btn-primary">Ver documentacion tecnica completa →</a>
+        <a href="diagrama.html" class="btn btn-ghost" target="_blank">Diagrama de arquitectura →</a>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- CONTACTO                                               -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <section id="contacto" class="fade-in">
+      <p class="section-label">/contacto</p>
+      <h2 class="section-title">Hablemos</h2>
+      <p class="section-desc">
+        Si necesitas a alguien que construya sistemas complejos de verdad
+        — no prototipos, no demos, sistemas en produccion — me encantaria escucharte.
+      </p>
+
+      <div class="contact-links">
+        <a href="mailto:ia@cosigein.es" class="contact-link">
+          <div>
+            <span class="cl-label">Email</span>
+            ia@cosigein.es
+          </div>
+        </a>
+        <a href="https://www.linkedin.com/in/antonio-hermoso-gonzalez/" target="_blank" class="contact-link">
+          <div>
+            <span class="cl-label">LinkedIn</span>
+            antonio-hermoso-gonzalez
+          </div>
+        </a>
+        <a href="https://github.com/hermoso92" target="_blank" class="contact-link">
+          <div>
+            <span class="cl-label">GitHub</span>
+            hermoso92
+          </div>
+        </a>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-links">
+      <a href="docs/">Documentacion tecnica</a>
+      <a href="diagrama.html" target="_blank">Diagrama</a>
+      <a href="https://github.com/hermoso92/dobackv2" target="_blank">Repositorio</a>
+    </div>
+    <p class="footer-copy">Antonio Hermoso Gonzalez · 2026</p>
+  </footer>
+
+  <script>
+    // Scroll progress
+    window.addEventListener('scroll', () => {
+      const s = document.documentElement.scrollTop;
+      const h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      document.getElementById('scrollBar').style.width = (h > 0 ? (s / h) * 100 : 0) + '%';
+    });
+
+    // Intersection observer for fade-in
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('visible');
+          observer.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>

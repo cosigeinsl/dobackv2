@@ -1,48 +1,56 @@
 ---
-title: DobackSoft V3
+title: Documentación Técnica
 ---
 
-# DobackSoft V3
+# DobackSoft V3 — Documentación Técnica
 
-**Plataforma de telemetria vehicular para flotas de emergencia**
+Documentación técnica completa de la plataforma de telemetría vehicular para flotas de emergencia.
 
-Construida para **Bomberos de Comunidad de Madrid**. Un sistema end-to-end que adquiere datos de sensores vehiculares, los procesa con normativa verificable, y certifica conductores de emergencia.
+[← Volver al portfolio](https://hermoso92.github.io/dobackv2/)
 
 ---
 
-## El sistema en numeros
+## Sistema
+
+| Documento | Descripción |
+|-----------|-------------|
+| [Pipeline completo](sistema/pipeline.md) | Del sensor al dashboard — 5 stages de procesamiento |
+| [Firmware](sistema/firmware.md) | fire-truck-app: 12 threads, 4 sensores, Raspberry Pi |
+| [Backend](sistema/backend.md) | Express, Prisma, PostgreSQL, Redis, BullMQ, Docker |
+| [Training](sistema/training.md) | Módulo de formación: RFID, evaluación, certificación |
+
+## Normativa
+
+| Documento | Descripción |
+|-----------|-------------|
+| [Reglamento completo](normativa/reglamento.md) | Especificación regulatoria: umbrales, fórmulas, reglas DGT, validación GPS |
+
+## Seguridad
+
+| Documento | Descripción |
+|-----------|-------------|
+| [Estado actual](seguridad/postura.md) | Postura de seguridad: 0 CRITICAL abiertos, medidas activas |
+| [Forense VPS](seguridad/forense.md) | Análisis forense del servidor de producción (2026-04-09) |
+
+## Operaciones
+
+| Documento | Descripción |
+|-----------|-------------|
+| [PRD Fortaleza](operaciones/prd.md) | Plan de securización: 6 fases, migración VPS, TLS everywhere |
+
+---
+
+## El sistema en números
 
 | Componente | Datos |
 |-----------|-------|
-| **Vehiculos monitorizados** | 7 en produccion |
-| **Sensores por vehiculo** | 4 (CAN, GPS, IMU, GPIO) |
-| **Modelos de datos** | 94+ tablas PostgreSQL |
-| **Endpoints API** | 90+ rutas |
-| **Servicios backend** | 275 |
+| **Vehículos monitorizados** | 7 en producción |
+| **Sensores por vehículo** | 4 (CAN, GPS, IMU, GPIO) |
+| **Modelos de datos** | 99 tablas PostgreSQL |
+| **Endpoints API** | 124 route files |
+| **Servicios backend** | 298 |
 | **Stack** | TypeScript, Express, React, PostgreSQL+PostGIS, Redis, Docker |
 
-## Pipeline de datos
+---
 
-```
-Vehiculo (RPi)     →  FTPS (TLS)  →  Servidor (VPS)
-  CAN bus (J1939)                      IngestionService
-  GPS (NMEA/I2C)                       StabilityProcessor
-  IMU (Serial)                         SpeedAnalyzer
-  GPIO (rotativo)                      KPI Calculator
-                                       ↓
-                    Frontend  ←  API REST + WebSocket
-                    Dashboard, Alertas, Reportes PDF,
-                    Training, Command Center
-```
-
-## Documentacion
-
-- [Pipeline completo](sistema/pipeline.md) — Del sensor al dashboard
-- [Normativa](normativa/reglamento.md) — Todas las reglas del sistema
-- [Estado de seguridad](seguridad/postura.md) — Auditoria y postura actual
-- [PRD Operacion Fortaleza](operaciones/prd.md) — Plan de securizacion
-
-## Links
-
-- [Portfolio visual](https://hermoso92.github.io/dobackv2/reports/portfolio/) — Presentacion del proyecto
-- [GitHub](https://github.com/hermoso92/dobackv2) — Codigo fuente
+[GitHub](https://github.com/hermoso92/dobackv2) · [Portfolio](https://hermoso92.github.io/dobackv2/)

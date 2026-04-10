@@ -1,6 +1,6 @@
-site_name: DobackSoft V3
-site_description: Plataforma de telemetria vehicular para flotas de emergencia — Bomberos de Comunidad de Madrid
-site_url: https://hermoso92.github.io/dobackv2/
+site_name: DobackSoft V3 — Documentación Técnica
+site_description: Documentación técnica completa de DobackSoft V3 — plataforma de telemetría vehicular para flotas de emergencia
+site_url: https://hermoso92.github.io/dobackv2/docs/
 repo_url: https://github.com/hermoso92/dobackv2
 repo_name: hermoso92/dobackv2
 
@@ -64,8 +64,6 @@ nav:
     - Forense VPS: seguridad/forense.md
   - Operaciones:
     - PRD Fortaleza: operaciones/prd.md
-  - Portfolio:
-    - Sobre el proyecto: portfolio/index.md
 
 extra:
   social:
