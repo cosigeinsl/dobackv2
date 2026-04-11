@@ -199,3 +199,69 @@ export const CC_REDIS_KEYS = {
     recentEvents: (orgId: string) => `cc:org:${orgId}:events:recent`,
     alertCount: (orgId: string) => `cc:org:${orgId}:alert:count`
 } as const;
+
+// ---------------------------------------------------------------------------
+// Vehicle WebSocket (RPi → Backend)
+// ---------------------------------------------------------------------------
+
+/** Tipos de mensajes que el vehículo envía al backend */
+export type VehicleTelemetryType = 'GPS' | 'STABILITY' | 'ROTATIVO' | 'CAN' | 'STATUS' | 'HEARTBEAT';
+
+/** Paquete de GPS enviado por el vehículo */
+export interface VehicleGPSPacket {
+    lat: number;
+    lon: number;
+    alt: number;
+    speed: number;
+    heading: number;
+    hdop: number;
+    satellites: number;
+    fix: number;
+}
+
+/** Paquete de estabilidad enviado por el vehículo */
+export interface VehicleStabilityPacket {
+    ax: number;
+    ay: number;
+    az: number;
+    gx: number;
+    gy: number;
+    gz: number;
+    roll: number;
+    pitch: number;
+    yaw: number;
+    si: number;
+    accmag: number;
+}
+
+/** Paquete de estado rotativo enviado por el vehículo */
+export interface VehicleRotativoPacket {
+    status: 0 | 1;
+}
+
+/** Mensaje completo de telemetría del vehículo */
+export interface VehicleTelemetryMessage {
+    type: VehicleTelemetryType;
+    timestamp: string; // ISO 8601
+    data: VehicleGPSPacket | VehicleStabilityPacket | VehicleRotativoPacket | Record<string, unknown>;
+}
+
+/** Mensaje de comando del backend al vehículo */
+export type VehicleCommandType = 'DIAGNOSTIC' | 'CONFIG_UPDATE' | 'REBOOT' | 'PING' | 'PONG' | 'ACK';
+
+export interface VehicleCommandMessage {
+    type: VehicleCommandType;
+    data?: Record<string, unknown>;
+    timestamp?: number;
+}
+
+/** Cliente conectado al WebSocket de vehículo */
+export interface VehicleWSClient {
+    id: string;
+    ws: unknown;
+    vehicleId: string;
+    organizationId: string;
+    deviceIdentifier: string;
+    isAlive: boolean;
+    connectedAt: Date;
+}

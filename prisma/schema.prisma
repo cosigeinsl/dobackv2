@@ -1591,6 +1591,8 @@ model VehicleConfiguration {
   k4                  Float?    @default(1.1)
   firmwareVersion     String?
   calibrationDate     DateTime?
+  authToken           String?   // Device token para WebSocket (hash bcrypt)
+  authTokenExpiresAt  DateTime? // null = no expira
   Vehicle             Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 }
 

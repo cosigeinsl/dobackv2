@@ -759,4 +759,136 @@ router.get('/audit-log/:organizationId', authenticate, requireRole([UserRole.ADM
     }
 });
 
+// ---------------------------------------------------------------------------
+// Device Management (WebSocket vehicle tokens)
+// ---------------------------------------------------------------------------
+
+import { generateToken, revokeToken, getTokenStatus } from '../services/realtime/DeviceTokenService';
+
+/**
+ * POST /api/admin/devices/:vehicleId/token
+ * Genera un nuevo token para un vehículo (conectar por WebSocket)
+ */
+router.post('/devices/:vehicleId/token', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const { vehicleId } = req.params;
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        // Verificar que el vehículo pertenece a la organización
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId },
+            select: { id: true, name: true, identifier: true }
+        });
+
+        if (!vehicle) {
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado en tu organización' });
+        }
+
+        const result = await generateToken(vehicleId);
+
+        logger.info('Token de dispositivo generado', {
+            vehicleId,
+            identifier: vehicle.identifier,
+            orgId,
+            userId: req.user?.id
+        });
+
+        res.json({
+            success: true,
+            data: {
+                vehicleId: vehicle.id,
+                vehicleName: vehicle.name,
+                identifier: vehicle.identifier,
+                token: result.token,
+                expiresAt: result.expiresAt,
+                note: 'Este token solo se muestra una vez. Guárdalo de forma segura.'
+            }
+        });
+    } catch (error: unknown) {
+        logger.error('Error generando token de dispositivo', error);
+        res.status(500).json({ success: false, error: 'Error al generar token de dispositivo' });
+    }
+});
+
+/**
+ * DELETE /api/admin/devices/:vehicleId/token
+ * Revoca el token de un vehículo
+ */
+router.delete('/devices/:vehicleId/token', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const { vehicleId } = req.params;
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        // Verificar que el vehículo pertenece a la organización
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId },
+            select: { id: true }
+        });
+
+        if (!vehicle) {
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado en tu organización' });
+        }
+
+        await revokeToken(vehicleId);
+
+        logger.info('Token de dispositivo revocado', {
+            vehicleId,
+            orgId,
+            userId: req.user?.id
+        });
+
+        res.json({ success: true, message: 'Token revocado correctamente' });
+    } catch (error: unknown) {
+        logger.error('Error revocando token de dispositivo', error);
+        res.status(500).json({ success: false, error: 'Error al revocar token de dispositivo' });
+    }
+});
+
+/**
+ * GET /api/admin/devices/:vehicleId/token/status
+ * Obtiene el estado del token de un vehículo
+ */
+router.get('/devices/:vehicleId/token/status', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const { vehicleId } = req.params;
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        // Verificar que el vehículo pertenece a la organización
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId },
+            select: { id: true }
+        });
+
+        if (!vehicle) {
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado en tu organización' });
+        }
+
+        const status = await getTokenStatus(vehicleId);
+
+        res.json({
+            success: true,
+            data: {
+                vehicleId,
+                hasToken: status?.hasToken ?? false,
+                expiresAt: status?.expiresAt
+            }
+        });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo estado de token', error);
+        res.status(500).json({ success: false, error: 'Error al obtener estado de token' });
+    }
+});
+
 export default router;

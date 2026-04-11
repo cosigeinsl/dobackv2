@@ -5,10 +5,12 @@ import { initDailyProcessingService, stopDailyProcessingService } from './script
 import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
 import { commandCenterService } from './services/CommandCenterService';
+import { sessionBufferService } from './services/realtime/SessionBufferService';
 import { redisPubSub } from './services/RedisPubSubService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
 import { CommandCenterWebSocket } from './websocket/commandCenterWebSocket';
+import { VehicleWebSocket } from './websocket/vehicleWebSocket';
 import { PuppeteerMapService } from './services/puppeteerMapService';
 
 // ✅ Inicializar worker de reportes BullMQ; si Redis conecta antes, se aplica noeviction y se evita el aviso de BullMQ
@@ -40,6 +42,7 @@ const server = createServer(app);
 const wsService = new WebSocketService(server);
 AlertWebSocket.init(server);
 CommandCenterWebSocket.init(server);
+VehicleWebSocket.init(server);
 
 // Iniciar servidor
 const PORT = parseInt(process.env.PORT || '9998');
@@ -67,6 +70,9 @@ server.listen(PORT, HOST, async () => {
             error: err instanceof Error ? err.message : String(err)
         });
     });
+
+    // Start SessionBuffer (persistence para telemetry WebSocket)
+    sessionBufferService.start();
 
     // Avisar si Redis no está corriendo (tras dar tiempo a la conexión inicial)
     setTimeout(() => {
@@ -128,6 +134,7 @@ async function gracefulShutdown(signal: string) {
     // 1. Stop accepting new WS connections (todos los servidores WS)
     CommandCenterWebSocket.shutdown();
     AlertWebSocket.close(); // Cierra /ws/alerts y desconecta clientes de alertas
+    VehicleWebSocket.shutdown(); // Cierra /ws/vehicle
     wsService.close();      // Cierra /ws (base) y limpia el ping interval
 
     // 2. Stop cron jobs so no new work is scheduled
@@ -146,6 +153,9 @@ async function gracefulShutdown(signal: string) {
 
     // 4. Stop command center pipeline
     await commandCenterService.stop();
+
+    // 5. Stop session buffer
+    sessionBufferService.stop();
 
     // 5. Close HTTP server (stops new requests)
     server.close(async () => {
