@@ -352,7 +352,7 @@ export class CommandCenterWebSocket {
         }
     }
 
-    private static handleSubscribe(client: CommandCenterClient, channel: string): void {
+    private static async handleSubscribe(client: CommandCenterClient, channel: string): Promise<void> {
         const allowed = this.isChannelAllowed(channel);
         if (!allowed) {
             this.sendMessage(client.ws as WebSocket, {
@@ -482,6 +482,43 @@ export class CommandCenterWebSocket {
             this.unsubscribers.push(unsub);
         }
 
+        // Wire up training live channel: training:<sessionId>:live
+        const trainingMatch = channel.match(/^training:([^:]+):live$/);
+        if (trainingMatch) {
+            const sessionId = trainingMatch[1];
+
+            // Import TrainingLiveService
+            const { trainingLiveService } = await import('../services/realtime/TrainingLiveService');
+            const session = trainingLiveService.getSession(sessionId);
+
+            // Send current state if exists
+            if (session) {
+                this.sendMessage(client.ws as WebSocket, {
+                    type: 'TRAINING_SESSION_STATE',
+                    data: session,
+                    channel,
+                    timestamp: Date.now()
+                });
+            }
+
+            // Subscribe to Redis pattern for training live updates
+            const unsub = await import('../services/RedisPubSubService').then(m => 
+                m.redisPubSub.psubscribe(`cc:org:${client.organizationId}:training:${sessionId}:*`, (_ch: string, data: unknown) => {
+                    this.sendMessage(client.ws as WebSocket, {
+                        type: 'TRAINING_UPDATE',
+                        data,
+                        channel,
+                        timestamp: Date.now()
+                    });
+                })
+            );
+            this.unsubscribers.push(() => {
+                import('../services/RedisPubSubService').then(m => 
+                    m.redisPubSub.unsubscribe(`cc:org:${client.organizationId}:training:${sessionId}:live`).catch(() => {})
+                );
+            });
+        }
+
         logger.debug('Cliente suscrito a canal', {
             clientId: client.id,
             channel
@@ -507,6 +544,9 @@ export class CommandCenterWebSocket {
 
         // vehicle:<id>:telemetry or vehicle:<id>:events
         if (/^vehicle:[^:]+:(telemetry|events)$/.test(channel)) return true;
+
+        // training:<sessionId>:live
+        if (/^training:[^:]+:live$/.test(channel)) return true;
 
         return false;
     }
