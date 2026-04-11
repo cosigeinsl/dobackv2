@@ -891,4 +891,107 @@ router.get('/devices/:vehicleId/token/status', authenticate, ...adminOrManager, 
     }
 });
 
+/**
+ * POST /api/admin/devices/:vehicleId/command
+ * Envía un comando a un vehículo conectado por WebSocket
+ */
+router.post('/devices/:vehicleId/command', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const { vehicleId } = req.params;
+        const { command, data } = req.body;
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        if (!command) {
+            return res.status(400).json({ success: false, error: 'Comando requerido (DIAGNOSTIC, CONFIG_UPDATE, REBOOT, PING)' });
+        }
+
+        const validCommands = ['DIAGNOSTIC', 'CONFIG_UPDATE', 'REBOOT', 'PING'];
+        if (!validCommands.includes(command)) {
+            return res.status(400).json({ 
+                success: false, 
+                error: `Comando inválido. Usar: ${validCommands.join(', ')}` 
+            });
+        }
+
+        // Verificar que el vehículo pertenece a la organización
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId },
+            select: { id: true, name: true, identifier: true }
+        });
+
+        if (!vehicle) {
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado en tu organización' });
+        }
+
+        // Importar VehicleWebSocket y enviar comando
+        const { VehicleWebSocket } = await import('../websocket/vehicleWebSocket');
+        
+        const sent = await VehicleWebSocket.sendCommand(vehicleId, {
+            type: command,
+            data: data ?? {}
+        });
+
+        if (!sent) {
+            return res.status(409).json({ 
+                success: false, 
+                error: 'Vehículo no conectado actualmente. El comando se enviará cuando se reconecte.' 
+            });
+        }
+
+        logger.info('Comando enviado a vehículo', {
+            vehicleId,
+            identifier: vehicle.identifier,
+            command,
+            userId: req.user?.id
+        });
+
+        res.json({
+            success: true,
+            data: {
+                vehicleId: vehicle.id,
+                vehicleName: vehicle.name,
+                identifier: vehicle.identifier,
+                command,
+                status: 'sent'
+            }
+        });
+    } catch (error: unknown) {
+        logger.error('Error enviando comando a vehículo', error);
+        res.status(500).json({ success: false, error: 'Error al enviar comando' });
+    }
+});
+
+/**
+ * GET /api/admin/devices/connected
+ * Lista vehículos conectados actualmente por WebSocket
+ */
+router.get('/devices/connected', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const orgId = req.orgId;
+
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        // Importar VehicleWebSocket para obtener stats
+        const { VehicleWebSocket } = await import('../websocket/vehicleWebSocket');
+        const stats = VehicleWebSocket.getStats();
+
+        res.json({
+            success: true,
+            data: {
+                totalConnected: stats.totalClients,
+                vehicles: stats.vehiclesConnected
+            }
+        });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo vehículos conectados', error);
+        res.status(500).json({ success: false, error: 'Error al obtener vehículos conectados' });
+    }
+});
+
 export default router;

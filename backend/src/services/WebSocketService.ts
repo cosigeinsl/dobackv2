@@ -1,4 +1,5 @@
-import { Server, IncomingMessage } from 'http';
+import { IncomingMessage } from 'http';
+import { Duplex } from 'stream';
 import { URL } from 'url';
 import WebSocket from 'ws';
 import jwt from 'jsonwebtoken';
@@ -16,10 +17,9 @@ export class WebSocketService {
     private pingInterval: NodeJS.Timeout | null = null;
     private readonly PING_INTERVAL = 30000; // 30 segundos
 
-    constructor(server: Server) {
+    constructor() {
         this.wss = new WebSocket.Server({
-            server,
-            path: '/ws',
+            noServer: true,
             perMessageDeflate: {
                 zlibDeflateOptions: {
                     chunkSize: 1024,
@@ -40,6 +40,12 @@ export class WebSocketService {
         if (process.env.NODE_ENV !== 'test') {
             this.startPingInterval();
         }
+    }
+
+    handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+        this.wss.handleUpgrade(request, socket, head, (ws) => {
+            this.wss.emit('connection', ws, request);
+        });
     }
 
     private authenticateRequest(req: IncomingMessage): { userId: string; organizationId: string } | null {

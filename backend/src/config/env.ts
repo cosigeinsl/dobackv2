@@ -245,7 +245,7 @@ const envSchema = z.object({
     ENABLE_REALTIME_GPS: z
         .string()
         .transform((val) => val === 'true')
-        .default('false'),
+        .default('true'),
     GPS_UPDATE_INTERVAL_MS: z.string().transform(Number).default('10000'),
     CC_API_RATE_LIMIT: z.string().transform(Number).default('1000')
 });

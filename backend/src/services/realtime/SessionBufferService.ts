@@ -269,9 +269,57 @@ class SessionBufferService {
             session.gpsBuffer = [];
         }
 
-        // TODO: Batch insert Stability measurements (when schema supports)
+        // Batch insert Stability measurements
+        if (session.stabilityBuffer.length > 0) {
+            const stabilityRecords = session.stabilityBuffer.map(p => {
+                const data = p.data as Record<string, unknown>;
+                return {
+                    sessionId: session.sessionId,
+                    organizationId: session.organizationId,
+                    timestamp: new Date(p.timestamp),
+                    ax: (data.ax as number) ?? 0,
+                    ay: (data.ay as number) ?? 0,
+                    az: (data.az as number) ?? 0,
+                    gx: (data.gx as number) ?? 0,
+                    gy: (data.gy as number) ?? 0,
+                    gz: (data.gz as number) ?? 0,
+                    roll: (data.roll as number) ?? null,
+                    pitch: (data.pitch as number) ?? null,
+                    yaw: (data.yaw as number) ?? null,
+                    si: (data.si as number) ?? 0,
+                    accmag: (data.accmag as number) ?? 0,
+                    updatedAt: new Date()
+                };
+            });
 
-        // TODO: Batch insert Rotativo measurements (when schema supports)
+            await prisma.stabilityMeasurement.createMany({
+                data: stabilityRecords,
+                skipDuplicates: true
+            });
+
+            session.stabilityBuffer = [];
+        }
+
+        // Batch insert Rotativo measurements
+        if (session.rotativoBuffer.length > 0) {
+            const rotativoRecords = session.rotativoBuffer.map(p => {
+                const data = p.data as Record<string, unknown>;
+                return {
+                    sessionId: session.sessionId,
+                    organizationId: session.organizationId,
+                    timestamp: new Date(p.timestamp),
+                    state: ((data.status as number) ?? 0).toString(),
+                    updatedAt: new Date()
+                };
+            });
+
+            await prisma.rotativoMeasurement.createMany({
+                data: rotativoRecords,
+                skipDuplicates: true
+            });
+
+            session.rotativoBuffer = [];
+        }
 
         logger.info('[SessionBuffer] Flush completado', {
             vehicleId: session.vehicleId,

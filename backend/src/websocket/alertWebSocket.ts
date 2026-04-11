@@ -1,5 +1,6 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { IncomingMessage } from 'http';
+import { Duplex } from 'stream';
 import { URL } from 'url';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env';
@@ -18,17 +19,18 @@ export class AlertWebSocket {
     private static clients: Set<AuthenticatedAlertClient> = new Set();
 
     // Inicializar servidor WebSocket de alertas
-    static init(server: import('http').Server): void {
+    static init(): void {
         if (this.wss) {
             logger.warn('WebSocket de alertas ya inicializado');
             return;
         }
 
         this.wss = new WebSocketServer({
-            server,
-            path: '/ws/alerts',
+            noServer: true,
             perMessageDeflate: false,
         });
+
+        logger.info('Servidor WebSocket de alertas iniciado en /ws/alerts');
 
         this.wss.on('connection', (ws: AuthenticatedAlertClient, request: IncomingMessage) => {
             // Authenticate the connection
@@ -122,6 +124,13 @@ export class AlertWebSocket {
 
         logger.info('Servidor WebSocket de alertas iniciado', {
             path: '/ws/alerts',
+        });
+    }
+
+    static handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+        if (!this.wss) return;
+        this.wss.handleUpgrade(request, socket, head, (ws) => {
+            this.wss!.emit('connection', ws, request);
         });
     }
 

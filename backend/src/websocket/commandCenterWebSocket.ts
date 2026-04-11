@@ -20,7 +20,8 @@
  *       API Key via `X-API-Key` header.
  */
 
-import { IncomingMessage, Server } from 'http';
+import { IncomingMessage } from 'http';
+import { Duplex } from 'stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { URL } from 'url';
 import jwt from 'jsonwebtoken';
@@ -87,15 +88,14 @@ export class CommandCenterWebSocket {
      * Initialize the WebSocket server.
      * Call once from index.ts after the HTTP server is created.
      */
-    static init(server: Server): void {
+    static init(): void {
         if (this.wss) {
             logger.warn('CommandCenter WebSocket ya inicializado');
             return;
         }
 
         this.wss = new WebSocketServer({
-            server,
-            path: '/ws/command-center',
+            noServer: true,
             perMessageDeflate: false,
             maxPayload: 64 * 1024 // 64 KB max message
         });
@@ -107,6 +107,13 @@ export class CommandCenterWebSocket {
         this.startHeartbeat();
 
         logger.info('CommandCenter WebSocket iniciado en /ws/command-center');
+    }
+
+    static handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+        if (!this.wss) return;
+        this.wss.handleUpgrade(request, socket, head, (ws) => {
+            this.wss!.emit('connection', ws, request);
+        });
     }
 
     /**

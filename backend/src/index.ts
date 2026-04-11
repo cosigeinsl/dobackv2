@@ -38,11 +38,35 @@ try {
 // Crear servidor HTTP
 const server = createServer(app);
 
-// Inicializar WebSockets
-const wsService = new WebSocketService(server);
-AlertWebSocket.init(server);
-CommandCenterWebSocket.init(server);
-VehicleWebSocket.init(server);
+// Inicializar WebSockets (noServer: true — el router de upgrade central los conecta)
+const wsService = new WebSocketService();
+AlertWebSocket.init();
+CommandCenterWebSocket.init();
+VehicleWebSocket.init();
+
+// Router central de upgrade — necesario cuando hay múltiples WSS en el mismo server
+// (ws v8+ llama abortHandshake(400) si el path no coincide, matando la conexión
+// antes de que otros WSS puedan procesarla)
+server.on('upgrade', (request, socket, head) => {
+    const { pathname } = new URL(request.url ?? '/', `http://${request.headers.host}`);
+
+    switch (pathname) {
+        case '/ws':
+            wsService.handleUpgrade(request, socket, head);
+            break;
+        case '/ws/alerts':
+            AlertWebSocket.handleUpgrade(request, socket, head);
+            break;
+        case '/ws/command-center':
+            CommandCenterWebSocket.handleUpgrade(request, socket, head);
+            break;
+        case '/ws/vehicle':
+            VehicleWebSocket.handleUpgrade(request, socket, head);
+            break;
+        default:
+            socket.destroy();
+    }
+});
 
 // Iniciar servidor
 const PORT = parseInt(process.env.PORT || '9998');
