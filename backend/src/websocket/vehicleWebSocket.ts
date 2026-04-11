@@ -130,6 +130,18 @@ export class VehicleWebSocket {
     // -----------------------------------------------------------------------
 
     private static async handleConnection(ws: WebSocket, request: IncomingMessage): Promise<void> {
+        // Buffer messages received during async auth to avoid race condition
+        const pendingMessages: Buffer[] = [];
+        let authenticated = false;
+
+        ws.on('message', (raw: Buffer) => {
+            if (authenticated) {
+                this.handleMessage(client!, raw);
+            } else {
+                pendingMessages.push(raw);
+            }
+        });
+
         const auth = await this.authenticate(request);
 
         if (!auth) {
@@ -155,6 +167,7 @@ export class VehicleWebSocket {
 
         clients.set(clientId, client);
         vehicleClients.set(auth.vehicleId, clientId);
+        authenticated = true;
 
         logger.info('Vehículo conectado al WebSocket', {
             clientId,
@@ -174,10 +187,10 @@ export class VehicleWebSocket {
             }
         });
 
-        // Wire message handler
-        ws.on('message', (raw: Buffer) => {
+        // Drain buffered messages received during auth
+        for (const raw of pendingMessages) {
             this.handleMessage(client, raw);
-        });
+        }
 
         ws.on('close', () => {
             this.handleDisconnect(client);

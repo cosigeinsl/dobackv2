@@ -5,6 +5,7 @@ import CheckIcon from '@mui/icons-material/CheckCircle';
 import DownloadIcon from '@mui/icons-material/CloudDownload';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
+import RouterIcon from '@mui/icons-material/Router';
 import VehicleIcon from '@mui/icons-material/DirectionsCar';
 import EditIcon from '@mui/icons-material/Edit';
 import EmailIcon from '@mui/icons-material/Email';
@@ -53,6 +54,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminAPI } from '../api/admin';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
+import DeviceManagement from '../components/admin/DeviceManagement';
 import { logger } from '../utils/logger';
 
 // Interfaces
@@ -521,6 +523,11 @@ const UnifiedAdmin: React.FC = () => {
                             iconPosition="start"
                         />
                         <Tab
+                            icon={<RouterIcon />}
+                            label="Dispositivos"
+                            iconPosition="start"
+                        />
+                        <Tab
                             icon={<EmailIcon />}
                             label="Reportes Automatizados"
                             iconPosition="start"
@@ -901,8 +908,13 @@ const UnifiedAdmin: React.FC = () => {
                     </Grid>
                 </TabPanel>
 
-                {/* Pestaña: Reportes Automatizados */}
+                {/* Pestaña: Dispositivos */}
                 <TabPanel value={activeTab} index={4}>
+                    <DeviceManagement />
+                </TabPanel>
+
+                {/* Pestaña: Reportes Automatizados */}
+                <TabPanel value={activeTab} index={5}>
                     <AutomatedReportsManagement />
                 </TabPanel>
             </Paper>

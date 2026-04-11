@@ -23,13 +23,13 @@ function createRedisClient(name: string): Redis {
     const client = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
         maxRetriesPerRequest: null,
         retryStrategy: (times: number) => {
-            if (times > 3) {
-                logger.debug(`[${name}] Redis no disponible, deshabilitando reconexión automática`);
-                return null; // stop reconnecting
+            if (times > 10) {
+                logger.debug(`[${name}] Redis no disponible tras ${times} intentos, deshabilitando reconexión`);
+                return null;
             }
-            return Math.min(times * 100, 1000); // exponential backoff
+            return Math.min(times * 200, 3000);
         },
-        connectTimeout: 2000,
+        connectTimeout: 10000,
         lazyConnect: true
     });
 

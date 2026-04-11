@@ -288,6 +288,125 @@ export class AdminAPI {
         return Promise.reject(new Error('Configuración de administración no disponible en este entorno'));
     }
 
+    // ── Gestión de dispositivos (backend: /api/admin/devices) ──
+
+    static async generateDeviceToken(vehicleId: string): Promise<{
+        vehicleId: string;
+        vehicleName: string;
+        identifier: string;
+        token: string;
+        expiresAt: string | null;
+    }> {
+        try {
+            const response = await apiService.post<AdminApiResponse<{
+                vehicleId: string;
+                vehicleName: string;
+                identifier: string;
+                token: string;
+                expiresAt: string | null;
+            }>>(`/api/admin/devices/${vehicleId}/token`, {});
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error generando token');
+            }
+            if (!response.data) {
+                throw new Error('No se recibió token');
+            }
+            return response.data as { vehicleId: string; vehicleName: string; identifier: string; token: string; expiresAt: string | null };
+        } catch (error) {
+            logger.error('Error generando token de dispositivo', { error, vehicleId });
+            throw error;
+        }
+    }
+
+    static async revokeDeviceToken(vehicleId: string): Promise<void> {
+        try {
+            const response = await apiService.delete<AdminApiResponse<void>>(
+                `/api/admin/devices/${vehicleId}/token`
+            );
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error revocando token');
+            }
+        } catch (error) {
+            logger.error('Error revocando token de dispositivo', { error, vehicleId });
+            throw error;
+        }
+    }
+
+    static async getDeviceTokenStatus(vehicleId: string): Promise<{
+        vehicleId: string;
+        hasToken: boolean;
+        expiresAt: string | null;
+    }> {
+        try {
+            const response = await apiService.get<AdminApiResponse<{
+                vehicleId: string;
+                hasToken: boolean;
+                expiresAt: string | null;
+            }>>(`/api/admin/devices/${vehicleId}/token/status`);
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error obteniendo estado de token');
+            }
+            return (response.data ?? { vehicleId, hasToken: false, expiresAt: null }) as {
+                vehicleId: string;
+                hasToken: boolean;
+                expiresAt: string | null;
+            };
+        } catch (error) {
+            logger.error('Error obteniendo estado de token', { error, vehicleId });
+            throw error;
+        }
+    }
+
+    static async getConnectedDevices(): Promise<{
+        totalConnected: number;
+        vehicles: string[];
+    }> {
+        try {
+            const response = await apiService.get<AdminApiResponse<{
+                totalConnected: number;
+                vehicles: string[];
+            }>>('/api/admin/devices/connected');
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error obteniendo dispositivos conectados');
+            }
+            return (response.data ?? { totalConnected: 0, vehicles: [] }) as {
+                totalConnected: number;
+                vehicles: string[];
+            };
+        } catch (error) {
+            logger.error('Error obteniendo dispositivos conectados', { error });
+            throw error;
+        }
+    }
+
+    static async sendDeviceCommand(
+        vehicleId: string,
+        command: 'DIAGNOSTIC' | 'CONFIG_UPDATE' | 'REBOOT' | 'PING',
+        data?: Record<string, unknown>
+    ): Promise<{ vehicleId: string; command: string; status: string }> {
+        try {
+            const response = await apiService.post<AdminApiResponse<{
+                vehicleId: string;
+                command: string;
+                status: string;
+            }>>(`/api/admin/devices/${vehicleId}/command`, { command, data });
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error enviando comando');
+            }
+            if (!response.data) {
+                throw new Error('No se recibió confirmación del comando');
+            }
+            return response.data as { vehicleId: string; command: string; status: string };
+        } catch (error) {
+            logger.error('Error enviando comando a dispositivo', { error, vehicleId, command });
+            throw error;
+        }
+    }
+
     // Suscribirse a eventos en tiempo real
     static subscribeToAdminEvents(_callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real

@@ -163,7 +163,11 @@ class RedisService {
      */
     async disconnect(): Promise<void> {
         if (this.client && this.connected) {
-            await this.client.quit();
+            try {
+                await this.client.quit();
+            } catch {
+                // Socket already closed — safe to ignore
+            }
             this.client = null;
             this.connected = false;
             this.connectionPromise = null;
