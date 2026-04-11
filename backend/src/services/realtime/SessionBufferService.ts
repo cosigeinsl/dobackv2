@@ -158,7 +158,7 @@ class SessionBufferService {
         vehicleId: string,
         organizationId: string,
         timestamp: string
-    ): Promise<ActiveSession | null> {
+    ): Promise<ActiveSession | undefined> {
         try {
             // Get next sequence for this vehicle
             const lastSession = await prisma.session.findFirst({
@@ -207,8 +207,8 @@ class SessionBufferService {
                 vehicleId,
                 err: err instanceof Error ? err.message : String(err)
             });
-            return null;
         }
+        return undefined;
     }
 
     // -------------------------------------------------------------------------
