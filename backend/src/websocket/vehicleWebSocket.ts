@@ -21,7 +21,8 @@
  * Auth: Device token (dbt_...) via ?token= query param
  */
 
-import { IncomingMessage, Server } from 'http';
+import { IncomingMessage } from 'http';
+import { Duplex } from 'stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import { URL } from 'url';
 import { createLogger } from '../utils/logger';
@@ -64,15 +65,14 @@ export class VehicleWebSocket {
      * Initialize the WebSocket server.
      * Call once from index.ts after the HTTP server is created.
      */
-    static init(server: Server): void {
+    static init(): void {
         if (this.wss) {
             logger.warn('Vehicle WebSocket ya inicializado');
             return;
         }
 
         this.wss = new WebSocketServer({
-            server,
-            path: '/ws/vehicle',
+            noServer: true,
             perMessageDeflate: false,
             maxPayload: MAX_PAYLOAD_SIZE
         });
@@ -84,6 +84,13 @@ export class VehicleWebSocket {
         this.startHeartbeat();
 
         logger.info('Vehicle WebSocket iniciado en /ws/vehicle');
+    }
+
+    static handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+        if (!this.wss) return;
+        this.wss.handleUpgrade(request, socket, head, (ws) => {
+            this.wss!.emit('connection', ws, request);
+        });
     }
 
     /**

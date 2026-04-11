@@ -147,6 +147,12 @@ jobs:
       id: tests_backend_unit
       working-directory: ./backend
       run: npx jest --testPathPattern="unit/" --passWithNoTests
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://user:pass@localhost:5432/dummy
+        JWT_SECRET: ci-test-secret-not-for-production
+        JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
+        SESSION_SECRET: ci-test-session-secret-32chars
 
     - name: 🧪 Tests Backend (integration — informativo, requiere DB)
       id: tests_backend_integration

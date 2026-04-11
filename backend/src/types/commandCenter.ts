@@ -123,6 +123,8 @@ export type CCMessageType =
     | 'ANOMALY'
     | 'VEHICLE_STATE_CHANGE'
     | 'CONNECTION_ESTABLISHED'
+    | 'TRAINING_SESSION_STATE'
+    | 'TRAINING_UPDATE'
     | 'ERROR';
 
 /** Generic envelope for all WebSocket messages */
@@ -171,7 +173,8 @@ export type CCSubscriptionChannel =
     | 'fleet:stability'
     | `vehicle:${string}:telemetry`
     | `vehicle:${string}:events`
-    | 'anomalies';
+    | 'anomalies'
+    | `training:${string}:live`; // Training live: sessionId:live
 
 // ---------------------------------------------------------------------------
 // Redis channel helpers
@@ -187,7 +190,8 @@ export const CC_REDIS_CHANNELS = {
     stability: (orgId: string) => `cc:org:${orgId}:stability`,
     eventsRaw: (orgId: string) => `cc:org:${orgId}:events:raw`,
     anomalies: (orgId: string) => `cc:org:${orgId}:anomalies`,
-    vehicleState: (orgId: string) => `cc:org:${orgId}:vehicle-state`
+    vehicleState: (orgId: string) => `cc:org:${orgId}:vehicle-state`,
+    trainingLive: (orgId: string, sessionId: string) => `cc:org:${orgId}:training:${sessionId}:live`
 } as const;
 
 /**
