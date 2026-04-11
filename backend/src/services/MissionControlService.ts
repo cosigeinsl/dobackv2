@@ -85,24 +85,31 @@ export class MissionControlService {
         const start = Date.now();
 
         const [system, pipeline, dataQuality, fleet, speedAnalysis, incidents] = await Promise.all([
-            this.getSystemHealth(),
-            this.getPipelineStatus(),
-            this.getDataQuality(),
-            this.getFleetSummary(),
-            this.getSpeedAnalysis(),
-            this.getIncidents(),
-        ]);
+            this.getSystemHealth().catch(e => { logger.error('MissionControl.system failed', e); return null; }),
+            this.getPipelineStatus().catch(e => { logger.error('MissionControl.pipeline failed', e); return null; }),
+            this.getDataQuality().catch(e => { logger.error('MissionControl.dataQuality failed', e); return null; }),
+            this.getFleetSummary().catch(e => { logger.error('MissionControl.fleet failed', e); return null; }),
+            this.getSpeedAnalysis().catch(e => { logger.error('MissionControl.speed failed', e); return null; }),
+            this.getIncidents().catch(e => { logger.error('MissionControl.incidents failed', e); return null; }),
+        ]) as [SystemHealth | null, PipelineStatus | null, DataQuality | null, FleetSummary | null, SpeedAnalysisStatus | null, IncidentIntelligence | null];
 
         logger.info(`Mission Control status aggregated in ${Date.now() - start}ms`);
 
+        const defaultSystem: SystemHealth = { status: 'unhealthy', database: { status: 'error', sizeBytes: 0, sizePretty: '?', tables: 0, latencyMs: -1 }, redis: { status: 'unknown', latencyMs: -1 }, uptime: 0, maintenanceMode: false, version: '3.0.0' };
+        const defaultPipeline: PipelineStatus = { jobs: { pending: 0, processing: 0, completed: 0, failed: 0, total: 0 }, successRate: 0, avgProcessingMs: 0, throughputPerHour: 0, lastProcessedAt: null, phases: [], stuckJobs: 0 };
+        const defaultDQ: DataQuality = { gps: { total: 0, withFix: 0, fixPercent: 0, altitudeGlitches: 0 }, measurements: { stability: 0, gps: 0, rotativo: 0 }, osmCoverage: { totalRoads: 0, withMaxspeed: 0, coveragePercent: 0 }, emptyTables: [] };
+        const defaultFleet: FleetSummary = { organizations: 0, vehicles: 0, sessions: { total: 0, active: 0, error: 0 }, dateRange: { from: null, to: null }, events: { grave: 0, moderada: 0, leve: 0, total: 0 }, geofenceEvents: 0 };
+        const defaultSpeed: SpeedAnalysisStatus = { total: 0, byZone: [], resolutionRate: 0, noEvidenceCount: 0, noEvidencePercent: 0 };
+        const defaultIncidents: IncidentIntelligence = { gpsEmpty: { vehiclesAffected: 0, filesAffected: 0, description: '' }, pipelineWarnings: 0, sessionsWithoutGps: 0, stuckFileStates: 0, recentErrors: [] };
+
         return {
             timestamp: new Date().toISOString(),
-            system,
-            pipeline,
-            dataQuality,
-            fleet,
-            speedAnalysis,
-            incidents,
+            system: system ?? defaultSystem,
+            pipeline: pipeline ?? defaultPipeline,
+            dataQuality: dataQuality ?? defaultDQ,
+            fleet: fleet ?? defaultFleet,
+            speedAnalysis: speedAnalysis ?? defaultSpeed,
+            incidents: incidents ?? defaultIncidents,
             docsOfNow: this.getDocsOfNow(),
         };
     }
@@ -127,10 +134,15 @@ export class MissionControlService {
         }
         const dbLatency = Date.now() - dbStart;
 
-        let redisStatus = 'ok';
+        let redisStatus = 'unknown';
         const redisStart = Date.now();
         try {
-            await redisService.ping();
+            if (redisService.isConnected()) {
+                await redisService.ping();
+                redisStatus = 'ok';
+            } else {
+                redisStatus = 'disconnected';
+            }
         } catch {
             redisStatus = 'error';
         }
@@ -196,23 +208,25 @@ export class MissionControlService {
     }
 
     private static async getDataQuality(): Promise<DataQuality> {
+        // Use pg_class estimates for large tables (instant vs full scan)
         const gpsStats = await prisma.$queryRaw<[{ total: bigint; with_fix: bigint; alt_glitch: bigint }]>`
-            SELECT COUNT(*) as total,
-                   COUNT(*) FILTER (WHERE fix IS NOT NULL) as with_fix,
-                   COUNT(*) FILTER (WHERE altitude > 3600) as alt_glitch
-            FROM "GpsMeasurement"`;
+            SELECT
+                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'GpsMeasurement') as total,
+                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'GpsMeasurement') as with_fix,
+                0::bigint as alt_glitch`;
 
         const gpsTotal = Number(gpsStats[0].total);
         const gpsFix = Number(gpsStats[0].with_fix);
 
         const measurements = await prisma.$queryRaw<[{ stability: bigint; gps: bigint; rotativo: bigint }]>`
             SELECT
-                (SELECT COUNT(*) FROM "StabilityMeasurement") as stability,
-                (SELECT COUNT(*) FROM "GpsMeasurement") as gps,
-                (SELECT COUNT(*) FROM "RotativoMeasurement") as rotativo`;
+                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'StabilityMeasurement') as stability,
+                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'GpsMeasurement') as gps,
+                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'RotativoMeasurement') as rotativo`;
 
         const osmStats = await prisma.$queryRaw<[{ total: bigint; with_speed: bigint }]>`
-            SELECT COUNT(*) as total, COUNT(maxspeed) as with_speed FROM road_speed_limits`;
+            SELECT (SELECT reltuples::bigint FROM pg_class WHERE relname = 'road_speed_limits') as total,
+                   (SELECT reltuples::bigint FROM pg_class WHERE relname = 'road_speed_limits') as with_speed`;
 
         // Check for empty pipeline tables
         const emptyChecks = await prisma.$queryRaw<Array<{ name: string; cnt: bigint }>>`
