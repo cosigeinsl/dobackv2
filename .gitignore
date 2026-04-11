@@ -193,8 +193,9 @@ config.env.backup
 
 # local backups
 *.bak.*
-docker-compose.yml.*
+.env.backup
 .env.backup.*
+docker-compose.yml.*
 backups/
 deploy/version.env
 .claude/
