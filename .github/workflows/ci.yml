@@ -143,22 +143,27 @@ jobs:
       working-directory: ./frontend
       run: npm ci --legacy-peer-deps
         
-    - name: 🧪 Tests Backend
-      id: tests_backend
-      continue-on-error: true  # Informativo — requiere DB que no está en CI bare runner
+    - name: 🧪 Tests Backend (unit — sin DB)
+      id: tests_backend_unit
       working-directory: ./backend
-      run: npm test
-      
-    - name: 🧪 Tests Frontend (informativo)
+      run: npx jest --testPathPattern="unit/" --passWithNoTests
+
+    - name: 🧪 Tests Backend (integration — informativo, requiere DB)
+      id: tests_backend_integration
+      continue-on-error: true  # Requiere PostgreSQL que no está en CI bare runner
+      working-directory: ./backend
+      run: npx jest --testPathPattern="integration/" --passWithNoTests
+
+    - name: 🧪 Tests Frontend
       id: tests_frontend
-      continue-on-error: true
       working-directory: ./frontend
       run: npm test
 
     - name: 📋 Resumen job Tests
       if: always()
       run: |
-        echo "Backend jest: ${{ steps.tests_backend.outcome }}"
+        echo "Backend unit: ${{ steps.tests_backend_unit.outcome }}"
+        echo "Backend integration: ${{ steps.tests_backend_integration.outcome }}"
         echo "Frontend test: ${{ steps.tests_frontend.outcome }}"
 
   # ⚠️ Job 3.5: Tests PLASMA — DESHABILITADO

@@ -254,6 +254,7 @@ export const PARKS = [
 ] as const;
 
 // Vehículos disponibles - Parque Las Rozas y Alcobendas
+/** @deprecated Dead code — no external imports. Remove in next cleanup sprint. */
 export const VEHICLES = [
     {
         id: 'doback022',
@@ -301,22 +302,17 @@ export const VEHICLES = [
 
 // Función para obtener vehículos desde el backend
 export const getVehicles = async (organizationId?: string) => {
-    try {
-        const params = new URLSearchParams();
-        if (organizationId) {
-            params.append('organizationId', organizationId);
-        }
-        params.append('active', 'true');
-
-        const response = await apiService.get(`/api/vehicles?${params.toString()}`);
-        if (response.success) {
-            return response.data || VEHICLES; // Fallback a mock si falla
-        }
-        return VEHICLES; // Fallback
-    } catch (error) {
-        logger.error('Error obteniendo vehículos:', error);
-        return VEHICLES; // Fallback
+    const params = new URLSearchParams();
+    if (organizationId) {
+        params.append('organizationId', organizationId);
     }
+    params.append('active', 'true');
+
+    const response = await apiService.get(`/api/vehicles?${params.toString()}`);
+    if (response.success) {
+        return response.data;
+    }
+    throw new Error('Error obteniendo vehículos: respuesta sin éxito');
 };
 
 // Nueva API según contrato especificado

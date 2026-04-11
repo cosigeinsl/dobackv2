@@ -8,6 +8,7 @@ import passport from 'passport';
 import swaggerUi from 'swagger-ui-express';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/error';
+import { ApiError } from '../utils/ApiError';
 import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders } from '../middleware/security';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
@@ -390,6 +391,11 @@ app.use((err: Error, req: express.Request, res: express.Response, _next: express
     // JWT
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
         return sendError(res, 'Token inválido o expirado', 401, 'UNAUTHORIZED', context);
+    }
+
+    // ApiError (utils/ApiError — typed HTTP errors from services)
+    if (err instanceof ApiError) {
+        return sendError(res, err.message, err.statusCode, err.code, { ...context, details: err.details as import('../utils/apiResponse').ErrorDetail[] | undefined });
     }
 
     // Prisma

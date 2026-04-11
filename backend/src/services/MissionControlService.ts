@@ -55,6 +55,8 @@ interface FleetSummary {
     dateRange: { from: string | null; to: string | null };
     events: { grave: number; moderada: number; leve: number; total: number };
     geofenceEvents: number;
+    vehiclesWithData: number;
+    vehiclesWithoutData: number;
 }
 
 interface SpeedAnalysisStatus {
@@ -98,7 +100,7 @@ export class MissionControlService {
         const defaultSystem: SystemHealth = { status: 'unhealthy', database: { status: 'error', sizeBytes: 0, sizePretty: '?', tables: 0, latencyMs: -1 }, redis: { status: 'unknown', latencyMs: -1 }, uptime: 0, maintenanceMode: false, version: '3.0.0' };
         const defaultPipeline: PipelineStatus = { jobs: { pending: 0, processing: 0, completed: 0, failed: 0, total: 0 }, successRate: 0, avgProcessingMs: 0, throughputPerHour: 0, lastProcessedAt: null, phases: [], stuckJobs: 0 };
         const defaultDQ: DataQuality = { gps: { total: 0, withFix: 0, fixPercent: 0, altitudeGlitches: 0 }, measurements: { stability: 0, gps: 0, rotativo: 0 }, osmCoverage: { totalRoads: 0, withMaxspeed: 0, coveragePercent: 0 }, emptyTables: [] };
-        const defaultFleet: FleetSummary = { organizations: 0, vehicles: 0, sessions: { total: 0, active: 0, error: 0 }, dateRange: { from: null, to: null }, events: { grave: 0, moderada: 0, leve: 0, total: 0 }, geofenceEvents: 0 };
+        const defaultFleet: FleetSummary = { organizations: 0, vehicles: 0, sessions: { total: 0, active: 0, error: 0 }, dateRange: { from: null, to: null }, events: { grave: 0, moderada: 0, leve: 0, total: 0 }, geofenceEvents: 0, vehiclesWithData: 0, vehiclesWithoutData: 0 };
         const defaultSpeed: SpeedAnalysisStatus = { total: 0, byZone: [], resolutionRate: 0, noEvidenceCount: 0, noEvidencePercent: 0 };
         const defaultIncidents: IncidentIntelligence = { gpsEmpty: { vehiclesAffected: 0, filesAffected: 0, description: '' }, pipelineWarnings: 0, sessionsWithoutGps: 0, stuckFileStates: 0, recentErrors: [] };
 
@@ -208,12 +210,12 @@ export class MissionControlService {
     }
 
     private static async getDataQuality(): Promise<DataQuality> {
-        // Use pg_class estimates for large tables (instant vs full scan)
+        // Use pg_class estimates for totals, real COUNT for quality metrics (small filter set)
         const gpsStats = await prisma.$queryRaw<[{ total: bigint; with_fix: bigint; alt_glitch: bigint }]>`
             SELECT
                 (SELECT reltuples::bigint FROM pg_class WHERE relname = 'GpsMeasurement') as total,
-                (SELECT reltuples::bigint FROM pg_class WHERE relname = 'GpsMeasurement') as with_fix,
-                0::bigint as alt_glitch`;
+                (SELECT COUNT(*) FROM "GpsMeasurement" WHERE fix IS NOT NULL) as with_fix,
+                (SELECT COUNT(*) FROM "GpsMeasurement" WHERE altitude > 3600) as alt_glitch`;
 
         const gpsTotal = Number(gpsStats[0].total);
         const gpsFix = Number(gpsStats[0].with_fix);
@@ -226,7 +228,7 @@ export class MissionControlService {
 
         const osmStats = await prisma.$queryRaw<[{ total: bigint; with_speed: bigint }]>`
             SELECT (SELECT reltuples::bigint FROM pg_class WHERE relname = 'road_speed_limits') as total,
-                   (SELECT reltuples::bigint FROM pg_class WHERE relname = 'road_speed_limits') as with_speed`;
+                   (SELECT COUNT(*) FROM road_speed_limits WHERE maxspeed IS NOT NULL AND maxspeed > 0) as with_speed`;
 
         // Check for empty pipeline tables
         const emptyChecks = await prisma.$queryRaw<Array<{ name: string; cnt: bigint }>>`
@@ -299,6 +301,10 @@ export class MissionControlService {
                 total: Number(eventStats[0].total),
             },
             geofenceEvents: geoEvents,
+            vehiclesWithData: Number((await prisma.$queryRaw<[{c: bigint}]>`
+                SELECT COUNT(DISTINCT "vehicleId") as c FROM "Session"`)[0].c),
+            vehiclesWithoutData: vehicles - Number((await prisma.$queryRaw<[{c: bigint}]>`
+                SELECT COUNT(DISTINCT "vehicleId") as c FROM "Session"`)[0].c),
         };
     }
 
@@ -392,9 +398,10 @@ export class MissionControlService {
             ],
             knownIssues: [
                 { severity: 'HIGH', issue: 'Valhalla container crashes (boost::ptree_bad_path)', evidence: 'docker logs dobacksoft-valhalla-dev — missing service_limits.allow_hard_exclusions.max_matrix_distance' },
-                { severity: 'HIGH', issue: 'ObservabilityPage falls back to mock data from Jan 2024', evidence: 'frontend/src/components/observability/ObservabilityPage.tsx lines 129-302' },
+                { severity: 'HIGH', issue: 'Validation phase bottleneck: avg 33s, max 422s (7 min)', evidence: 'DB: SELECT phase, AVG(durationMs), MAX(durationMs) FROM PipelineStep GROUP BY phase' },
                 { severity: 'MEDIUM', issue: 'Training schema divergence: 6 onDelete mismatches Prisma↔DB', evidence: 'Memory: project_training_schema_divergence.md' },
-                { severity: 'MEDIUM', issue: 'AuditLog 94% technical noise, 0% business actions', evidence: 'DB query: SELECT type, COUNT(*) FROM AuditLog GROUP BY type' },
+                { severity: 'MEDIUM', issue: '12 of 15 vehicles have 0 sessions — pipeline not fully processed', evidence: 'DB: SELECT v.name, COUNT(s.id) FROM Vehicle v LEFT JOIN Session s... GROUP BY v.name' },
+                { severity: 'MEDIUM', issue: 'AuditLog 94% technical noise, 0% business actions', evidence: 'DB: SELECT substring(type,1,20), COUNT(*) FROM AuditLog GROUP BY 1' },
                 { severity: 'LOW', issue: '6 KPI implementations and 7 upload controllers duplicated', evidence: 'Backend audit: kpiCalculator.ts, KPICalculationService.ts, etc.' },
             ],
             pendingWork: [
