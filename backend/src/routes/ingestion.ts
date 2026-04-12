@@ -1611,8 +1611,16 @@ router.post('/purge-all-data', validateBody(purgeDataSchema), async (req: Reques
         } catch { /* tabla puede no existir */ }
 
         try {
-            // PipelineStep depende de ProcessingEvent, borrar primero
-            await prisma.pipelineStep.deleteMany({});
+            // PipelineStep depende de ProcessingEvent — scope by org via FK
+            const eventsToDelete = await prisma.processingEvent.findMany({
+                where: { organizationId: { in: orgIds } },
+                select: { id: true }
+            });
+            if (eventsToDelete.length > 0) {
+                await prisma.pipelineStep.deleteMany({
+                    where: { processingEventId: { in: eventsToDelete.map(e => e.id) } }
+                });
+            }
             await prisma.processingEvent.deleteMany({
                 where: { organizationId: { in: orgIds } },
             });
