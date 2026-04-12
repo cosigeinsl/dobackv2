@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { OrganizationController } from '../controllers/OrganizationController';
 import { authenticate, authorize } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { createOrganizationSchema, updateOrganizationSchema, createOrgUserSchema, updateOrgConfigSchema } from '../middleware/schemas';
 import { OrganizationService } from '../services/OrganizationService';
 
 const router = Router();
@@ -17,17 +19,17 @@ router.use(requireOrg);
 // Rutas para administradores
 router.get('/', authorize(['ADMIN']), controller.getOrganizations);
 router.get('/:id', authorize(['ADMIN']), controller.getOrganizationById);
-router.post('/', authorize(['ADMIN']), controller.createOrganization);
-router.put('/:id', authorize(['ADMIN']), controller.updateOrganization);
+router.post('/', authorize(['ADMIN']), validateBody(createOrganizationSchema), controller.createOrganization);
+router.put('/:id', authorize(['ADMIN']), validateBody(updateOrganizationSchema), controller.updateOrganization);
 router.delete('/:id', authorize(['ADMIN']), controller.deleteOrganization);
 
 // Rutas de configuración
 router.get('/:id/config', authorize(['ADMIN']), controller.getOrganizationConfig);
-router.put('/:id/config', authorize(['ADMIN']), controller.updateOrganizationConfig);
+router.put('/:id/config', authorize(['ADMIN']), validateBody(updateOrgConfigSchema), controller.updateOrganizationConfig);
 
 // Rutas de usuarios
 router.get('/:id/users', authorize(['ADMIN']), controller.getOrganizationUsers);
-router.post('/:id/users', authorize(['ADMIN']), controller.addOrganizationUser);
+router.post('/:id/users', authorize(['ADMIN']), validateBody(createOrgUserSchema), controller.addOrganizationUser);
 router.delete('/:id/users/:userId', authorize(['ADMIN']), controller.removeOrganizationUser);
 
 // Rutas de vehículos
