@@ -16,6 +16,12 @@ export class TelemetryService {
         queryParams: (string | number | Date)[];
         paramIdx: number;
     }) {
+        // Defense-in-depth: whereClause must only contain safe SQL patterns
+        // (column names in quotes, $N params, AND/OR/IN, comparisons)
+        if (!/^["a-zA-Z0-9_$,\s()>=<.]+$/.test(params.whereClause)) {
+            throw new Error('Invalid whereClause: unsafe characters detected');
+        }
+
         type SessionRow = { id: string; vehicleId: string; organizationId: string; startTime: Date; endTime: Date | null };
         const [sessionRows, totalResult] = await Promise.all([
             prisma.$queryRawUnsafe<SessionRow[]>(
