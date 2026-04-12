@@ -634,7 +634,22 @@ export function buildEpisodes(measurements: StabilityMeasurementLike[], lensConf
         episodes.push(currentEpisode);
     }
 
-    return episodes;
+    // ── Minimum episode duration filter ─────────────────────────────
+    // Discard episodes shorter than MIN_EPISODE_SAMPLES. A real stability
+    // event (dangerous maneuver) keeps SI below threshold for seconds.
+    // Episodes with 1-4 samples (< 500ms at 10Hz) are momentary threshold
+    // crossings from sensor variability — not actionable events.
+    // Evidence: DOBACK024 (vehicle 11.11) has SI baseline ~0.87 (vs ~0.93
+    // normal) with per-session stddev 0.07-0.09, causing frequent brief
+    // crossings that don't trigger detectSensorAnomaly (threshold 0.12).
+    const MIN_EPISODE_SAMPLES = 5;
+    const beforeFilter = episodes.length;
+    const filtered = episodes.filter(ep => ep.samples.length >= MIN_EPISODE_SAMPLES);
+    if (beforeFilter !== filtered.length) {
+        logger.info(`[buildEpisodes] Filtered ${beforeFilter - filtered.length} short episodes (< ${MIN_EPISODE_SAMPLES} samples)`);
+    }
+
+    return filtered;
 }
 
 /**
