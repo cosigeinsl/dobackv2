@@ -925,7 +925,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
  * El archivo se guarda en backups/dobacksoft_backup_YYYYMMDD_HHMMSS.sql
  * Ejecuta en segundo plano; la respuesta es inmediata.
  */
-router.post('/backup-db', async (req: Request, res: Response) => {
+router.post('/backup-db', authorize(['ADMIN']), async (req: Request, res: Response) => {
     try {
         const user = req.user;
         if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
