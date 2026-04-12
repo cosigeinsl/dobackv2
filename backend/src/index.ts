@@ -1,6 +1,7 @@
 import { createServer } from 'http';
 import { app } from './config/server';
 import { initializeCronJobs, stopAllCronJobs } from './cron';
+import { installGlobalErrorHandlers } from './middleware/errorHandler';
 import { initDailyProcessingService, stopDailyProcessingService } from './scripts/init-daily-processing';
 import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
@@ -8,6 +9,9 @@ import { commandCenterService } from './services/CommandCenterService';
 import { sessionBufferService } from './services/realtime/SessionBufferService';
 import { redisPubSub } from './services/RedisPubSubService';
 import { logger } from './utils/logger';
+
+// Catch unhandled rejections and uncaught exceptions globally (Express 4 doesn't)
+installGlobalErrorHandlers();
 import { AlertWebSocket } from './websocket/alertWebSocket';
 import { CommandCenterWebSocket } from './websocket/commandCenterWebSocket';
 import { VehicleWebSocket } from './websocket/vehicleWebSocket';

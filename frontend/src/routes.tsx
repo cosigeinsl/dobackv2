@@ -596,7 +596,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/debug/daily" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DebugDailyAnalysis />
                         </Suspense>
