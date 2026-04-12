@@ -95,17 +95,15 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
         }
 
         logger.info('Iniciando comparación de sesiones', { sessionIds: selectedSessions });
-        // TODO: Implementar comparación
+        alert('Función de comparación en desarrollo. Usa la vista de sesiones para comparar manualmente.');
     };
 
-    const handleExportSession = (sessionId: string) => {
-        logger.info('Exportando sesión de estabilidad', { sessionId });
-        // TODO: Implementar exportación
+    const handleExportSession = (_sessionId: string) => {
+        alert('Exportación de sesión en desarrollo. Usa el botón de reportes PDF desde el panel de sesiones.');
     };
 
     const handleRefreshData = () => {
-        logger.info('Refrescando datos de estabilidad');
-        // TODO: Implementar refresh
+        window.location.reload();
     };
 
     const getStabilityColor = (score: number) => {
