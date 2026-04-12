@@ -377,6 +377,29 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
     let exactCount = 0;
     let discardedCount = 0;
 
+    // ── SI Noise Filter (median, window=5) ──────────────────────────
+    // Eliminates false positives from accelerometer noise. Sensor noise
+    // produces SI spikes of 1-2 samples (100-200ms) that cross the 0.50
+    // threshold. A median filter with window=5 (500ms at 10Hz) removes
+    // these while preserving real events (which last seconds).
+    // Original SI values remain untouched in StabilityMeasurement table.
+    // Evidence: vehicle 11.11 stddev=0.30 vs normal 0.05 → 12.5x false positives.
+    const SI_MEDIAN_WINDOW = 5;
+    let siFilteredCount = 0;
+    if (stabilityData.length >= SI_MEDIAN_WINDOW) {
+        const half = Math.floor(SI_MEDIAN_WINDOW / 2);
+        const rawSi = stabilityData.map(p => typeof p.si === 'number' ? p.si : 1);
+        for (let i = 0; i < rawSi.length; i++) {
+            const start = Math.max(0, i - half);
+            const end = Math.min(rawSi.length, i + half + 1);
+            const win = rawSi.slice(start, end).sort((a, b) => a - b);
+            const mid = Math.floor(win.length / 2);
+            const median = win.length % 2 === 1 ? win[mid] : (win[mid - 1] + win[mid]) / 2;
+            if (rawSi[i] < 0.50 && median >= 0.50) siFilteredCount++;
+            stabilityData[i].si = median;
+        }
+    }
+
     // ✅ FILTRAR SOLO PUNTOS CRÍTICOS (REGLAS M3: SI < 0.50)
     const criticalPoints = stabilityData.filter(point => {
         const si = point.si;
@@ -387,6 +410,7 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         sessionId,
         totalStabilityPoints: stabilityData.length,
         criticalPointsToProcess: criticalPoints.length,
+        siNoiseFiltered: siFilteredCount,
         gpsPoints: gpsData.length,
         canPoints: canData.length,
         filteredOut: stabilityData.length - criticalPoints.length
