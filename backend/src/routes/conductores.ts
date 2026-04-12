@@ -15,6 +15,8 @@ import { Pool } from 'pg';
 import { authenticate } from '../middleware/auth';
 import { requireFormacionCompleta } from '../middleware/requireFormacionCompleta';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { updateConductorSchema } from '../middleware/schemas';
 import { ConductorService } from '../services/ConductorService';
 import { logger } from '../utils/logger';
 
@@ -127,7 +129,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 /**
  * POST /api/conductores - Crear conductor
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(updateConductorSchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId;
         if (!organizationId) {
@@ -170,7 +172,7 @@ router.post('/', async (req: Request, res: Response) => {
 /**
  * PUT /api/conductores/:id - Actualizar conductor
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateBody(updateConductorSchema), async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const organizationId = req.orgId;

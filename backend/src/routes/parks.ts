@@ -7,6 +7,8 @@ import { prisma } from '../lib/prisma';
 import express, { Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { createParkSchema, updateParkSchema } from '../middleware/schemas';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
@@ -103,7 +105,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  * POST /api/parks
  * Crear un nuevo parque
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(createParkSchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const { name, identifier, geometry, geometryPostgis } = req.body;
@@ -163,7 +165,7 @@ router.post('/', async (req: Request, res: Response) => {
  * PUT /api/parks/:id
  * Actualizar un parque
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateBody(updateParkSchema), async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
