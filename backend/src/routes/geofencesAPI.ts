@@ -6,6 +6,8 @@
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { createGeofenceAPISchema, updateGeofenceAPISchema, checkVehicleGeofenceSchema } from '../middleware/schemas';
 import { apiCacheMiddleware, performanceMetricsMiddleware, queryOptimizationMiddleware } from '../middleware/optimizationMiddleware';
 import { geofenceDatabaseService } from '../services/geofenceDatabaseService';
 import { logger } from '../utils/logger';
@@ -22,7 +24,7 @@ router.use(performanceMetricsMiddleware);
  * POST /api/geofences
  * Crear nueva geocerca
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validateBody(createGeofenceAPISchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId!;
         const geofenceData = {
@@ -128,7 +130,7 @@ router.get('/:id', apiCacheMiddleware(300000), async (req: Request, res: Respons
  * PUT /api/geofences/:id
  * Actualizar geocerca
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', validateBody(updateGeofenceAPISchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId!;
         const { id } = req.params;
@@ -257,7 +259,7 @@ router.post('/:id/events', async (req: Request, res: Response) => {
  * POST /api/geofences/check-vehicle
  * Verificar si un vehículo está dentro de geocercas
  */
-router.post('/check-vehicle', async (req: Request, res: Response) => {
+router.post('/check-vehicle', validateBody(checkVehicleGeofenceSchema), async (req: Request, res: Response) => {
     try {
         const organizationId = req.orgId!;
         const { vehicleId, latitude, longitude } = req.body;

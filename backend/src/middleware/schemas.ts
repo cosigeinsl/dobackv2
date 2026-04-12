@@ -93,10 +93,66 @@ export const purgeDataSchema = z.object({
 
 export const updatePreferencesSchema = z.object({
     theme: z.enum(['light', 'dark', 'auto']).optional(),
-    language: z.enum(['es', 'en', 'fr']).optional(),
-    dashboardLayout: z.string().optional(),
-    notifications: z.record(z.boolean()).optional()
+    language: z.string().max(10).optional(),
+    unitsSystem: z.string().max(20).optional(),
+    darkMode: z.boolean().optional(),
+    notifications: z.union([z.boolean(), z.record(z.boolean())]).optional(),
+    dataRefreshRate: z.string().max(20).optional(),
+    defaultVehicle: z.string().uuid().optional().nullable(),
+    alertThreshold: z.string().max(20).optional(),
+    rollAlertThreshold: z.string().max(20).optional(),
+    speedAlertThreshold: z.string().max(20).optional(),
+    accelerationAlertThreshold: z.string().max(20).optional(),
+    dashboardLayout: z.string().optional()
+});
+
+// ── Geofences ──────────────────────────────────────────────
+
+export const createGeofenceAPISchema = z.object({
+    name: z.string().min(1).max(255),
+    description: z.string().max(1000).optional(),
+    type: z.enum(['CIRCLE', 'POLYGON', 'RECTANGLE']).optional(),
+    mode: z.enum(['CAR', 'TRUCK', 'MOTORCYCLE']).optional(),
+    enabled: z.boolean().optional(),
+    live: z.boolean().optional(),
+    geometry: z.record(z.unknown()),
+    geometryCenter: z.record(z.unknown()).optional(),
+    geometryRadius: z.number().optional(),
+    tag: z.string().max(100).optional(),
+    color: z.string().max(20).optional()
+});
+
+export const updateGeofenceAPISchema = createGeofenceAPISchema.partial();
+
+export const checkVehicleGeofenceSchema = z.object({
+    vehicleId: z.string().uuid(),
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180)
 }).strict();
+
+// ── Conductores ────────────────────────────────────────────
+
+export const updateConductorSchema = z.object({
+    name: z.string().min(1).max(255).optional(),
+    identifier: z.string().max(100).optional(),
+    email: z.string().email().optional(),
+    phone: z.string().max(50).optional(),
+    active: z.boolean().optional(),
+    notes: z.string().max(2000).optional()
+});
+
+// ── Parks ───────────────────────────────────────────────────
+
+export const createParkSchema = z.object({
+    name: z.string().min(1).max(255),
+    identifier: z.string().min(1).max(100),
+    address: z.string().max(500).optional(),
+    geometry: z.record(z.unknown()).optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional()
+}).strict();
+
+export const updateParkSchema = createParkSchema.partial();
 
 // ── Admin Commands ─────────────────────────────────────────
 

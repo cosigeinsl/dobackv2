@@ -5,6 +5,8 @@
 import express, { Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { updatePreferencesSchema } from '../middleware/schemas';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 

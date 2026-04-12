@@ -19,6 +19,8 @@ import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/aud
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { validateBody } from '../middleware/validate';
+import { processIngestionSchema, purgeDataSchema } from '../middleware/schemas';
 import { ingestionService } from '../services/IngestionService';
 import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 import { logger } from '../utils/logger';
@@ -446,7 +448,7 @@ router.post('/scan', async (req: Request, res: Response) => {
  * POST /api/ingestion/process
  * Ejecuta procesamiento manual (ADMIN o MANAGER con email específico)
  */
-router.post('/process', async (req: Request, res: Response) => {
+router.post('/process', validateBody(processIngestionSchema), async (req: Request, res: Response) => {
     try {
         const user = req.user;
         if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -1558,7 +1560,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
  * Body: { allOrgs?: boolean } — si true (solo ADMIN), purga TODAS las organizaciones.
  * Sin allOrgs, purga solo la org actual del usuario.
  */
-router.post('/purge-all-data', async (req: Request, res: Response) => {
+router.post('/purge-all-data', validateBody(purgeDataSchema), async (req: Request, res: Response) => {
     try {
         const user = req.user;
         if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
