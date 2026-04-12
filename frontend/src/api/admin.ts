@@ -7,6 +7,7 @@ import {
     ApiKeyDTO,
     AuditLogDTO,
     FeatureFlag,
+    MissionControlStatus,
     OrganizationDTO,
     SecurityEventDTO,
     SecuritySettings,
@@ -133,6 +134,18 @@ export class AdminAPI {
         }
     }
 
+    static async deleteVehicle(vehicleId: string): Promise<void> {
+        try {
+            const response = await apiService.delete<AdminApiResponse<void>>(
+                `/api/vehicles/${vehicleId}`
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error eliminando vehículo');
+        } catch (error) {
+            logger.error('Error eliminando vehículo', { error, vehicleId });
+            throw error;
+        }
+    }
+
     // Gestión de organizaciones (backend: /api/organizations)
     static async getOrganizations(): Promise<OrganizationDTO[]> {
         try {
@@ -190,6 +203,43 @@ export class AdminAPI {
             return response.data as unknown as OrganizationDTO;
         } catch (error) {
             logger.error('Error actualizando organización', { error, orgId, orgData });
+            throw error;
+        }
+    }
+
+    static async createOrganization(orgData: Partial<OrganizationDTO>): Promise<OrganizationDTO> {
+        try {
+            const response = await apiService.post<AdminApiResponse<OrganizationDTO>>(
+                '/api/organizations',
+                orgData
+            );
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error creando organización');
+            }
+
+            if (!response.data) {
+                throw new Error('Error al crear la organización');
+            }
+
+            return response.data as unknown as OrganizationDTO;
+        } catch (error) {
+            logger.error('Error creando organización', { error, orgData });
+            throw error;
+        }
+    }
+
+    static async deleteOrganization(orgId: string): Promise<void> {
+        try {
+            const response = await apiService.delete<AdminApiResponse<void>>(
+                `/api/organizations/${orgId}`
+            );
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error eliminando organización');
+            }
+        } catch (error) {
+            logger.error('Error eliminando organización', { error, orgId });
             throw error;
         }
     }
@@ -277,6 +327,240 @@ export class AdminAPI {
             systemHealth: { uptime: 0, memoryUsage: 0, cpuUsage: 0, diskUsage: 0, databaseConnections: 0 },
             recentActivity: { newUsers: 0, newOrganizations: 0, securityEvents: 0, apiCalls: 0 }
         });
+    }
+
+    static async getMissionControlStatus(): Promise<MissionControlStatus> {
+        try {
+            const response = await apiService.get<AdminApiResponse<MissionControlStatus>>(
+                '/api/admin/mission-control'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo estado del sistema');
+            if (!response.data) throw new Error('No se recibieron datos de mission control');
+            return response.data as unknown as MissionControlStatus;
+        } catch (error) {
+            logger.error('Error obteniendo estado de mission control', { error });
+            throw error;
+        }
+    }
+
+    static async backupDatabase(): Promise<{ message: string }> {
+        try {
+            const response = await apiService.post<AdminApiResponse<{ message: string }>>(
+                '/api/ingestion/backup-db'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error iniciando backup');
+            return response.data as unknown as { message: string };
+        } catch (error) {
+            logger.error('Error iniciando backup de base de datos', { error });
+            throw error;
+        }
+    }
+
+    // Ingestión de archivos
+    static async scanFolder(params: { folderPath?: string; startDate?: string; scanAll?: boolean }): Promise<{ message: string; filesDetected: number; jobsCreated: number }> {
+        try {
+            const response = await apiService.post<AdminApiResponse<{ message: string; filesDetected: number; jobsCreated: number }>>(
+                '/api/ingestion/scan',
+                params
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error ejecutando escaneo');
+            return response.data as unknown as { message: string; filesDetected: number; jobsCreated: number };
+        } catch (error) {
+            logger.error('Error ejecutando escaneo', { error, params });
+            throw error;
+        }
+    }
+
+    static async processIngestionJobs(limit: number = 10): Promise<{ message: string; processed: number; pending: number }> {
+        try {
+            const response = await apiService.post<AdminApiResponse<{ message: string; processed: number; pending: number }>>(
+                '/api/ingestion/process',
+                { limit }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error procesando jobs');
+            return response.data as unknown as { message: string; processed: number; pending: number };
+        } catch (error) {
+            logger.error('Error procesando jobs de ingesta', { error, limit });
+            throw error;
+        }
+    }
+
+    static async getIngestionJobs(params: { status?: string; limit?: number; offset?: number } = {}): Promise<{ jobs: unknown[]; total: number }> {
+        try {
+            const response = await apiService.get<AdminApiResponse<{ jobs: unknown[]; total: number }>>(
+                '/api/ingestion/jobs',
+                { params }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo jobs');
+            return (response.data ?? { jobs: [], total: 0 }) as unknown as { jobs: unknown[]; total: number };
+        } catch (error) {
+            logger.error('Error obteniendo jobs de ingesta', { error, params });
+            throw error;
+        }
+    }
+
+    // Pipeline monitoring
+    static async getPipelineStatus(params: { page?: number; limit?: number; status?: string; fileType?: string } = {}): Promise<{ items: unknown[]; pagination: { page: number; limit: number; total: number; totalPages: number }; stats: { total: number; pending: number; processing: number; completed: number; failed: number; completionRate: string } }> {
+        try {
+            const response = await apiService.get<AdminApiResponse<{ items: unknown[]; pagination: { page: number; limit: number; total: number; totalPages: number }; stats: { total: number; pending: number; processing: number; completed: number; failed: number; completionRate: string } }>>(
+                '/api/ingestion/pipeline-status',
+                { params }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo estado del pipeline');
+            return (response.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 }, stats: { total: 0, pending: 0, processing: 0, completed: 0, failed: 0, completionRate: '0%' } }) as unknown as { items: unknown[]; pagination: { page: number; limit: number; total: number; totalPages: number }; stats: { total: number; pending: number; processing: number; completed: number; failed: number; completionRate: string } };
+        } catch (error) {
+            logger.error('Error obteniendo estado del pipeline', { error, params });
+            throw error;
+        }
+    }
+
+    // Alert Rules
+    static async getAlertRules(): Promise<unknown[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown[]>>(
+                '/api/alert-rules'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo reglas de alerta');
+            return (response.data ?? []) as unknown[];
+        } catch (error) {
+            logger.error('Error obteniendo reglas de alerta', { error });
+            throw error;
+        }
+    }
+
+    static async createAlertRule(rule: unknown): Promise<unknown> {
+        try {
+            const response = await apiService.post<AdminApiResponse<unknown>>(
+                '/api/alert-rules',
+                rule
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error creando regla de alerta');
+            return response.data as unknown;
+        } catch (error) {
+            logger.error('Error creando regla de alerta', { error, rule });
+            throw error;
+        }
+    }
+
+    static async updateAlertRule(id: string, rule: unknown): Promise<unknown> {
+        try {
+            const response = await apiService.put<AdminApiResponse<unknown>>(
+                `/api/alert-rules/${id}`,
+                rule
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error actualizando regla de alerta');
+            return response.data as unknown;
+        } catch (error) {
+            logger.error('Error actualizando regla de alerta', { error, id, rule });
+            throw error;
+        }
+    }
+
+    static async deleteAlertRule(id: string): Promise<void> {
+        try {
+            const response = await apiService.delete<AdminApiResponse<void>>(
+                `/api/alert-rules/${id}`
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error eliminando regla de alerta');
+        } catch (error) {
+            logger.error('Error eliminando regla de alerta', { error, id });
+            throw error;
+        }
+    }
+
+    static async toggleAlertRule(id: string, enabled: boolean): Promise<unknown> {
+        try {
+            const response = await apiService.patch<AdminApiResponse<unknown>>(
+                `/api/alert-rules/${id}/toggle`,
+                { enabled }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error cambiando estado de regla');
+            return response.data as unknown;
+        } catch (error) {
+            logger.error('Error cambiando estado de regla de alerta', { error, id, enabled });
+            throw error;
+        }
+    }
+
+    // Training management (ADMIN_TRAINING)
+    static async getTrainingUsers(): Promise<unknown[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown[]>>(
+                '/api/training/admin/users'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo usuarios de training');
+            return (response.data ?? []) as unknown[];
+        } catch (error) {
+            logger.error('Error obteniendo usuarios de training', { error });
+            throw error;
+        }
+    }
+
+    static async getTrainingKiosks(): Promise<unknown[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown[]>>(
+                '/api/training/admin/kiosks'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo kiosks');
+            return (response.data ?? []) as unknown[];
+        } catch (error) {
+            logger.error('Error obteniendo kiosks de training', { error });
+            throw error;
+        }
+    }
+
+    static async getTrainingRoutes(): Promise<unknown[]> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown[]>>(
+                '/api/training/admin/routes'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo rutas');
+            return (response.data ?? []) as unknown[];
+        } catch (error) {
+            logger.error('Error obteniendo rutas de training', { error });
+            throw error;
+        }
+    }
+
+    // Observability
+    static async getObservabilityStats(): Promise<unknown> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown>>(
+                '/api/system/observability/stats'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo stats de observabilidad');
+            return response.data as unknown;
+        } catch (error) {
+            logger.error('Error obteniendo stats de observabilidad', { error });
+            throw error;
+        }
+    }
+
+    static async getObservabilityLogs(params: { limit?: number; offset?: number; level?: string } = {}): Promise<{ logs: unknown[]; total: number }> {
+        try {
+            const response = await apiService.get<AdminApiResponse<{ logs: unknown[]; total: number }>>(
+                '/api/system/observability/logs',
+                { params }
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo logs');
+            return (response.data ?? { logs: [], total: 0 }) as unknown as { logs: unknown[]; total: number };
+        } catch (error) {
+            logger.error('Error obteniendo logs de observabilidad', { error, params });
+            throw error;
+        }
+    }
+
+    static async getObservabilityHealth(): Promise<unknown> {
+        try {
+            const response = await apiService.get<AdminApiResponse<unknown>>(
+                '/api/system/observability/health'
+            );
+            if (!response?.success) throw new Error(response?.error || 'Error obteniendo health');
+            return response.data as unknown;
+        } catch (error) {
+            logger.error('Error obteniendo health de observabilidad', { error });
+            throw error;
+        }
     }
 
     // Configuración general (stub: backend no expone /api/admin/settings)

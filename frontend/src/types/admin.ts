@@ -428,3 +428,59 @@ export interface AdminRealtimeEvent {
         details?: unknown;
     };
 }
+
+export interface MissionControlStatus {
+    timestamp: string;
+    system: {
+        status: 'healthy' | 'degraded' | 'unhealthy';
+        database: { status: string; sizeBytes: number; sizePretty: string; tables: number; latencyMs: number };
+        redis: { status: string; latencyMs: number };
+        uptime: number;
+        maintenanceMode: boolean;
+        version: string;
+    };
+    pipeline: {
+        jobs: { pending: number; processing: number; completed: number; failed: number; total: number };
+        successRate: number;
+        avgProcessingMs: number;
+        throughputPerHour: number;
+        lastProcessedAt: string | null;
+        phases: Array<{ phase: string; avgMs: number; count: number }>;
+        stuckJobs: number;
+    };
+    dataQuality: {
+        gps: { total: number; withFix: number; fixPercent: number; altitudeGlitches: number };
+        measurements: { stability: number; gps: number; rotativo: number };
+        osmCoverage: { totalRoads: number; withMaxspeed: number; coveragePercent: number };
+        emptyTables: string[];
+    };
+    fleet: {
+        organizations: number;
+        vehicles: number;
+        sessions: { total: number; active: number; error: number };
+        dateRange: { from: string | null; to: string | null };
+        events: { grave: number; moderada: number; leve: number; total: number };
+        geofenceEvents: number;
+        vehiclesWithData: number;
+        vehiclesWithoutData: number;
+    };
+    speedAnalysis: {
+        total: number;
+        byZone: Array<{ zone: string; confirmed: number; notConfirmed: number; rejected: number; total: number }>;
+        resolutionRate: number;
+        noEvidenceCount: number;
+        noEvidencePercent: number;
+    };
+    incidents: {
+        gpsEmpty: { vehiclesAffected: number; filesAffected: number; description: string };
+        pipelineWarnings: number;
+        sessionsWithoutGps: number;
+        stuckFileStates: number;
+        recentErrors: Array<{ message: string; timestamp: string; context?: string }>;
+    };
+    docsOfNow: {
+        decisions: Array<{ date: string; decision: string; status: string; evidence?: string }>;
+        knownIssues: Array<{ severity: string; issue: string; evidence: string }>;
+        pendingWork: Array<{ item: string; priority: string }>;
+    };
+}

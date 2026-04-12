@@ -6,6 +6,9 @@ import DownloadIcon from '@mui/icons-material/CloudDownload';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 import RouterIcon from '@mui/icons-material/Router';
+import MapIcon from '@mui/icons-material/Map';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import SchoolIcon from '@mui/icons-material/School';
 import VehicleIcon from '@mui/icons-material/DirectionsCar';
 import EditIcon from '@mui/icons-material/Edit';
 import EmailIcon from '@mui/icons-material/Email';
@@ -53,8 +56,17 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminAPI } from '../api/admin';
+import { MissionControlStatus } from '../types/admin';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
 import DeviceManagement from '../components/admin/DeviceManagement';
+import IngestionTab from '../components/admin/IngestionTab';
+import PipelineTab from '../components/admin/PipelineTab';
+import { GeofencesManagement } from '../components/admin/GeofencesManagement';
+import AlertRulesTab from '../components/admin/AlertRulesTab';
+import TrainingTab from '../components/admin/TrainingTab';
+import OrganizationsTab from '../components/admin/OrganizationsTab';
+import ObservabilityTab from '../components/admin/ObservabilityTab';
+import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
 
 // Interfaces
@@ -137,6 +149,7 @@ const UnifiedAdmin: React.FC = () => {
     const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
     
     const _navigate = useNavigate();
+    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados principales
@@ -144,6 +157,8 @@ const UnifiedAdmin: React.FC = () => {
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
     const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
+    const [missionControl, setMissionControl] = useState<MissionControlStatus | null>(null);
+    const [auditLogs, setAuditLogs] = useState<unknown[]>([]);
 
     // Estados de carga y errores
     const [loading, setLoading] = useState(false);
@@ -173,11 +188,14 @@ const UnifiedAdmin: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const [usersList, orgsList, stats, vehiclesList] = await Promise.all([
+            const orgId = user?.organizationId;
+            const [usersList, orgsList, stats, vehiclesList, missionControlData, auditLogsData] = await Promise.all([
                 AdminAPI.getUsers().catch(() => []),
                 AdminAPI.getOrganizations().catch(() => []),
                 AdminAPI.getAdminStats().catch(() => null),
-                AdminAPI.getVehicles().catch(() => [])
+                AdminAPI.getVehicles().catch(() => []),
+                AdminAPI.getMissionControlStatus().catch(() => null),
+                orgId ? AdminAPI.getAuditLog(orgId, 50).catch(() => ({ logs: [], total: 0 })) : Promise.resolve({ logs: [], total: 0 })
             ]);
 
             const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: { id?: string; name?: string; email?: string; role?: string; organizationId?: string; orgId?: string; status?: string; lastLoginAt?: string; createdAt?: string }) => ({
@@ -216,6 +234,8 @@ const UnifiedAdmin: React.FC = () => {
             setUsers(mappedUsers);
             setDepartments(mappedDepartments);
             setVehicles(mappedVehicles);
+            setMissionControl(missionControlData);
+            setAuditLogs(auditLogsData.logs || []);
 
             if (stats) {
                 setSystemStats({
@@ -314,8 +334,7 @@ const UnifiedAdmin: React.FC = () => {
 
     const handleDeleteVehicle = async (vehicleId: string) => {
         try {
-            // Simular eliminación
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await AdminAPI.deleteVehicle(vehicleId);
             setVehicles(prev => prev.filter(v => v.id !== vehicleId));
             setSuccess('Vehículo eliminado correctamente');
         } catch (error) {
@@ -335,6 +354,34 @@ const UnifiedAdmin: React.FC = () => {
             logger.error('Error actualizando formación:', err);
             setError('Error al actualizar formación');
         }
+    };
+
+    const handleRefreshData = async () => {
+        setLoading(true);
+        try {
+            const missionControlData = await AdminAPI.getMissionControlStatus();
+            setMissionControl(missionControlData);
+            setSuccess('Datos actualizados correctamente');
+        } catch (error) {
+            logger.error('Error actualizando datos:', error);
+            setError('Error al actualizar datos');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleBackupDatabase = async () => {
+        try {
+            const result = await AdminAPI.backupDatabase();
+            setSuccess(result.message || 'Backup iniciado correctamente');
+        } catch (error) {
+            logger.error('Error iniciando backup:', error);
+            setError('Error al iniciar backup');
+        }
+    };
+
+    const handleRestoreDatabase = () => {
+        setError('Funcionalidad de restauración no implementada aún');
     };
 
     const getStatusColor = (status: string) => {
@@ -378,10 +425,13 @@ const UnifiedAdmin: React.FC = () => {
 
     const getSystemHealthColor = (health: string) => {
         switch (health) {
-            case 'excellent': return 'success';
+            case 'excellent':
+            case 'healthy': return 'success';
             case 'good': return 'info';
-            case 'warning': return 'warning';
-            case 'critical': return 'error';
+            case 'warning':
+            case 'degraded': return 'warning';
+            case 'critical':
+            case 'unhealthy': return 'error';
             default: return 'default';
         }
     };
@@ -503,8 +553,18 @@ const UnifiedAdmin: React.FC = () => {
                 <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                     <Tabs value={activeTab} onChange={handleTabChange} aria-label="admin tabs">
                         <Tab
+                            icon={<AnalyticsIcon />}
+                            label="Dashboard"
+                            iconPosition="start"
+                        />
+                        <Tab
                             icon={<PersonIcon />}
                             label="Usuarios"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<CompanyIcon />}
+                            label="Organizaciones"
                             iconPosition="start"
                         />
                         <Tab
@@ -513,23 +573,43 @@ const UnifiedAdmin: React.FC = () => {
                             iconPosition="start"
                         />
                         <Tab
-                            icon={<CompanyIcon />}
-                            label="Departamentos"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<AnalyticsIcon />}
-                            label="Sistema"
-                            iconPosition="start"
-                        />
-                        <Tab
                             icon={<RouterIcon />}
                             label="Dispositivos"
                             iconPosition="start"
                         />
                         <Tab
+                            icon={<UploadIcon />}
+                            label="Ingesta"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<AnalyticsIcon />}
+                            label="Pipeline"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<MapIcon />}
+                            label="Geocercas"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<NotificationsIcon />}
+                            label="Alertas"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<SchoolIcon />}
+                            label="Training"
+                            iconPosition="start"
+                        />
+                        <Tab
                             icon={<EmailIcon />}
-                            label="Reportes Automatizados"
+                            label="Reportes"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<SettingsIcon />}
+                            label="Observabilidad"
                             iconPosition="start"
                         />
                     </Tabs>
@@ -836,8 +916,8 @@ const UnifiedAdmin: React.FC = () => {
                                                 Salud del Sistema
                                             </Typography>
                                             <Chip
-                                                label={systemStats?.systemHealth.toUpperCase() || 'N/A'}
-                                                color={getSystemHealthColor(systemStats?.systemHealth || 'good')}
+                                                label={missionControl?.system.status.toUpperCase() || 'N/A'}
+                                                color={getSystemHealthColor(missionControl?.system.status || 'healthy')}
                                             />
                                         </Box>
                                         <Box>
@@ -845,20 +925,18 @@ const UnifiedAdmin: React.FC = () => {
                                                 Último Respaldo
                                             </Typography>
                                             <Typography variant="body2" color="text.secondary">
-                                                {systemStats ? formatDate(systemStats.lastBackup) : 'N/A'}
+                                                {missionControl?.system.maintenanceMode ? 'Modo mantenimiento activo' : 'Operativo'}
                                             </Typography>
                                         </Box>
                                         <Box>
                                             <Typography variant="body2" gutterBottom>
                                                 Almacenamiento Usado
                                             </Typography>
-                                            <LinearProgress
-                                                variant="determinate"
-                                                value={systemStats?.storageUsed || 0}
-                                                sx={{ mb: 1 }}
-                                            />
+                                            <Typography variant="body2" color="text.secondary">
+                                                {missionControl?.system.database.sizePretty || 'N/A'}
+                                            </Typography>
                                             <Typography variant="caption" color="text.secondary">
-                                                {systemStats?.storageUsed || 0}% de {systemStats?.storageTotal || 100}GB
+                                                {missionControl?.system.database.tables || 0} tablas
                                             </Typography>
                                         </Box>
                                     </Stack>
@@ -877,6 +955,8 @@ const UnifiedAdmin: React.FC = () => {
                                             variant="outlined"
                                             startIcon={<RefreshIcon />}
                                             fullWidth
+                                            onClick={handleRefreshData}
+                                            disabled={loading}
                                         >
                                             Actualizar Datos
                                         </Button>
@@ -884,6 +964,8 @@ const UnifiedAdmin: React.FC = () => {
                                             variant="outlined"
                                             startIcon={<DownloadIcon />}
                                             fullWidth
+                                            onClick={handleBackupDatabase}
+                                            disabled={loading}
                                         >
                                             Descargar Respaldo
                                         </Button>
@@ -891,6 +973,8 @@ const UnifiedAdmin: React.FC = () => {
                                             variant="outlined"
                                             startIcon={<UploadIcon />}
                                             fullWidth
+                                            onClick={handleRestoreDatabase}
+                                            disabled={loading}
                                         >
                                             Restaurar Respaldo
                                         </Button>
@@ -898,10 +982,57 @@ const UnifiedAdmin: React.FC = () => {
                                             variant="outlined"
                                             startIcon={<ExportIcon />}
                                             fullWidth
+                                            disabled={loading}
                                         >
                                             Exportar Configuración
                                         </Button>
                                     </Stack>
+                                </CardContent>
+                            </Card>
+                        </Grid>
+
+                        <Grid item xs={12}>
+                            <Card>
+                                <CardContent>
+                                    <Typography variant="h6" gutterBottom>
+                                        Audit Logs (últimos 50)
+                                    </Typography>
+                                    <TableContainer>
+                                        <Table size="small">
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>Fecha</TableCell>
+                                                    <TableCell>Usuario</TableCell>
+                                                    <TableCell>Acción</TableCell>
+                                                    <TableCell>Detalles</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {auditLogs.length === 0 ? (
+                                                    <TableRow>
+                                                        <TableCell colSpan={4} align="center">
+                                                            <Typography color="text.secondary">No hay audit logs</Typography>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ) : (
+                                                    auditLogs.slice(0, 10).map((log: any, index: number) => (
+                                                        <TableRow key={index}>
+                                                            <TableCell>{formatDate(log.timestamp || log.createdAt)}</TableCell>
+                                                            <TableCell>{log.userId || log.user?.email || '-'}</TableCell>
+                                                            <TableCell>
+                                                                <Chip label={log.action} size="small" />
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Typography variant="caption" noWrap>
+                                                                    {JSON.stringify(log.details || log.metadata || {}).substring(0, 50)}...
+                                                                </Typography>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
                                 </CardContent>
                             </Card>
                         </Grid>
@@ -913,8 +1044,33 @@ const UnifiedAdmin: React.FC = () => {
                     <DeviceManagement />
                 </TabPanel>
 
-                {/* Pestaña: Reportes Automatizados */}
+                {/* Pestaña: Ingesta */}
                 <TabPanel value={activeTab} index={5}>
+                    <IngestionTab />
+                </TabPanel>
+
+                {/* Pestaña: Pipeline */}
+                <TabPanel value={activeTab} index={6}>
+                    <PipelineTab />
+                </TabPanel>
+
+                {/* Pestaña: Geocercas */}
+                <TabPanel value={activeTab} index={7}>
+                    <GeofencesManagement />
+                </TabPanel>
+
+                {/* Pestaña: Alertas */}
+                <TabPanel value={activeTab} index={8}>
+                    <AlertRulesTab />
+                </TabPanel>
+
+                {/* Pestaña: Training */}
+                <TabPanel value={activeTab} index={9}>
+                    <TrainingTab />
+                </TabPanel>
+
+                {/* Pestaña: Reportes Automatizados */}
+                <TabPanel value={activeTab} index={10}>
                     <AutomatedReportsManagement />
                 </TabPanel>
             </Paper>
