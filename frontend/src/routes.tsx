@@ -531,7 +531,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/admin" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
                         </Suspense>
