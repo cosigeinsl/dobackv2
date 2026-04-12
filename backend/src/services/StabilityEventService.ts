@@ -377,40 +377,50 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
     let exactCount = 0;
     let discardedCount = 0;
 
-    // ── SI Noise Filter (median, window=5) ──────────────────────────
-    // Eliminates false positives from accelerometer noise. Sensor noise
-    // produces SI spikes of 1-2 samples (100-200ms) that cross the 0.50
-    // threshold. A median filter with window=5 (500ms at 10Hz) removes
-    // these while preserving real events (which last seconds).
-    // Original SI values remain untouched in StabilityMeasurement table.
-    // Evidence: vehicle 11.11 stddev=0.30 vs normal 0.05 → 12.5x false positives.
-    const SI_MEDIAN_WINDOW = 5;
-    let siFilteredCount = 0;
-    if (stabilityData.length >= SI_MEDIAN_WINDOW) {
-        const half = Math.floor(SI_MEDIAN_WINDOW / 2);
-        const rawSi = stabilityData.map(p => typeof p.si === 'number' ? p.si : 1);
-        for (let i = 0; i < rawSi.length; i++) {
-            const start = Math.max(0, i - half);
-            const end = Math.min(rawSi.length, i + half + 1);
-            const win = rawSi.slice(start, end).sort((a, b) => a - b);
-            const mid = Math.floor(win.length / 2);
-            const median = win.length % 2 === 1 ? win[mid] : (win[mid - 1] + win[mid]) / 2;
-            if (rawSi[i] < 0.50 && median >= 0.50) siFilteredCount++;
-            stabilityData[i].si = median;
+    // ── Minimum sustained duration filter ─────────────────────────
+    // A real stability event (dangerous maneuver) keeps SI below threshold
+    // for SECONDS. Isolated single-point crossings of the threshold are
+    // not actionable — they come from sensor variability (e.g. DOBACK024
+    // has SI baseline ~0.87 with stddev ~0.08, causing frequent momentary
+    // crossings of 0.50 that aren't real events).
+    //
+    // Require SI < 0.50 for MIN_SUSTAINED_SAMPLES consecutive samples
+    // before considering it a critical point. At 10Hz, 5 samples = 500ms.
+    // Original SI values are NOT modified (unlike a smoothing filter).
+    const MIN_SUSTAINED_SAMPLES = 5;
+    const sustainedMask = new Uint8Array(stabilityData.length);
+    let sustainedRun = 0;
+    for (let i = 0; i < stabilityData.length; i++) {
+        const si = stabilityData[i].si;
+        if (typeof si === 'number' && si >= 0 && si <= 1 && si < 0.50) {
+            sustainedRun++;
+        } else {
+            // Mark the run that just ended (if it was long enough)
+            if (sustainedRun >= MIN_SUSTAINED_SAMPLES) {
+                for (let j = i - sustainedRun; j < i; j++) sustainedMask[j] = 1;
+            }
+            sustainedRun = 0;
         }
     }
+    // Handle run at end of data
+    if (sustainedRun >= MIN_SUSTAINED_SAMPLES) {
+        for (let j = stabilityData.length - sustainedRun; j < stabilityData.length; j++) sustainedMask[j] = 1;
+    }
 
-    // ✅ FILTRAR SOLO PUNTOS CRÍTICOS (REGLAS M3: SI < 0.50)
-    const criticalPoints = stabilityData.filter(point => {
+    let isolatedFiltered = 0;
+    const criticalPoints = stabilityData.filter((point, idx) => {
         const si = point.si;
-        return typeof si === 'number' && !isNaN(si) && si >= 0 && si <= 1 && si < 0.50;
+        const isCritical = typeof si === 'number' && !isNaN(si) && si >= 0 && si <= 1 && si < 0.50;
+        if (isCritical && !sustainedMask[idx]) { isolatedFiltered++; return false; }
+        return isCritical;
     });
 
     logger.info('Iniciando generación de eventos de estabilidad optimizada', {
         sessionId,
         totalStabilityPoints: stabilityData.length,
         criticalPointsToProcess: criticalPoints.length,
-        siNoiseFiltered: siFilteredCount,
+        isolatedPointsFiltered: isolatedFiltered,
+        minSustainedSamples: MIN_SUSTAINED_SAMPLES,
         gpsPoints: gpsData.length,
         canPoints: canData.length,
         filteredOut: stabilityData.length - criticalPoints.length
