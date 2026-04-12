@@ -90,25 +90,34 @@ if (config.security?.csrf === false) {
     logger.warn('[SECURITY] CSRF protection DISABLED. Set ENABLE_CSRF=true in production.');
 }
 
-// Rutas exentas de CSRF: usan Bearer token (no cookies), no son vulnerables a CSRF
-// req.path dentro de app.use('/api', ...) NO tiene el prefijo /api
-// req.originalUrl SÍ tiene la URL completa
+// Rutas exentas de CSRF: solo pre-session endpoints (no state-changing post-login)
+// IMPORTANT: /api/auth/logout and /api/auth/change-password are NOT exempt
+const CSRF_EXEMPT_EXACT = new Set([
+    '/api/auth/login',
+    '/api/auth/register',
+    '/api/auth/refresh-token',
+    '/api/auth/google',
+    '/api/auth/google/callback',
+    '/api/auth/forgot-password',
+    '/api/training/auth/login',
+    '/api/training/auth/rfid',
+    '/api/training/auth/refresh',
+    '/api/training/health',
+    '/api/health',
+    '/api/csrf-token',
+]);
 const CSRF_EXEMPT_PREFIXES = [
-    '/api/auth/',           // Login, register, refresh
-    '/api/upload/',         // Upload de archivos (firmware, scripts, batch)
-    '/api/training/auth/',  // Training auth (RFID, kiosk)
-    '/api/training/health', // Training health check
-    '/api/health',          // Health check
-    '/api/csrf-token',      // El propio endpoint de CSRF token
+    '/api/upload/',         // Upload de archivos (firmware, scripts, batch — Bearer token)
 ];
 
 export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) => {
     if (config.security?.csrf === false) {
         return next();
     }
-    // Skip CSRF for exempt paths (API-only, Bearer token auth)
+    // Skip CSRF for exempt paths (pre-session only, Bearer token auth)
     const url = req.originalUrl || req.url;
-    if (CSRF_EXEMPT_PREFIXES.some(p => url.startsWith(p))) {
+    const urlBase = url.split('?')[0]; // Strip query params for matching
+    if (CSRF_EXEMPT_EXACT.has(urlBase) || CSRF_EXEMPT_PREFIXES.some(p => url.startsWith(p))) {
         return next();
     }
     return doubleCsrfProtection(req, res, next);
