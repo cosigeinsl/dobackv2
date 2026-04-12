@@ -108,6 +108,8 @@ const CSRF_EXEMPT_EXACT = new Set([
 ]);
 const CSRF_EXEMPT_PREFIXES = [
     '/api/upload/',         // Upload de archivos (firmware, scripts, batch — Bearer token)
+    '/api/fleetmind/',      // FleetMind AI — Bearer token only, no cookies
+    '/api/ingestion/',      // Ingestion pipeline — internal/admin, Bearer token
 ];
 
 export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) => {
