@@ -239,7 +239,7 @@ const GeofenceLayer: React.FC<{
 const UnifiedMapComponent: React.FC<UnifiedMapProps> = ({
     center = [40.4168, -3.7038], // Madrid por defecto
     zoom = 13,
-    height = '500px',
+    height = 'clamp(300px, 50vh, 600px)',
     width = '100%',
     points = [],
     geofences = [],

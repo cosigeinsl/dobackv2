@@ -496,7 +496,7 @@ export const GeofenceMapManager: React.FC = () => {
                     <Box
                         ref={mapRef}
                         sx={{
-                            height: '600px',
+                            height: 'clamp(350px, 55vh, 650px)',
                             width: '100%',
                             borderRadius: 2,
                             overflow: 'hidden',

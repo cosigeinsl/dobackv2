@@ -310,7 +310,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                 <Box
                     ref={mapRef}
                     sx={{
-                        height: height || '800px', // ✅ Altura más grande por defecto
+                        height: height || 'clamp(400px, 60vh, 800px)',
                         width: '100%',
                         borderRadius: 2,
                         overflow: 'hidden',
