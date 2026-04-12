@@ -227,7 +227,8 @@ export class AdvancedKPICalculationService {
             where: {
                 vehicleId,
                 organizationId: this.organizationId,
-                startTime: { gte: startOfDay, lte: endOfDay }
+                startTime: { gte: startOfDay, lte: endOfDay },
+                type: { not: 'TRAINING' }
             },
             select: { id: true, startTime: true, endTime: true }
         });
