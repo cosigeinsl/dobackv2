@@ -21,7 +21,14 @@ import {
     BlackSpotsReport,
     KPIsReport,
     EventsReport,
+    OrgVehiclesReport,
+    VehicleFichaReport,
     GeocodingService,
+} from '../pdfEngine';
+
+import type {
+    OrgVehiclesReportConfig,
+    VehicleFichaReportConfig,
 } from '../pdfEngine';
 
 import type {
@@ -437,6 +444,95 @@ export class PDFEngineController {
                 filename: req.params.filename,
             });
             sendError(res, 'Error al descargar el archivo', 500, 'DOWNLOAD_ERROR');
+        }
+    }
+
+    /**
+     * POST /api/v2/reports/org-vehicles/pdf
+     * Genera informe organizacional de vehículos con incidencias.
+     */
+    static async generateOrgVehiclesPDF(req: Request, res: Response) {
+        try {
+            const { report, organizationName } = req.body;
+
+            if (!report?.vehicles || !Array.isArray(report.vehicles)) {
+                return sendError(res, 'Se requiere report.vehicles (array)', 400, 'VALIDATION_ERROR');
+            }
+
+            logger.info('PDFEngineController: generating org vehicles PDF', {
+                vehicleCount: report.vehicles.length,
+            });
+
+            const config: OrgVehiclesReportConfig = {
+                report: {
+                    from: report.from ?? '',
+                    to: report.to ?? '',
+                    vehicles: report.vehicles,
+                },
+                organizationName,
+            };
+
+            const result = await OrgVehiclesReport.generate(config);
+
+            sendSuccess(res, {
+                fileName: path.basename(result.filePath),
+                downloadUrl: result.downloadUrl,
+                size: formatFileSize(result.size),
+                sizeBytes: result.size,
+                generatedAt: new Date().toISOString(),
+                type: 'org-vehicles',
+            });
+        } catch (error) {
+            logger.error('PDFEngineController: org vehicles PDF failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            sendError(res, 'Error al generar el PDF de vehículos', 500, 'PDF_GENERATION_ERROR');
+        }
+    }
+
+    /**
+     * POST /api/v2/reports/vehicle-fichas/pdf
+     * Genera fichas individuales por vehículo.
+     */
+    static async generateVehicleFichasPDF(req: Request, res: Response) {
+        try {
+            const { from, to, vehicles, organizationName, severityFilter, includeStabilityDetails, includeSpeedDetails } = req.body;
+
+            if (!vehicles || !Array.isArray(vehicles)) {
+                return sendError(res, 'Se requiere vehicles (array)', 400, 'VALIDATION_ERROR');
+            }
+
+            logger.info('PDFEngineController: generating vehicle fichas PDF', {
+                vehicleCount: vehicles.length,
+                from,
+                to,
+            });
+
+            const config: VehicleFichaReportConfig = {
+                from: from ?? '',
+                to: to ?? '',
+                vehicles,
+                organizationName,
+                severityFilter,
+                includeStabilityDetails,
+                includeSpeedDetails,
+            };
+
+            const result = await VehicleFichaReport.generate(config);
+
+            sendSuccess(res, {
+                fileName: path.basename(result.filePath),
+                downloadUrl: result.downloadUrl,
+                size: formatFileSize(result.size),
+                sizeBytes: result.size,
+                generatedAt: new Date().toISOString(),
+                type: 'vehicle-fichas',
+            });
+        } catch (error) {
+            logger.error('PDFEngineController: vehicle fichas PDF failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            sendError(res, 'Error al generar las fichas de vehículos', 500, 'PDF_GENERATION_ERROR');
         }
     }
 }

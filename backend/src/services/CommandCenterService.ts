@@ -36,6 +36,9 @@ class CommandCenterService {
 
     /** Callback registry — WS gateway registers here to receive forwarded messages */
     private positionListeners = new Map<string, Set<(orgId: string, data: VehiclePosition) => void>>();
+
+    /** Live position cache — updated by WebSocket vehicle pipeline via Redis PubSub */
+    private livePositions = new Map<string, VehiclePosition>(); // vehicleId → last position
     private alertListeners = new Map<string, Set<(orgId: string, data: unknown) => void>>();
     private stabilityListeners = new Map<string, Set<(orgId: string, data: unknown) => void>>();
     private vehicleStateListeners = new Map<string, Set<(orgId: string, data: unknown) => void>>();
@@ -70,6 +73,7 @@ class CommandCenterService {
             if (!orgId) return;
 
             const position = data as VehiclePosition;
+            this.livePositions.set(position.vehicleId, position);
             this.notifyPositionListeners(orgId, position);
         });
 
@@ -268,9 +272,20 @@ class CommandCenterService {
     // -----------------------------------------------------------------------
 
     getOrgPositions(orgId: string): VehiclePosition[] {
-        return realTimeGPSServiceV2
-            .getAllLastPositions()
-            .filter((p) => p.organizationId === orgId);
+        // Merge legacy GPS file positions + live WebSocket positions
+        const merged = new Map<string, VehiclePosition>();
+
+        // Legacy file-based GPS (lower priority)
+        for (const p of realTimeGPSServiceV2.getAllLastPositions()) {
+            if (p.organizationId === orgId) merged.set(p.vehicleId, p);
+        }
+
+        // Live WebSocket positions (higher priority — overwrites legacy)
+        for (const p of this.livePositions.values()) {
+            if (p.organizationId === orgId) merged.set(p.vehicleId, p);
+        }
+
+        return Array.from(merged.values());
     }
 
     // -----------------------------------------------------------------------
@@ -281,7 +296,8 @@ class CommandCenterService {
      * Return the last known position for a single vehicle from the GPS cache.
      */
     getVehiclePosition(vehicleId: string): VehiclePosition | undefined {
-        return realTimeGPSServiceV2.getLastPosition(vehicleId);
+        return this.livePositions.get(vehicleId)
+            ?? realTimeGPSServiceV2.getLastPosition(vehicleId);
     }
 
     // -----------------------------------------------------------------------

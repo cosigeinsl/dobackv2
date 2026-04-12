@@ -45,6 +45,14 @@ interface VehicleDevice {
     hasToken: boolean;
     expiresAt: string | null;
     isConnected: boolean;
+    totalSessions: number;
+    lastActivity: string | null;
+    lastPosition: {
+        lat: number;
+        lon: number;
+        speed: number;
+        timestamp: string;
+    } | null;
 }
 
 interface GeneratedToken {
@@ -83,45 +91,20 @@ const DeviceManagement: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const [vehiclesList, connected] = await Promise.all([
-                AdminAPI.getVehicles().catch(() => []),
-                AdminAPI.getConnectedDevices().catch(() => ({ totalConnected: 0, vehicles: [] as string[] }))
-            ]);
+            const devices = await AdminAPI.getDevicesStatus();
 
-            const connectedIds = new Set(connected.vehicles ?? []);
-
-            // Fetch token status for each vehicle (parallel, max 10 concurrent)
-            const mapped: VehicleDevice[] = [];
-            const vehicleArr = Array.isArray(vehiclesList) ? vehiclesList : [];
-
-            const statusResults = await Promise.allSettled(
-                vehicleArr.map((v: Record<string, unknown>) =>
-                    AdminAPI.getDeviceTokenStatus(v.id as string).catch(() => ({
-                        vehicleId: v.id as string,
-                        hasToken: false,
-                        expiresAt: null
-                    }))
-                )
-            );
-
-            for (let i = 0; i < vehicleArr.length; i++) {
-                const v = vehicleArr[i];
-                const statusResult = statusResults[i];
-                const status = statusResult.status === 'fulfilled'
-                    ? statusResult.value
-                    : { hasToken: false, expiresAt: null };
-
-                mapped.push({
-                    id: v.id as string,
-                    name: (v.name as string) ?? (v.identifier as string) ?? 'Sin nombre',
-                    identifier: v.identifier as string | undefined,
-                    hasToken: status.hasToken,
-                    expiresAt: status.expiresAt,
-                    isConnected: connectedIds.has(v.id as string)
-                });
-            }
-
-            setVehicles(mapped);
+            const raw = devices as Array<Record<string, unknown>>;
+            setVehicles(raw.map(d => ({
+                id: d.vehicleId as string,
+                name: (d.name as string) ?? (d.identifier as string) ?? 'Sin nombre',
+                identifier: (d.identifier as string) ?? undefined,
+                hasToken: d.hasToken as boolean,
+                expiresAt: d.expiresAt as string | null,
+                isConnected: d.isConnected as boolean,
+                totalSessions: (d.totalSessions as number) ?? 0,
+                lastActivity: (d.lastActivity as string) ?? null,
+                lastPosition: d.lastPosition as VehicleDevice['lastPosition']
+            })));
         } catch (err) {
             logger.error('Error cargando dispositivos:', err);
             setError('Error al cargar la lista de dispositivos');
@@ -237,10 +220,11 @@ const DeviceManagement: React.FC = () => {
                     <TableHead>
                         <TableRow>
                             <TableCell>Vehículo</TableCell>
-                            <TableCell>Identificador</TableCell>
                             <TableCell align="center">Token</TableCell>
                             <TableCell align="center">Conexión</TableCell>
-                            <TableCell>Expira</TableCell>
+                            <TableCell>Última posición</TableCell>
+                            <TableCell align="right">Sesiones</TableCell>
+                            <TableCell>Última actividad</TableCell>
                             <TableCell align="center">Acciones</TableCell>
                         </TableRow>
                     </TableHead>
@@ -260,11 +244,11 @@ const DeviceManagement: React.FC = () => {
                                         <Typography variant="body2" fontWeight="medium">
                                             {vehicle.name}
                                         </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography variant="body2" color="text.secondary" fontFamily="monospace">
-                                            {vehicle.identifier ?? '-'}
-                                        </Typography>
+                                        {vehicle.identifier && (
+                                            <Typography variant="caption" color="text.secondary" fontFamily="monospace">
+                                                {vehicle.identifier}
+                                            </Typography>
+                                        )}
                                     </TableCell>
                                     <TableCell align="center">
                                         {vehicle.hasToken ? (
@@ -302,10 +286,29 @@ const DeviceManagement: React.FC = () => {
                                         )}
                                     </TableCell>
                                     <TableCell>
+                                        {vehicle.lastPosition ? (
+                                            <Stack spacing={0}>
+                                                <Typography variant="body2" fontFamily="monospace" fontSize="0.8rem">
+                                                    {vehicle.lastPosition.lat.toFixed(4)}, {vehicle.lastPosition.lon.toFixed(4)}
+                                                </Typography>
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {vehicle.lastPosition.speed.toFixed(0)} km/h &middot; {new Date(vehicle.lastPosition.timestamp).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                                </Typography>
+                                            </Stack>
+                                        ) : (
+                                            <Typography variant="body2" color="text.disabled">Sin datos</Typography>
+                                        )}
+                                    </TableCell>
+                                    <TableCell align="right">
+                                        <Typography variant="body2">
+                                            {vehicle.totalSessions}
+                                        </Typography>
+                                    </TableCell>
+                                    <TableCell>
                                         <Typography variant="body2" color="text.secondary">
-                                            {vehicle.expiresAt
-                                                ? new Date(vehicle.expiresAt).toLocaleDateString('es-ES')
-                                                : vehicle.hasToken ? 'Sin caducidad' : '-'}
+                                            {vehicle.lastActivity
+                                                ? new Date(vehicle.lastActivity).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+                                                : '-'}
                                         </Typography>
                                     </TableCell>
                                     <TableCell align="center">

@@ -53,6 +53,7 @@ import formacionReportsRoutes from './formacionReports';
 import trainingRoutes from './training';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
+import pdfEngineRoutes from './pdfEngineRoutes';
 import stabilityRoutes from './stability';
 import stabilityEventsRoutes from './stabilityEvents';
 import wordExportRoutes from './wordExport';
@@ -231,6 +232,7 @@ router.use('/fleetmind', authenticate, requireOrg, fleetmindRoutes);
 // RUTAS DE EXPORTACIÓN
 // ============================================================================
 router.use('/pdf-export', authenticate, requireOrg, pdfExportRoutes);
+router.use('/v2/reports', pdfEngineRoutes);
 router.use('/word-export', authenticate, requireOrg, wordExportRoutes);
 router.use('/formacion/reports', authenticate, requireOrg, formacionReportsRoutes);
 router.use('/export', authenticate, requireOrg, csvExportRoutes);

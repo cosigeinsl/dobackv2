@@ -407,6 +407,41 @@ export class AdminAPI {
         }
     }
 
+    static async getDevicesStatus(): Promise<Array<{
+        vehicleId: string;
+        name: string;
+        identifier: string | null;
+        hasToken: boolean;
+        expiresAt: string | null;
+        isConnected: boolean;
+    }>> {
+        try {
+            const response = await apiService.get<AdminApiResponse<Array<{
+                vehicleId: string;
+                name: string;
+                identifier: string | null;
+                hasToken: boolean;
+                expiresAt: string | null;
+                isConnected: boolean;
+            }>>>('/api/admin/devices/status');
+
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error obteniendo estado de dispositivos');
+            }
+            return (response.data ?? []) as Array<{
+                vehicleId: string;
+                name: string;
+                identifier: string | null;
+                hasToken: boolean;
+                expiresAt: string | null;
+                isConnected: boolean;
+            }>;
+        } catch (error) {
+            logger.error('Error obteniendo estado de dispositivos', { error });
+            throw error;
+        }
+    }
+
     // Suscribirse a eventos en tiempo real
     static subscribeToAdminEvents(_callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real

@@ -994,4 +994,87 @@ router.get('/devices/connected', authenticate, ...adminOrManager, async (req: Re
     }
 });
 
+/**
+ * GET /api/admin/devices/status
+ * Estado de tokens y conexión de TODOS los vehículos de la org (batch)
+ */
+router.get('/devices/status', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) {
+            return res.status(401).json({ success: false, error: 'Organization context required' });
+        }
+
+        // Obtener vehículos con config, última sesión y conteo
+        const vehicles = await prisma.vehicle.findMany({
+            where: { organizationId: orgId },
+            select: {
+                id: true,
+                name: true,
+                identifier: true,
+                VehicleConfiguration: {
+                    select: { authToken: true, authTokenExpiresAt: true }
+                },
+                Session: {
+                    select: { id: true, startTime: true },
+                    orderBy: { startTime: 'desc' },
+                    take: 1
+                },
+                _count: { select: { Session: true } }
+            }
+        });
+
+        // Obtener última posición conocida por vehículo (RealtimePosition)
+        const lastPositions = await prisma.realtimePosition.findMany({
+            where: {
+                vehicleId: { in: vehicles.map(v => v.id) }
+            },
+            orderBy: { timestamp: 'desc' },
+            distinct: ['vehicleId'],
+            select: {
+                vehicleId: true,
+                lat: true,
+                lon: true,
+                speed: true,
+                timestamp: true
+            }
+        });
+        const posMap = new Map(lastPositions.map(p => [p.vehicleId, p]));
+
+        // Obtener dispositivos conectados
+        const { VehicleWebSocket } = await import('../websocket/vehicleWebSocket');
+        const stats = VehicleWebSocket.getStats();
+        const connectedIds = new Set(stats.vehiclesConnected ?? []);
+
+        const data = vehicles.map(v => {
+            const lastSession = v.Session[0] ?? null;
+            const pos = posMap.get(v.id);
+            return {
+                vehicleId: v.id,
+                name: v.name,
+                identifier: v.identifier,
+                hasToken: !!v.VehicleConfiguration?.authToken,
+                expiresAt: v.VehicleConfiguration?.authTokenExpiresAt?.toISOString() ?? null,
+                isConnected: connectedIds.has(v.id),
+                totalSessions: v._count.Session,
+                lastActivity: lastSession?.startTime?.toISOString() ?? null,
+                lastPosition: pos ? {
+                    lat: pos.lat,
+                    lon: pos.lon,
+                    speed: pos.speed,
+                    timestamp: pos.timestamp.toISOString()
+                } : null
+            };
+        });
+
+        res.json({
+            success: true,
+            data
+        });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo estado de dispositivos', error);
+        res.status(500).json({ success: false, error: 'Error al obtener estado de dispositivos' });
+    }
+});
+
 export default router;

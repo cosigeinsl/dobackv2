@@ -57,3 +57,7 @@ export { SpeedAnalysisReport } from './reports/SpeedAnalysisReport';
 export { BlackSpotsReport } from './reports/BlackSpotsReport';
 export { KPIsReport } from './reports/KPIsReport';
 export { EventsReport } from './reports/EventsReport';
+export { OrgVehiclesReport } from './reports/OrgVehiclesReport';
+export type { OrgVehiclesReportConfig, OrgVehicleIncidentData } from './reports/OrgVehiclesReport';
+export { VehicleFichaReport } from './reports/VehicleFichaReport';
+export type { VehicleFichaReportConfig, VehicleFichaData } from './reports/VehicleFichaReport';

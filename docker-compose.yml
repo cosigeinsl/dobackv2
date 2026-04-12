@@ -130,6 +130,48 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Automated daily backup — pg_dump compressed, 7-day retention
+  db-backup:
+    image: postgres:17-alpine
+    container_name: dobacksoft-db-backup
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATABASE: ${POSTGRES_DB:-dobacksoft}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "DB Backup service started — daily at 03:00 UTC, 7-day retention"
+        while true; do
+          NEXT=$(date -d "tomorrow 03:00" +%s 2>/dev/null || date -v+1d -v3H -v0M -v0S +%s)
+          NOW=$(date +%s)
+          SLEEP=$((NEXT - NOW))
+          [ $$SLEEP -lt 0 ] && SLEEP=0
+          echo "Next backup in $$SLEEP seconds"
+          sleep $$SLEEP
+          STAMP=$(date +%Y%m%d_%H%M%S)
+          echo "Starting backup: dobacksoft_$$STAMP.sql.gz"
+          pg_dump -Fc --no-owner --no-acl | gzip > /backups/dobacksoft_$$STAMP.sql.gz
+          if [ $$? -eq 0 ]; then
+            SIZE=$(du -h /backups/dobacksoft_$$STAMP.sql.gz | cut -f1)
+            echo "Backup OK: dobacksoft_$$STAMP.sql.gz ($$SIZE)"
+          else
+            echo "ERROR: Backup failed"
+          fi
+          # Retain last 7 days
+          find /backups -name "dobacksoft_*.sql.gz" -mtime +7 -delete
+          echo "Cleanup done — $(ls /backups/dobacksoft_*.sql.gz 2>/dev/null | wc -l) backups retained"
+        done
+    restart: unless-stopped
+    mem_limit: 256m
+
 volumes:
   dobacksoft_pgdata:
   dobacksoft_redis:

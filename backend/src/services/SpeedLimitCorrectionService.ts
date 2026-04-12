@@ -8,14 +8,15 @@ import { prisma } from '../lib/prisma';
  * Servicio para corregir límites de velocidad según normativa española
  */
 export class SpeedLimitCorrectionService {
-    // Límites oficiales españoles según normativa DGT
+    // Límites válidos españoles (DGT + zonas especiales + EU)
+    // Incluye todos los valores legales para evitar alterar datos OSM correctos
     private readonly SPAIN_SPEED_LIMITS = {
-        URBAN: [20, 30, 50], // Zonas urbanas (20 km/h zonas residenciales, 30 km/h ciudad 30, 50 km/h vías urbanas)
-        INTERURBAN: [70, 80, 90], // Carreteras convencionales (70 km/h adelantamiento, 80 km/h normal, 90 km/h máximo)
-        HIGHWAY: [80, 100, 120] // Autopistas/autovías (80 km/h lluvia, 100 km/h normal, 120 km/h máximo)
+        URBAN: [10, 20, 30, 40, 50, 60], // 10=peatonal, 20=residencial, 30=ciudad30, 40=escolar, 50=urbana, 60=vía servicio
+        INTERURBAN: [60, 70, 80, 90], // 60=travesía, 70=adelantamiento, 80=convencional, 90=máximo
+        HIGHWAY: [80, 90, 100, 110, 120] // 80=lluvia, 90=incorporación, 100=normal, 110=temporal, 120=máximo
     };
 
-    private readonly TOLERANCE_KMH = 2; // Tolerancia para corrección automática
+    private readonly TOLERANCE_KMH = 5; // Solo corregir si la diferencia es > 5 km/h
 
     /**
      * Corrige un límite de velocidad según los estándares españoles

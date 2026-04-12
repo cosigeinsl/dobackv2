@@ -97,6 +97,9 @@ export const REPORTS_ENDPOINTS = {
     V2_BLACKSPOTS_PDF: `${API_BASE_URL}/api/v2/reports/blackspots/pdf`,
     V2_KPIS_PDF: `${API_BASE_URL}/api/v2/reports/kpis/pdf`,
     V2_EVENTS_PDF: `${API_BASE_URL}/api/v2/reports/events/pdf`,
+    V2_ORG_VEHICLES_PDF: `${API_BASE_URL}/api/v2/reports/org-vehicles/pdf`,
+    V2_VEHICLE_FICHAS_PDF: `${API_BASE_URL}/api/v2/reports/vehicle-fichas/pdf`,
+    V2_DOWNLOAD: (filename: string) => `${API_BASE_URL}/api/v2/reports/download/${filename}`,
     /** Processing reports */
     PROCESSING_LATEST: `${API_BASE_URL}/api/processing-reports/latest`,
     PROCESSING_STATUS: (reportId: string) => `${API_BASE_URL}/api/processing-reports/status/${reportId}`,

@@ -249,6 +249,59 @@ class ReportApiService {
     }
 
     /**
+     * Genera informe organizacional de vehículos con incidencias.
+     */
+    async generateOrgVehiclesPDF(
+        report: { from: string; to: string; vehicles: unknown[] },
+        organizationName?: string
+    ): Promise<ReportGenerationResult> {
+        try {
+            logger.info('ReportApiService: generating org vehicles PDF', {
+                vehicleCount: report.vehicles.length,
+            });
+
+            const response = await apiService.post(
+                REPORTS_ENDPOINTS.V2_ORG_VEHICLES_PDF,
+                { report, organizationName }
+            );
+
+            return this.parseResponse(response);
+        } catch (error) {
+            return this.handleError('org-vehicles', error);
+        }
+    }
+
+    /**
+     * Genera fichas individuales por vehículo.
+     */
+    async generateVehicleFichasPDF(
+        options: {
+            from: string;
+            to: string;
+            vehicles: unknown[];
+            organizationName?: string;
+            severityFilter?: 'all' | 'moderada_grave' | 'grave';
+            includeStabilityDetails?: boolean;
+            includeSpeedDetails?: boolean;
+        }
+    ): Promise<ReportGenerationResult> {
+        try {
+            logger.info('ReportApiService: generating vehicle fichas PDF', {
+                vehicleCount: options.vehicles.length,
+            });
+
+            const response = await apiService.post(
+                REPORTS_ENDPOINTS.V2_VEHICLE_FICHAS_PDF,
+                options
+            );
+
+            return this.parseResponse(response);
+        } catch (error) {
+            return this.handleError('vehicle-fichas', error);
+        }
+    }
+
+    /**
      * Descarga un PDF generado y lo abre/guarda en el navegador.
      */
     downloadPDF(downloadUrl: string, fileName?: string): void {
@@ -279,8 +332,8 @@ class ReportApiService {
      * Convenience method: genera + descarga en un solo paso.
      */
     async generateAndDownload(
-        type: 'session' | 'comparison' | 'dashboard' | 'speed' | 'blackspots' | 'kpis' | 'events',
-        options: (SessionReportOptions & { sessionId: string }) | ComparisonReportOptions | MultiSessionReportOptions | BlackSpotsReportOptions | EventsReportOptions
+        type: 'session' | 'comparison' | 'dashboard' | 'speed' | 'blackspots' | 'kpis' | 'events' | 'org-vehicles' | 'vehicle-fichas',
+        options: (SessionReportOptions & { sessionId: string }) | ComparisonReportOptions | MultiSessionReportOptions | BlackSpotsReportOptions | EventsReportOptions | Record<string, unknown>
     ): Promise<ReportGenerationResult> {
         let result: ReportGenerationResult;
 
@@ -307,6 +360,14 @@ class ReportApiService {
                 break;
             case 'events':
                 result = await this.generateEventsPDF(options as EventsReportOptions);
+                break;
+            case 'org-vehicles': {
+                const ov = options as { report: { from: string; to: string; vehicles: unknown[] }; organizationName?: string };
+                result = await this.generateOrgVehiclesPDF(ov.report, ov.organizationName);
+                break;
+            }
+            case 'vehicle-fichas':
+                result = await this.generateVehicleFichasPDF(options as Parameters<typeof this.generateVehicleFichasPDF>[0]);
                 break;
             default:
                 return { success: false, error: `Tipo de informe desconocido: ${type}` };
