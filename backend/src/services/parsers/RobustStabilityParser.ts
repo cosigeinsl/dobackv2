@@ -218,7 +218,7 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
             // Si <= 1, ya está en decimal, usar directamente
             // Esto es consistente con la versión no-streaming
             const siRaw = valores[15];
-            const si = siRaw > 1 ? siRaw / 100 : Math.max(0, Math.min(1, siRaw));
+            const si = Math.max(0, Math.min(1, siRaw > 1 ? siRaw / 100 : siRaw));
 
             // ✅ OPTIMIZACIÓN: Usar asignación directa en lugar de push() para mejor rendimiento
             if (medicionesIndex >= mediciones.length) {
@@ -318,7 +318,7 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                         const sifResult = calculateSIF({ ay, az, k1: 1.15, k4: 1.1, h: 1.3 });
                         
                         const siRaw = valores[15];
-                        const si = siRaw > 1 ? siRaw / 100 : Math.max(0, Math.min(1, siRaw));
+                        const si = Math.max(0, Math.min(1, siRaw > 1 ? siRaw / 100 : siRaw));
                         
                         // ✅ OPTIMIZACIÓN: Usar asignación directa en lugar de push()
                         if (medicionesIndex >= mediciones.length) {
