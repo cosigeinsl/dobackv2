@@ -69,23 +69,7 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId: _organizationId }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error desconocido';
       logger.error('Error loading ROI', { error: msg });
-      // Fallback a datos mock
-      setRoi({
-        savings: {
-          routeOptimization: 2340,
-          predictiveMaintenance: 8900,
-          accidentPrevention: 3200,
-          total: 14440
-        },
-        costs: {
-          speedingFines: 450,
-          unplannedMaintenance: 1200,
-          downtime: 800,
-          total: 2450
-        },
-        netROI: 11990,
-        projectedAnnual: 143880
-      });
+      setRoi(null);
     } finally {
       setLoading(false);
     }
