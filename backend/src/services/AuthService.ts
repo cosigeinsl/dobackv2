@@ -116,6 +116,13 @@ export class AuthService {
     public async refreshToken(refreshToken: string): Promise<AuthResponse> {
         try {
             const decoded = jwt.verify(refreshToken, this.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+
+            // Verify token is not blocklisted (e.g., after logout)
+            const isBlocked = await TokenBlocklistService.isUserBlocked(decoded.id, decoded.iat);
+            if (isBlocked) {
+                throw new ApiError(401, 'Sesión cerrada — token revocado');
+            }
+
             const user = await prisma.user.findUnique({
                 where: { id: decoded.id }
             });

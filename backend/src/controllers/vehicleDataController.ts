@@ -27,8 +27,20 @@ export const getVehicleData = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Se requieren vehicleId y date' });
         }
 
+        // Path traversal protection: reject unsafe characters
+        if (!/^[A-Za-z0-9_-]+$/.test(vehicleId) || !/^[0-9-]+$/.test(date)) {
+            clearTimeout(timeoutId);
+            return res.status(400).json({ error: 'Parámetros inválidos' });
+        }
+
         const formattedDate = date.replace(/-/g, '');
         const basePath = path.join(UPLOADS_DIR, 'cosigein', vehicleId, formattedDate);
+
+        // Containment check: ensure resolved path stays within UPLOADS_DIR
+        if (!path.resolve(basePath).startsWith(path.resolve(UPLOADS_DIR))) {
+            clearTimeout(timeoutId);
+            return res.status(400).json({ error: 'Ruta inválida' });
+        }
 
         // Verificar si el directorio existe
         try {

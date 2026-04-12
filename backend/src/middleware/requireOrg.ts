@@ -66,8 +66,16 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
         const userOrgId = user.organizationId;
 
         if (!userOrgId) {
-            // GLOBAL_ADMIN/ADMIN sin organización: permitir acceso
+            // GLOBAL_ADMIN/ADMIN sin organización: requiere x-organization-id explícito
             if (user.role === 'GLOBAL_ADMIN' || user.role === 'ADMIN') {
+                const explicitOrgId = req.get('x-organization-id') as string | undefined;
+                if (explicitOrgId) {
+                    req.orgId = explicitOrgId;
+                    req.org = { id: explicitOrgId, fromToken: false };
+                    if (req.user) req.user.organizationId = explicitOrgId;
+                    return next();
+                }
+                // Allow access with undefined orgId ONLY for org-listing endpoints
                 req.orgId = undefined;
                 req.org = { id: '', fromToken: true };
                 if (req.user) req.user.organizationId = null;

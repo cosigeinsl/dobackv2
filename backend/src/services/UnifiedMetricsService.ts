@@ -177,20 +177,15 @@ export function normalizeSI(rawSi: unknown): number | null {
     const value = Number(rawSi);
     if (!Number.isFinite(value) || value < 0) return null;
 
-    // Valores muy pequeños (0.009 → 0.9) se escalan
-    if (value > 0 && value < 0.2) {
-        const scaled = value * 100;
-        if (scaled <= 1.2) {
-            return Math.min(Math.max(scaled, 0), 1);
-        }
-    }
-
-    // Valores como porcentajes (90 → 0.9)
+    // SI is already normalized to [0,1] by RobustStabilityParser at ingestion time.
+    // DO NOT re-scale values — the old heuristic (multiply <0.2 by 100) was inverting
+    // severity: SI=0.15 (GRAVE) became 1.0 (STABLE). Only clamp to [0,1].
+    // For legacy data where SI might still be in percentage form (>1), divide by 100.
     if (value > 1 && value <= 120) {
-        return Math.min(Math.max(value / 100, 0), 1);
+        return Math.min(value / 100, 1);
     }
 
-    return Math.min(Math.max(value, 0), 1);
+    return Math.min(value, 1);
 }
 
 /**
