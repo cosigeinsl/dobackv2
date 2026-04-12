@@ -8,10 +8,12 @@
  */
 
 import { Router, Request, Response } from 'express';
+import { z } from 'zod';
 import { AuthController } from '../../controllers/AuthController';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
 import { requireRole } from '../../middleware/authorization';
+import { validateBody } from '../../middleware/validate';
 import { UserRole } from '../../types/domain';
 import { authLimiter } from '../../middleware/rateLimit';
 import { logger } from '../../utils/logger';
@@ -357,7 +359,7 @@ router.post('/refresh-token', authLimiter, authController.refreshToken);
 router.post('/refresh', authLimiter, authController.refreshToken);
 router.post('/change-password', authenticate, requireOrg, authController.updatePassword);
 
-router.post('/switch-role', authenticate, requireOrg, async (req, res) => {
+router.post('/switch-role', authenticate, requireOrg, validateBody(z.object({ role: z.enum(['ADMIN', 'MANAGER']) }).strict()), async (req, res) => {
     try {
         const { role } = req.body;
         const user = req.user;

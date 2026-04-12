@@ -17,7 +17,7 @@ import { Request, Response, Router } from 'express';
 import { IngestionController } from '../controllers/IngestionController';
 import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 import { prisma } from '../lib/prisma';
-import { authenticate } from '../middleware/auth';
+import { authenticate, authorize } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { validateBody } from '../middleware/validate';
 import { processIngestionSchema, purgeDataSchema } from '../middleware/schemas';
@@ -819,7 +819,7 @@ async function handleFullRegenerationStart(
  * POST /api/ingestion/regenerate-all
  * Regenera todos los datos: segmentos, eventos, geocercas, violaciones y KPIs.
  */
-router.post('/regenerate-all', (req: Request, res: Response) => {
+router.post('/regenerate-all', authorize(['ADMIN']), (req: Request, res: Response) => {
     void handleFullRegenerationStart(req, res, 'regenerate-all');
 });
 
@@ -827,7 +827,7 @@ router.post('/regenerate-all', (req: Request, res: Response) => {
  * POST /api/ingestion/regenerate-stability-full
  * Misma tubería que regenerate-all (UI producción: "Regenerar estabilidad e incidencias").
  */
-router.post('/regenerate-stability-full', (req: Request, res: Response) => {
+router.post('/regenerate-stability-full', authorize(['ADMIN']), (req: Request, res: Response) => {
     void handleFullRegenerationStart(req, res, 'regenerate-stability-full');
 });
 
