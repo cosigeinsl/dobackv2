@@ -66,47 +66,7 @@ const CriticalAlertsWidget: React.FC<CriticalAlertsWidgetProps> = ({ organizatio
     }
   };
 
-  const getMockAlerts = (): Alert[] => [
-    {
-      id: '1',
-      vehicleId: 'V-003',
-      vehicleName: 'Ambulancia V-003',
-      type: 'predictive_maintenance',
-      severity: 'CRITICAL',
-      confidence: 87,
-      prediction: 'Deterioro en sistema de suspensión',
-      message: 'Patrón de deterioro detectado en suspensión trasera',
-      recommendedAction: 'Inspección técnica en próximas 48h',
-      estimatedCost: {
-        ifIgnored: 1200,
-        ifAddressed: 450,
-        savings: 750
-      },
-      timeWindow: {
-        start: new Date(),
-        end: new Date(Date.now() + 48 * 60 * 60 * 1000)
-      },
-      createdAt: new Date()
-    },
-    {
-      id: '2',
-      vehicleId: 'V-007',
-      vehicleName: 'Camión V-007',
-      type: 'operational',
-      severity: 'HIGH',
-      message: 'Excesos de velocidad recurrentes',
-      recommendedAction: 'Revisar protocolo de conducción con operador',
-      createdAt: new Date()
-    },
-    {
-      id: '3',
-      type: 'operational',
-      severity: 'HIGH',
-      message: 'Disponibilidad de flota por debajo del objetivo',
-      recommendedAction: 'Revisar planificación de mantenimientos',
-      createdAt: new Date()
-    }
-  ];
+
 
   const getSeverityIcon = (severity: string) => {
     switch (severity) {

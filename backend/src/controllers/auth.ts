@@ -36,7 +36,9 @@ export class AuthController {
                 path: req.path
             });
 
-            const { email, password } = req.body;
+            // Validar input con Zod (M-001 fix)
+            const validated = loginSchema.parse(req.body);
+            const { email, password } = validated;
 
             // Intentar el login
             const result = await this.authService.login(email, password);

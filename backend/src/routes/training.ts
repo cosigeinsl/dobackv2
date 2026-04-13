@@ -1,5 +1,6 @@
 import multer from 'multer';
 import path from 'path';
+import fs from 'fs';
 import { Router, Request, Response, NextFunction } from 'express';
 import { config } from '../config/env';
 import { trainingAuthLimiter, kioskRepairLimiter, trainingUploadLimiter } from '../middleware/rateLimit';
@@ -78,7 +79,20 @@ router.put('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINI
 
 const UPLOAD_ALLOWED_EXTENSIONS = new Set(['.csv', '.txt', '.bin', '.dat', '.log', '.gz']);
 const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => {
+            const orgId = (req as any).trainingOrgId || 'unknown';
+            const vehicleId = (req as any).trainingVehicleId || 'unknown';
+            const uploadPath = path.join('uploads', 'training', orgId, vehicleId);
+            fs.mkdirSync(uploadPath, { recursive: true });
+            cb(null, uploadPath);
+        },
+        filename: (req, file, cb) => {
+            const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1E9)}`;
+            const ext = path.extname(file.originalname);
+            cb(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
+        },
+    }),
     limits: { fileSize: 100 * 1024 * 1024, files: 20 },
     fileFilter: (_req, file, cb) => {
         const ext = path.extname(file.originalname).toLowerCase();

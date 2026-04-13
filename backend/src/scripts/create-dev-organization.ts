@@ -12,11 +12,20 @@ import { logger } from '../utils/logger';
 const prisma = new PrismaClient();
 
 const DEV_ORG_NAME = 'DEV';
-const DEV_ORG_API_KEY = 'dev-org-key';
 const DEV_ADMIN_EMAIL = 'admin@dev.com';
 const DEV_ADMIN_NAME = 'Admin DEV';
-const DEV_ADMIN_PASSWORD = process.env.DEV_ADMIN_PASSWORD ?? 'admin123';
 const DEV_VEHICLE_IDENTIFIER = 'DEV001';
+
+// Validar variables de entorno requeridas (M-002 fix)
+const DEV_ORG_API_KEY = process.env.DEV_ORG_API_KEY as string;
+const DEV_ADMIN_PASSWORD = process.env.DEV_ADMIN_PASSWORD as string;
+
+if (!DEV_ORG_API_KEY) {
+    throw new Error('DEV_ORG_API_KEY environment variable is required');
+}
+if (!DEV_ADMIN_PASSWORD) {
+    throw new Error('DEV_ADMIN_PASSWORD environment variable is required');
+}
 
 async function main() {
     const existingOrg = await prisma.organization.findFirst({
