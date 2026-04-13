@@ -96,8 +96,9 @@ h1 .gradient2{background:var(--gradient2);-webkit-background-clip:text;-webkit-t
 /* ═══ MODULES ═══ */
 .modules-section{padding:6rem 2rem;background:var(--dark)}
 .modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
-.module-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:all 0.3s;cursor:default}
+.module-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:all 0.3s;cursor:pointer}
 .module-card:hover{border-color:rgba(14,165,233,0.3);transform:translateY(-4px);box-shadow:0 15px 40px rgba(0,0,0,0.2)}
+.module-card:active{transform:translateY(-2px)}
 .module-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:1rem}
 .module-icon.blue{background:rgba(14,165,233,0.1)}
 .module-icon.purple{background:rgba(139,92,246,0.1)}
@@ -106,6 +107,8 @@ h1 .gradient2{background:var(--gradient2);-webkit-background-clip:text;-webkit-t
 .module-card h3{font-size:1.1rem;font-weight:600;margin-bottom:0.5rem}
 .module-card p{color:#94a3b8;font-size:0.85rem;line-height:1.6}
 .module-tag{display:inline-block;background:rgba(255,255,255,0.05);border:1px solid var(--border);padding:2px 10px;border-radius:999px;font-size:0.7rem;color:#64748b;margin-top:10px}
+.module-more{display:block;margin-top:14px;font-size:0.8rem;color:var(--primary);font-weight:500;opacity:0;transform:translateY(-8px);transition:all 0.3s ease}
+.module-card:hover .module-more{opacity:1;transform:translateY(0)}
 
 /* ═══ ARCHITECTURE ═══ */
 .arch-section{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark) 0%,#0c1222 100%)}
@@ -298,74 +301,86 @@ footer .highlight{color:#94a3b8}
 <div class="module-card" data-modal="mod-pipeline">
 <div class="module-icon blue">📡</div>
 <h3>Pipeline de Ingesta</h3>
-<p>FTP → Parser → Validación → Sesiones. Batch automático con BullMQ.</p>
+<p>FTP → Parser → Validación → Sesiones. Batch automático con BullMQ. Procesamiento de archivos CMADRID en background.</p>
 <span class="module-tag">BullMQ + Bull Board</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-events">
 <div class="module-icon purple">🎯</div>
 <h3>Detección de Eventos</h3>
-<p>Algoritmo estabilidad con median filter. Clasificación por severidad.</p>
+<p>Algoritmo estabilidad con median filter y MIN_EPISODE_SAMPLES. Clasificación por severidad (Alta/Media/Baja).</p>
 <span class="module-tag">Algorithm</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-geofence">
 <div class="module-icon green">🗺️</div>
 <h3>Geofences PostGIS</h3>
-<p>Zonas con reglas entrada/salida. Spatial indexing sub-segundo.</p>
+<p>Zonas geográficas con reglas entrada/salida. Spatial indexing sub-segundo. Notificaciones automáticas.</p>
 <span class="module-tag">PostGIS</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-valhalla">
 <div class="module-icon orange">⚡</div>
 <h3>Valhalla Map Matching</h3>
-<p>Correlación GPS con red OSM. 385K vías mapeadas.</p>
+<p>Correlación GPS con red OSM. Límites de velocidad por vía. 385K vías mapeadas en España.</p>
 <span class="module-tag">Valhalla + OSM</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-kpis">
 <div class="module-icon blue">📊</div>
 <h3>KPIs Avanzados</h3>
-<p>40+ métricas por vehículo/día. Exportable a PDF.</p>
+<p>40+ métricas por vehículo/día. Rotativo interpolation. Exportable a PDF ejecutivo.</p>
 <span class="module-tag">40+ Métricas</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-pdf">
 <div class="module-icon purple">📄</div>
 <h3>Reportes PDF</h3>
-<p>Exportación ejecutiva en 1 clic. Personalizable.</p>
+<p>Exportación ejecutiva en 1 clic. Personalizable por organización. Incluye gráficas y mapas.</p>
 <span class="module-tag">PDF Export</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-rbac">
 <div class="module-icon green">🔐</div>
 <h3>Multi-Tenant RBAC</h3>
-<p>ADMIN/MANAGER roles. JWT + CSRF + Zod.</p>
+<p>ADMIN/MANAGER roles. JWT + CSRF + Zod validation. Aislamiento por organización.</p>
 <span class="module-tag">Security</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-websocket">
 <div class="module-icon orange">🔴</div>
 <h3>Real-Time WebSocket</h3>
-<p>Command Center con datos en tiempo real.</p>
+<p>Command Center con datos en tiempo real. Socket.io + React Query. Telemetría live.</p>
 <span class="module-tag">Socket.io</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-training">
 <div class="module-icon blue">🎓</div>
 <h3>Módulo Formación</h3>
-<p>Kiosk conductores con auth RFID, evaluaciones.</p>
+<p>Kiosk conductores con auth RFID, evaluaciones, entrenamiento. Modo desarrollo con OTP fallback.</p>
 <span class="module-tag">Training Module</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-dashboard">
 <div class="module-icon purple">📈</div>
 <h3>Dashboard Unificado</h3>
-<p>Vista consolidada de flota. Responsive design.</p>
+<p>Vista consolidada de flota. Filtros por vehículo, fecha, conductor. Responsive design.</p>
 <span class="module-tag">React + Zustand</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-admin">
 <div class="module-icon green">🗂️</div>
 <h3>Administración</h3>
-<p>Gestión parques, vehículos, geocercas, usuarios.</p>
+<p>Gestión parques, vehículos, geocercas, usuarios. Admin panel completo en 1 página con tabs.</p>
 <span class="module-tag">Admin Panel</span>
+<div class="module-more">Explorar →</div>
 </div>
 <div class="module-card" data-modal="mod-observability">
 <div class="module-icon orange">🔍</div>
 <h3>Observabilidad</h3>
-<p>Health checks, métricas sistema, logs estructurados.</p>
+<p>Health checks, métricas sistema, logs estructurados. Monitoreo de infraestructura.</p>
 <span class="module-tag">Monitoring</span>
+<div class="module-more">Explorar →</div>
 </div>
 </div>
 </section>
