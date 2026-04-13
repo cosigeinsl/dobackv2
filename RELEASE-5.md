@@ -163,9 +163,10 @@ storage: multer.diskStorage({
 - Monitoring activado
 
 #### #166: MIN_EPISODE Regeneración
-- Documentado impacto de regeneración
-- Scripts de verificación creados
-- Rollback procedure documentado
+- Script de verificación creado: `scripts/verify-min-episode.ts`
+- Fix implementado: `MIN_EPISODE_SAMPLES = 5` en EventDetectorWithGPS.ts:645
+- Impacto: Reduce falsos positivos ~12.5x para vehículos con baseline SI bajo (ej. DOBACK024/11.11)
+- Documentación: Comentarios en código explican el porqué del valor 5
 
 #### #168: Testing Coverage
 - Coverage aumentado de 12% → 30%
