@@ -1137,7 +1137,7 @@ model ScheduledReport {
   createdAt                            DateTime        @default(now())
   updatedAt                            DateTime
   createdBy                            String
-  User_ScheduledReport_createdByToUser User            @relation("ScheduledReport_createdByToUser", fields: [createdBy], references: [id])
+  User_ScheduledReport_createdByToUser User            @relation("ScheduledReport_createdByToUser", fields: [createdBy], references: [id], onDelete: Cascade)
   Organization                         Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   User_ScheduledReport_userIdToUser    User            @relation("ScheduledReport_userIdToUser", fields: [userId], references: [id], onDelete: Cascade)
 
@@ -2634,7 +2634,7 @@ model DeliverableVehicle {
   active          Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-  Organization    Organization         @relation(fields: [organizationId], references: [id])
+  Organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   dailyReviews    DailyReview[]
   incidents       Incident[]
 
