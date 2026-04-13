@@ -48,13 +48,27 @@ jobs:
 
       - name: Assemble final site
         run: |
-          mkdir -p _deploy
+          mkdir -p _deploy/docs
 
           # 1. Portfolio HTML pages go to root
-          cp portfolio-site/*.html _deploy/
+          cp portfolio-site/*.html _deploy/ 2>/dev/null || true
 
           # 2. MkDocs docs go to /docs/ subfolder
-          mv site/ _deploy/docs/
+          if [ -d site/ ]; then
+            mv site/ _deploy/docs/
+          else
+            echo "⚠️  MkDocs site/ no generado. Continuando con solo portfolio."
+          fi
+          
+          # 3. Crear index.html en raíz si no existe (fallback)
+          if [ ! -f "_deploy/index.html" ]; then
+            echo "⚠️ index.html no encontrado en portfolio-site/. Creando redirect..."
+            echo '<meta http-equiv="refresh" content="0; url=/docs/" />' > _deploy/index.html
+          fi
+          
+          # Debug: listar estructura final
+          echo "📁 Estructura final de _deploy:"
+          find _deploy -type f | head -20
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
