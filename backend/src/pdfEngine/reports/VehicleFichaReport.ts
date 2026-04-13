@@ -74,6 +74,7 @@ export interface VehicleFichaReportConfig {
     from: string;
     to: string;
     vehicles: VehicleFichaData[];
+    organizationId?: string;
     organizationName?: string;
     severityFilter?: 'all' | 'moderada_grave' | 'grave';
     includeStabilityDetails?: boolean;

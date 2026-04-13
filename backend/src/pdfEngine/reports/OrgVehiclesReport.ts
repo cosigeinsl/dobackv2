@@ -32,6 +32,7 @@ export interface OrgVehiclesReportConfig {
         to: string;
         vehicles: OrgVehicleIncidentData[];
     };
+    organizationId?: string;
     organizationName?: string;
 }
 
