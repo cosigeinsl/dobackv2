@@ -47,6 +47,7 @@ const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
 const _AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
+const FirmwareLabPage = lazy(() => import('./pages/FirmwareLabPage'));
 
 // Visor para Formación (legacy)
 const VisorPage = lazy(() => import('./pages/VisorPage'));
@@ -583,6 +584,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <AdminOperationsPanel />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/firmware-lab" element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <FirmwareLabPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
