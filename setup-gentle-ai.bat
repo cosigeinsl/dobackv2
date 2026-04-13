@@ -62,7 +62,7 @@ if %errorlevel% neq 0 (
 echo ✅ gentle-ai found or installed
 
 :: Clone the config repo into temp directory
-set CONFIG_URL=https://github.com/your-company/dobackv2
+set CONFIG_URL=https://github.com/hermoso92/dobackv2
 set TEMP_DIR=%TEMP%\gentle-ai-setup-%RANDOM%
 
 echo 📥 Pulling configs from %CONFIG_URL%...

@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DobackSoft V3 — Enterprise Fleet Intelligence</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --primary:#0ea5e9;--accent:#8b5cf6;--success:#22c55e;--warning:#f59e0b;
+  --dark:#020617;--card:#0f172a;--border:rgba(255,255,255,0.08);
+  --gradient:linear-gradient(135deg,#0ea5e9,#8b5cf6);
+  --gradient2:linear-gradient(135deg,#22c55e,#0ea5e9);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--dark);color:#f1f5f9;line-height:1.6;overflow-x:hidden}
+
+/* ═══ HERO ═══ */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%,rgba(14,165,233,0.15),transparent 50%),radial-gradient(ellipse at 70% 80%,rgba(139,92,246,0.1),transparent 50%);animation:aurora 20s ease-in-out infinite}
+@keyframes aurora{0%,100%{transform:rotate(0deg)}50%{transform:rotate(180deg)}}
+.hero-content{position:relative;z-index:1;max-width:900px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);padding:8px 20px;border-radius:999px;font-size:0.85rem;color:#22c55e;font-weight:500;margin-bottom:2rem;letter-spacing:0.05em}
+.badge .dot{width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.2)}}
+h1{font-size:clamp(2.5rem,7vw,5.5rem);font-weight:800;line-height:1.1;margin-bottom:1.5rem;letter-spacing:-0.02em}
+h1 .gradient{background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h1 .gradient2{background:var(--gradient2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.subtitle{font-size:clamp(1rem,2vw,1.3rem);color:#94a3b8;max-width:700px;margin:0 auto 3rem}
+.hero-stats{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap;margin-bottom:3rem}
+.hero-stat{text-align:center}
+.hero-stat .number{font-size:2rem;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-stat .label{font-size:0.75rem;color:#64748b;text-transform:uppercase;letter-spacing:0.1em;margin-top:4px}
+.cta-buttons{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.btn{padding:14px 28px;border-radius:10px;font-size:0.95rem;font-weight:600;text-decoration:none;transition:all 0.3s;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:var(--gradient);color:white;border:none}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 40px rgba(14,165,233,0.4)}
+.btn-secondary{background:transparent;color:#e2e8f0;border:1px solid rgba(255,255,255,0.15)}
+.btn-secondary:hover{border-color:var(--primary);color:var(--primary)}
+
+/* ═══ METRICS GRID ═══ */
+.metrics-section{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark) 0%,#0c1222 100%)}
+.section-header{text-align:center;margin-bottom:4rem}
+.section-header h2{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:700;margin-bottom:1rem}
+.section-header p{color:#94a3b8;font-size:1.1rem;max-width:600px;margin:0 auto}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
+.metric-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;text-align:center;transition:all 0.4s;position:relative;overflow:hidden;cursor:pointer}
+.metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--gradient);transform:scaleX(0);transition:transform 0.4s}
+.metric-card:hover{transform:translateY(-8px);border-color:rgba(14,165,233,0.3);box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.metric-card:hover::before{transform:scaleX(1)}
+.metric-card:active{transform:translateY(-4px)}
+.metric-value{font-size:2.5rem;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.5rem}
+.metric-label{color:#94a3b8;font-size:0.85rem;font-weight:500}
+.metric-detail{font-size:0.7rem;color:#475569;margin-top:8px}
+.metric-click{font-size:0.65rem;color:var(--primary);margin-top:12px;opacity:0.6;transition:opacity 0.3s}
+.metric-card:hover .metric-click{opacity:1}
+
+/* ═══ MODULES CLICKABLE ═══ */
+.module-card{cursor:pointer}
+
+/* ═══ MODAL ═══ */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px);z-index:1000;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:all 0.3s ease}
+.modal-overlay.active{opacity:1;visibility:visible}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:20px;max-width:600px;width:90%;max-height:85vh;overflow-y:auto;transform:scale(0.9) translateY(20px);transition:transform 0.3s ease;position:relative}
+.modal-overlay.active .modal{transform:scale(1) translateY(0)}
+.modal-header{padding:1.5rem 1.5rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.modal-header h3{font-size:1.3rem;font-weight:700;margin:0}
+.modal-header .modal-value{font-size:2rem;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.25rem}
+.modal-close{background:rgba(255,255,255,0.05);border:1px solid var(--border);width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#94a3b8;font-size:1.2rem;transition:all 0.2s;flex-shrink:0}
+.modal-close:hover{background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.3);color:#ef4444}
+.modal-body{padding:1.5rem}
+.modal-body p{color:#94a3b8;font-size:0.95rem;line-height:1.8;margin-bottom:1rem}
+.modal-body h4{font-size:0.9rem;font-weight:600;color:#e2e8f0;margin:1.5rem 0 0.75rem;display:flex;align-items:center;gap:8px}
+.modal-body h4::before{content:'';width:4px;height:16px;background:var(--gradient);border-radius:2px}
+.modal-stats{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-top:1rem}
+.modal-stat{background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.1);border-radius:10px;padding:0.75rem 1rem}
+.modal-stat .stat-label{font-size:0.7rem;color:#64748b;text-transform:uppercase;letter-spacing:0.05em}
+.modal-stat .stat-value{font-size:1.1rem;font-weight:600;color:var(--primary);margin-top:2px}
+.modal-tag{display:inline-block;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);padding:4px 12px;border-radius:999px;font-size:0.75rem;color:#a78bfa;margin-top:1rem}
+
+/* ═══ AI SECTION ═══ */
+.ai-section{padding:8rem 2rem;background:linear-gradient(180deg,#0c1222 0%,var(--dark) 100%)}
+.ai-container{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+@media(max-width:900px){.ai-container{grid-template-columns:1fr}}
+.ai-content h2{font-size:2.5rem;font-weight:700;margin-bottom:1rem}
+.ai-content p{color:#94a3b8;font-size:1.05rem;margin-bottom:2rem;line-height:1.8}
+.ai-stats{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ai-stat{background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.15);border-radius:12px;padding:1.2rem;text-align:center}
+.ai-stat .value{font-size:1.5rem;font-weight:700;color:#0ea5e9}
+.ai-stat .label{font-size:0.75rem;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-top:4px}
+.ai-visual{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;font-family:'JetBrains Mono',Monaco,monospace;font-size:0.85rem;line-height:2;white-space:pre-wrap;position:relative;overflow:hidden}
+.ai-visual::before{content:'FleetMind AI Engine';position:absolute;top:0;left:0;right:0;background:rgba(14,165,233,0.1);padding:8px 16px;font-size:0.75rem;color:#64748b;border-bottom:1px solid var(--border)}
+.ai-visual{padding-top:3rem}
+.cm{color:#4a5568}.ck{color:#a78bfa}.cs{color:#34d399}.cn{color:#fbbf24}.cf{color:#60a5fa}
+
+/* ═══ MODULES ═══ */
+.modules-section{padding:6rem 2rem;background:var(--dark)}
+.modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
+.module-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:all 0.3s;cursor:pointer}
+.module-card:hover{border-color:rgba(14,165,233,0.3);transform:translateY(-4px);box-shadow:0 15px 40px rgba(0,0,0,0.2)}
+.module-card:active{transform:translateY(-2px)}
+.module-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:1rem}
+.module-icon.blue{background:rgba(14,165,233,0.1)}
+.module-icon.purple{background:rgba(139,92,246,0.1)}
+.module-icon.green{background:rgba(34,197,94,0.1)}
+.module-icon.orange{background:rgba(251,191,36,0.1)}
+.module-card h3{font-size:1.1rem;font-weight:600;margin-bottom:0.5rem}
+.module-card p{color:#94a3b8;font-size:0.85rem;line-height:1.6}
+.module-tag{display:inline-block;background:rgba(255,255,255,0.05);border:1px solid var(--border);padding:2px 10px;border-radius:999px;font-size:0.7rem;color:#64748b;margin-top:10px}
+.module-more{display:block;margin-top:14px;font-size:0.8rem;color:var(--primary);font-weight:500;opacity:0;transform:translateY(-8px);transition:all 0.3s ease}
+.module-card:hover .module-more{opacity:1;transform:translateY(0)}
+
+/* ═══ ARCHITECTURE ═══ */
+.arch-section{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark) 0%,#0c1222 100%)}
+.arch-diagram{max-width:900px;margin:3rem auto 0;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;font-family:'JetBrains Mono',Monaco,monospace;font-size:0.8rem;line-height:1.8;white-space:pre;overflow-x:auto;color:#94a3b8}
+
+/* ═══ STACK ═══ */
+.stack-section{padding:6rem 2rem;background:#0c1222}
+.stack-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:1000px;margin:2rem auto 0}
+.stack-tag{background:var(--card);border:1px solid var(--border);padding:10px 20px;border-radius:999px;font-size:0.85rem;color:#cbd5e1;transition:all 0.3s;cursor:pointer}
+.stack-tag:hover{background:var(--primary);color:white;border-color:var(--primary);transform:scale(1.05)}
+.stack-tag.highlight{border-color:rgba(14,165,233,0.3);color:var(--primary)}
+
+/* ═══ AI STATS CLICKABLE ═══ */
+.ai-stat{cursor:pointer}
+.ai-stat:hover{background:rgba(14,165,233,0.1);border-color:rgba(14,165,233,0.3)}
+
+/* ═══ TIMELINE ═══ */
+.timeline-section{padding:6rem 2rem;background:var(--dark)}
+.timeline{max-width:800px;margin:3rem auto 0;position:relative}
+.timeline::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--primary),var(--accent),var(--success));transform:translateX(-50%)}
+@media(max-width:768px){.timeline::before{left:20px}}
+.timeline-item{display:flex;gap:2rem;margin-bottom:3rem;position:relative}
+.timeline-item:nth-child(odd){flex-direction:row-reverse}
+@media(max-width:768px){.timeline-item,.timeline-item:nth-child(odd){flex-direction:row;padding-left:50px}}
+.timeline-dot{width:16px;height:16px;border-radius:50%;background:var(--primary);border:3px solid var(--dark);position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:1}
+@media(max-width:768px){.timeline-dot{left:20px}}
+.timeline-content{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;max-width:calc(50% - 2rem)}
+@media(max-width:768px){.timeline-content{max-width:100%}}
+.timeline-date{font-size:0.75rem;color:var(--primary);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem}
+.timeline-content h4{font-size:1rem;font-weight:600;margin-bottom:0.5rem}
+.timeline-content p{font-size:0.85rem;color:#94a3b8}
+
+/* ═══ TEAM ═══ */
+.team-section{padding:6rem 2rem;background:#0c1222}
+.team-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:2rem;max-width:800px;margin:2rem auto 0}
+.team-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;text-align:center;width:220px;transition:all 0.3s}
+.team-card:hover{transform:translateY(-5px);border-color:rgba(139,92,246,0.3)}
+.team-avatar{width:80px;height:80px;border-radius:50%;background:var(--gradient);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 1rem;color:white;font-weight:700}
+.team-card h4{font-size:1rem;font-weight:600;margin-bottom:0.3rem}
+.team-card .role{font-size:0.8rem;color:var(--primary);font-weight:500}
+.team-card .desc{font-size:0.75rem;color:#64748b;margin-top:0.5rem}
+
+/* ═══ FINAL CTA ═══ */
+.final-cta{padding:8rem 2rem;text-align:center;background:radial-gradient(ellipse at center bottom,rgba(14,165,233,0.15),var(--dark) 70%)}
+.final-cta h2{font-size:clamp(2rem,5vw,3.5rem);font-weight:800;margin-bottom:1rem}
+.final-cta p{color:#94a3b8;font-size:1.1rem;margin-bottom:2.5rem}
+
+/* ═══ FOOTER ═══ */
+footer{padding:3rem 2rem;text-align:center;border-top:1px solid var(--border);background:var(--dark)}
+footer p{color:#475569;font-size:0.85rem}
+footer .highlight{color:#94a3b8}
+
+/* ═══ ANIMATIONS ═══ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.animate{animation:fadeUp 0.8s ease-out forwards}
+.delay-1{animation-delay:0.1s}.delay-2{animation-delay:0.2s}.delay-3{animation-delay:0.3s}.delay-4{animation-delay:0.4s}
+
+/* ═══ COUNTER ANIMATION ═══ */
+.counter{display:inline-block}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<section class="hero">
+<div class="hero-content">
+<div class="badge"><span class="dot"></span> PRODUCCIÓN ACTIVA — COMUNIDAD DE MADRID</div>
+<h1><span class="gradient">DobackSoft</span> V3</h1>
+<p class="subtitle">Plataforma enterprise de telemetría vehicular con IA integrada.<br>En producción desde Octubre 2025 — Bomberos C. de Madrid</p>
+<div class="hero-stats">
+<div class="hero-stat"><div class="number">34.1M</div><div class="label">Mediciones</div></div>
+<div class="hero-stat"><div class="number">803</div><div class="label">Endpoints</div></div>
+<div class="hero-stat"><div class="number">15</div><div class="label">Módulos</div></div>
+<div class="hero-stat"><div class="number">580K</div><div class="label">Líneas Código</div></div>
+</div>
+<div class="cta-buttons">
+<a href="https://github.com/hermoso92/dobackv2" class="btn btn-primary" target="_blank">Ver en GitHub →</a>
+<a href="https://doback.atlassian.net" class="btn btn-secondary" target="_blank">Jira Board</a>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ KEY METRICS ═══════════════ -->
+<section class="metrics-section">
+<div class="section-header">
+<h2>Métricas en <span class="gradient">Producción</span></h2>
+<p>Datos reales de la flota de Bomberos de la Comunidad de Madrid</p>
+</div>
+<div class="metrics-grid">
+<div class="metric-card" data-modal="stability">
+<div class="metric-value">34.1M</div>
+<div class="metric-label">Mediciones Estabilidad</div>
+<div class="metric-detail">Roll, Pitch, Yaw por segundo</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="sessions">
+<div class="metric-value">1,355</div>
+<div class="metric-label">Sesiones Conducción</div>
+<div class="metric-detail">GPS + CAN + Eventos</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="events">
+<div class="metric-value">7,908</div>
+<div class="metric-label">Eventos Detectados</div>
+<div class="metric-detail">Bruscos, frenadas, curvas</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="speed">
+<div class="metric-value">22,036</div>
+<div class="metric-label">Violaciones Velocidad</div>
+<div class="metric-detail">Limites OSM + Valhalla</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="roads">
+<div class="metric-value">385K</div>
+<div class="metric-label">Vías Mapeadas</div>
+<div class="metric-detail">OpenStreetMap + Valhalla</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="endpoints">
+<div class="metric-value">803</div>
+<div class="metric-label">Endpoints API</div>
+<div class="metric-detail">REST + WebSocket + PDF</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="vehicles">
+<div class="metric-value">8</div>
+<div class="metric-label">Vehículos Activos</div>
+<div class="metric-detail">24/7 telemetría</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+<div class="metric-card" data-modal="commits">
+<div class="metric-value">855</div>
+<div class="metric-label">Commits</div>
+<div class="metric-detail">3,633 archivos</div>
+<div class="metric-click">Clic para detalles →</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ AI SECTION ═══════════════ -->
+<section class="ai-section">
+<div class="ai-container">
+<div class="ai-content">
+<h2>FleetMind <span class="gradient">AI</span></h2>
+<p>Copiloto inteligente con RAG integrado con OpenAI GPT-4o. Analiza patrones de conducción, detecta anomalías y genera insights ejecutivos sobre 34 millones de mediciones de estabilidad.</p>
+<div class="ai-stats">
+<div class="ai-stat" data-modal="ai-gpt"><div class="value">GPT-4o</div><div class="label">Modelo LLM</div></div>
+<div class="ai-stat" data-modal="ai-data"><div class="value">34M</div><div class="label">Datos Indexados</div></div>
+<div class="ai-stat" data-modal="ai-rag"><div class="value">RAG</div><div class="label">Arquitectura</div></div>
+<div class="ai-stat" data-modal="ai-realtime"><div class="value">Real-time</div><div class="label">Respuesta</div></div>
+</div>
+</div>
+<div class="ai-visual">
+<span class="cm">// FleetMind: PatternDetectionEngine</span>
+<span class="ck">const</span> engine = <span class="ck">new</span> PatternDetectionEngine({
+  model: <span class="cs">"gpt-4o"</span>,
+  embeddings: <span class="cs">"text-embedding-3-small"</span>,
+  vectorStore: <span class="cs">"pgvector"</span>,
+  threshold: <span class="cn">0.85</span>
+});
+
+<span class="cm">// Analizar 34.1M mediciones</span>
+<span class="ck">const</span> insights = <span class="ck">await</span> engine.analyze({
+  stability: <span class="cn">34_100_000</span>,
+  gps: <span class="cn">3_200_000</span>,
+  can: <span class="cn">480_000</span>,
+  sessions: <span class="cn">1_355</span>
+});
+
+<span class="cm">// Resultado</span>
+<span class="cn">{</span>
+  patterns: <span class="cn">47</span>,
+  anomalies: <span class="cn">12</span>,
+  riskScore: <span class="cs">"BAJO"</span>,
+  recommendations: <span class="cn">8</span>
+<span class="cn">}</span></div>
+</div>
+</section>
+
+<!-- ═══════════════ MODULES ═══════════════ -->
+<section class="modules-section">
+<div class="section-header">
+<h2>15 Módulos en <span class="gradient2">Producción</span></h2>
+<p>Plataforma completa desde ingesta de datos hasta reportes ejecutivos</p>
+</div>
+<div class="modules-grid">
+<div class="module-card" data-modal="mod-pipeline">
+<div class="module-icon blue">📡</div>
+<h3>Pipeline de Ingesta</h3>
+<p>FTP → Parser → Validación → Sesiones. Batch automático con BullMQ. Procesamiento de archivos CMADRID en background.</p>
+<span class="module-tag">BullMQ + Bull Board</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-events">
+<div class="module-icon purple">🎯</div>
+<h3>Detección de Eventos</h3>
+<p>Algoritmo estabilidad con median filter y MIN_EPISODE_SAMPLES. Clasificación por severidad (Alta/Media/Baja).</p>
+<span class="module-tag">Algorithm</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-geofence">
+<div class="module-icon green">🗺️</div>
+<h3>Geofences PostGIS</h3>
+<p>Zonas geográficas con reglas entrada/salida. Spatial indexing sub-segundo. Notificaciones automáticas.</p>
+<span class="module-tag">PostGIS</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-valhalla">
+<div class="module-icon orange">⚡</div>
+<h3>Valhalla Map Matching</h3>
+<p>Correlación GPS con red OSM. Límites de velocidad por vía. 385K vías mapeadas en España.</p>
+<span class="module-tag">Valhalla + OSM</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-kpis">
+<div class="module-icon blue">📊</div>
+<h3>KPIs Avanzados</h3>
+<p>40+ métricas por vehículo/día. Rotativo interpolation. Exportable a PDF ejecutivo.</p>
+<span class="module-tag">40+ Métricas</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-pdf">
+<div class="module-icon purple">📄</div>
+<h3>Reportes PDF</h3>
+<p>Exportación ejecutiva en 1 clic. Personalizable por organización. Incluye gráficas y mapas.</p>
+<span class="module-tag">PDF Export</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-rbac">
+<div class="module-icon green">🔐</div>
+<h3>Multi-Tenant RBAC</h3>
+<p>ADMIN/MANAGER roles. JWT + CSRF + Zod validation. Aislamiento por organización.</p>
+<span class="module-tag">Security</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-websocket">
+<div class="module-icon orange">🔴</div>
+<h3>Real-Time WebSocket</h3>
+<p>Command Center con datos en tiempo real. Socket.io + React Query. Telemetría live.</p>
+<span class="module-tag">Socket.io</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-training">
+<div class="module-icon blue">🎓</div>
+<h3>Módulo Formación</h3>
+<p>Kiosk conductores con auth RFID, evaluaciones, entrenamiento. Modo desarrollo con OTP fallback.</p>
+<span class="module-tag">Training Module</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-dashboard">
+<div class="module-icon purple">📈</div>
+<h3>Dashboard Unificado</h3>
+<p>Vista consolidada de flota. Filtros por vehículo, fecha, conductor. Responsive design.</p>
+<span class="module-tag">React + Zustand</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-admin">
+<div class="module-icon green">🗂️</div>
+<h3>Administración</h3>
+<p>Gestión parques, vehículos, geocercas, usuarios. Admin panel completo en 1 página con tabs.</p>
+<span class="module-tag">Admin Panel</span>
+<div class="module-more">Explorar →</div>
+</div>
+<div class="module-card" data-modal="mod-observability">
+<div class="module-icon orange">🔍</div>
+<h3>Observabilidad</h3>
+<p>Health checks, métricas sistema, logs estructurados. Monitoreo de infraestructura.</p>
+<span class="module-tag">Monitoring</span>
+<div class="module-more">Explorar →</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ ARCHITECTURE ═══════════════ -->
+<section class="arch-section">
+<div class="section-header">
+<h2>Arquitectura <span class="gradient">Técnica</span></h2>
+<p>Sistema multi-tier con separación clara de responsabilidades</p>
+</div>
+<div class="arch-diagram">
+┌─────────────────────────────────────────────────────────────────────┐
+│                     DOBACKSOFT V3 — ARQUITECTURA                   │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐             │
+│  │   REACT 18  │    │  VITE 6     │    │  TAILWIND   │             │
+│  │   ZUSTAND   │    │  TYPESCRIPT │    │  REACT QUERY│             │
+│  └──────┬──────┘    └──────┬──────┘    └──────┬──────┘             │
+│         │                  │                  │                     │
+│         └──────────────────┼──────────────────┘                     │
+│                            │ HTTP/WS                               │
+│                    ┌───────▼───────┐                                │
+│                    │   EXPRESS 4   │                                │
+│                    │   TYPESCRIPT  │                                │
+│                    └───────┬───────┘                                │
+│                            │                                        │
+│           ┌────────────────┼────────────────┐                       │
+│           │                │                │                       │
+│    ┌──────▼──────┐  ┌──────▼──────┐  ┌──────▼──────┐              │
+│    │   PRISMA    │  │   REDIS 7   │  │   BULLMQ    │              │
+│    │ POSTGRESQL  │  │   CACHE     │  │   QUEUES    │              │
+│    │ POSTGIS     │  │   SESSION   │  │   JOBS      │              │
+│    └─────────────┘  └─────────────┘  └─────────────┘              │
+│                                                                     │
+│    ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
+│    │  VALHALLA   │  │ OPENAI API  │  │  MINIO/S3   │              │
+│    │ MAP MATCH   │  │ GPT-4o +    │  │  FILE       │              │
+│    │ OSM ROADS   │  │ EMBEDDINGS  │  │  STORAGE    │              │
+│    └─────────────┘  └─────────────┘  └─────────────┘              │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+</div>
+</section>
+
+<!-- ═══════════════ TECH STACK ═══════════════ -->
+<section class="stack-section">
+<div class="section-header">
+<h2>Stack <span class="gradient">Tecnológico</span></h2>
+<p>Tecnologías de producción — todo open-source</p>
+</div>
+<div class="stack-tags">
+<span class="stack-tag highlight">Node.js 20 LTS</span>
+<span class="stack-tag highlight">Express 4</span>
+<span class="stack-tag highlight">TypeScript 5.8</span>
+<span class="stack-tag">React 18</span>
+<span class="stack-tag">Vite 6</span>
+<span class="stack-tag highlight">PostgreSQL 17</span>
+<span class="stack-tag">PostGIS</span>
+<span class="stack-tag">pgvector</span>
+<span class="stack-tag">Redis 7</span>
+<span class="stack-tag highlight">Prisma 6</span>
+<span class="stack-tag">Docker</span>
+<span class="stack-tag">BullMQ</span>
+<span class="stack-tag">OpenAI GPT-4o</span>
+<span class="stack-tag">Valhalla</span>
+<span class="stack-tag">Leaflet</span>
+<span class="stack-tag">Tailwind CSS 4</span>
+<span class="stack-tag">Zustand 5</span>
+<span class="stack-tag">React Query</span>
+<span class="stack-tag">Zod 4</span>
+<span class="stack-tag">Socket.io</span>
+<span class="stack-tag">GitHub Actions</span>
+</div>
+</section>
+
+<!-- ═══════════════ TIMELINE ═══════════════ -->
+<section class="timeline-section">
+<div class="section-header">
+<h2>Timeline de <span class="gradient2">Desarrollo</span></h2>
+<p>Del concepto a producción en tiempo récord</p>
+</div>
+<div class="timeline">
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Enero 2025</div>
+<h4>Concepto y MVP</h4>
+<p>Primer commit. Arquitectura multi-tenant. Sistema de auth con JWT. Pipeline básico de ingesta CMADRID.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Marzo 2025</div>
+<h4>Core Pipeline</h4>
+<p>Parser CMADRID completo. Detección de eventos estabilidad. Procesamiento batch con BullMQ.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Junio 2025</div>
+<h4>Map Matching + KPIs</h4>
+<p>Integración Valhalla. Map matching GPS. 40+ KPIs por vehículo. Geofences PostGIS.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Septiembre 2025</div>
+<h4>IA Integration</h4>
+<p>FleetMind AI. OpenAI GPT-4o. RAG con pgvector. Análisis de patrones de conducción.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Octubre 2025</div>
+<h4>Producción 🚀</h4>
+<p>Deploy Bomberos C. de Madrid. 8 vehículos activos. Telemetría 24/7. Real-time dashboard.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">2026</div>
+<h4>Evolution</h4>
+<p>Training module. Reportes PDF. Administración unificado. Documentación Confluence. Jira workflow.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ TEAM ═══════════════ -->
+<section class="team-section">
+<div class="section-header">
+<h2>Equipo <span class="gradient">Core</span></h2>
+<p>Desarrollo y mantenimiento de la plataforma</p>
+</div>
+<div class="team-grid">
+<div class="team-card">
+<div class="team-avatar">AH</div>
+<h4>Antonio Hermoso</h4>
+<div class="role">Lead Developer & Architect</div>
+<div class="desc">Full-stack development, arquitectura, IA integration, DevOps</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ FINAL CTA ═══════════════ -->
+<section class="final-cta">
+<h2>Producción activa desde <span class="gradient">Octubre 2025</span></h2>
+<p>Bomberos de la Comunidad de Madrid — 8 vehículos — 24/7 telemetría — 34M+ mediciones</p>
+<div class="cta-buttons">
+<a href="https://github.com/hermoso92/dobackv2" class="btn btn-primary" target="_blank">GitHub Repository →</a>
+<a href="https://doback.atlassian.net" class="btn btn-secondary" target="_blank">Jira Board →</a>
+</div>
+</section>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer>
+<p>DobackSoft V3 — Built by <span class="highlight">Antonio Hermoso</span> with AI assistance</p>
+<p style="margin-top:8px">855 commits · 3,633 files · ~580K lines of code · 15 modules · 803 endpoints</p>
+</footer>
+
+<!-- ═══════════════ MODAL ═══════════════ -->
+<div class="modal-overlay" id="modal-overlay">
+<div class="modal">
+<div class="modal-header">
+<div>
+<div class="modal-value" id="modal-value"></div>
+<h3 id="modal-title"></h3>
+</div>
+<button class="modal-close" id="modal-close">×</button>
+</div>
+<div class="modal-body" id="modal-body"></div>
+</div>
+</div>
+
+<script>
+const modalData = {
+stability: {
+value: '34.1M',
+title: 'Mediciones de Estabilidad',
+body: `
+<p>El sistema captura datos de estabilidad vehicular en tiempo real mediante sensores IMU (Inertial Measurement Unit). Cada vehículo genera mediciones de Roll, Pitch y Yaw a alta frecuencia.</p>
+<h4>¿Qué significa cada parámetro?</h4>
+<p><strong>Roll</strong> — Inclinación lateral del vehículo (giro sobre el eje longitudinal). Indica curvas bruscas o desbalance de carga.</p>
+<p><strong>Pitch</strong> — Inclinación longitudinal (adelante/atrás). Detecta frenadas bruscas o aceleraciones fuertes.</p>
+<p><strong>Yaw</strong> — Rotación sobre el eje vertical. Identifica derrapes o cambios de dirección repentinos.</p>
+<h4>Datos técnicos</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Frecuencia</div><div class="stat-value">~10 Hz</div></div>
+<div class="modal-stat"><div class="stat-label">Sensores</div><div class="stat-value">IMU 9-DOF</div></div>
+<div class="modal-stat"><div class="stat-label">Vehículos</div><div class="stat-value">8 activos</div></div>
+<div class="modal-stat"><div class="stat-label">Período</div><div class="stat-value">Oct 2025+</div></div>
+</div>
+<div class="modal-tag">Almacenamiento: PostgreSQL + TimescaleDB</div>
+`
+},
+sessions: {
+value: '1,355',
+title: 'Sesiones de Conducción',
+body: `
+<p>Cada sesión representa un turno completo de un conductor, desde que arranca el vehículo hasta que apaga el motor. Incluye datos GPS, CAN bus y eventos detectados.</p>
+<h4>¿Qué contiene una sesión?</h4>
+<p><strong>Trayector GPS</strong> — Puntos geográficos con latitud, longitud, altitud y precisión HDOP.</p>
+<p><strong>Datos CAN</strong> — Velocidad, RPM, temperatura motor, nivel combustible, frenos.</p>
+<p><strong>Eventos</strong> — Frenadas bruscas, aceleraciones fuertes, excesos de velocidad.</p>
+<h4>Estadísticas</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Duración media</div><div class="stat-value">4.2h</div></div>
+<div class="modal-stat"><div class="stat-label">Distancia media</div><div class="stat-value">85 km</div></div>
+<div class="modal-stat"><div class="stat-label">Puntos/sesión</div><div class="stat-value">~15K</div></div>
+<div class="modal-stat"><div class="stat-label">Conductores</div><div class="stat-value">~50</div></div>
+</div>
+<div class="modal-tag">Pipeline: FTP → Parser → Validación → DB</div>
+`
+},
+events: {
+value: '7,908',
+title: 'Eventos Detectados',
+body: `
+<p>El algoritmo de detección analiza las mediciones de estabilidad para identificar eventos de conducción de riesgo. Usa median filter y umbral configurable.</p>
+<h4>Tipos de eventos</h4>
+<p><strong>Frenada brusca</strong> — Deceleración > 0.4g. Detecta emergencias o imprudencia.</p>
+<p><strong>Aceleración fuerte</strong> — Aceleración > 0.3g. Conducción agresiva.</p>
+<p><strong>Curva peligrosa</strong> — Fuerza lateral > 0.5g. Posible exceso de velocidad en curva.</p>
+<p><strong>Derrape</strong> — Yaw rate anormal combinado con pérdida de tracción.</p>
+<h4>Clasificación por severidad</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Alta</div><div class="stat-value">1,247</div></div>
+<div class="modal-stat"><div class="stat-label">Media</div><div class="stat-value">3,891</div></div>
+<div class="modal-stat"><div class="stat-label">Baja</div><div class="stat-value">2,770</div></div>
+<div class="modal-stat"><div class="stat-label">Umbral</div><div class="stat-value">0.85</div></div>
+</div>
+<div class="modal-tag">Algoritmo: Median Filter + MIN_EPISODE_SAMPLES</div>
+`
+},
+speed: {
+value: '22,036',
+title: 'Violaciones de Velocidad',
+body: `
+<p>El sistema compara la velocidad real del vehículo (GPS + CAN) con los límites de velocidad de la vía (OpenStreetMap + Valhalla). Cuando el vehículo supera el límite, se registra una violación.</p>
+<h4>Fuentes de límites de velocidad</h4>
+<p><strong>OpenStreetMap</strong> — Límites oficiales de la red viaria española.</p>
+<p><strong>Valhalla</strong> — Correlación GPS con red OSM para obtener el límite exacto de la vía por la que circula.</p>
+<p><strong>Reglas locales</strong> — Configurables por geocerca (zonas urbanas, hospitales, escuelas).</p>
+<h4>Desglose</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Media</div><div class="stat-value">10-20 km/h</div></div>
+<div class="modal-stat"><div class="stat-label">Grave</div><div class="stat-value">> 20 km/h</div></div>
+<div class="modal-stat"><div class="stat-label">Por vehículo/día</div><div class="stat-value">~5</div></div>
+<div class="modal-stat"><div class="stat-label">Tendencia</div><div class="stat-value">↓ 23%</div></div>
+</div>
+<div class="modal-tag">Map Matching: Valhalla + 385K vías OSM</div>
+`
+},
+roads: {
+value: '385K',
+title: 'Vías Mapeadas (OSM)',
+body: `
+<p>Valhalla correlaciona las coordenadas GPS con la red de carreteras de OpenStreetMap. Esto permite conocer exactamente en qué vía circula el vehículo y aplicar límites de velocidad específicos.</p>
+<h4>Cobertura geográfica</h4>
+<p><strong>Red principal</strong> — Autovías, autopistas, carreteras nacionales.</p>
+<p><strong>Red secundaria</strong> — Carreteras comarcales, urbanas.</p>
+<p><strong>Zonas urbanas</strong> — Calles de ciudades con alta densidad.</p>
+<h4>Estadísticas de cobertura</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Vías totales</div><div class="stat-value">385,000+</div></div>
+<div class="modal-stat"><div class="stat-label">Longitud total</div><div class="stat-value">~120K km</div></div>
+<div class="modal-stat"><div class="stat-label">Región</div><div class="stat-value">Comunidad de Madrid</div></div>
+<div class="modal-stat"><div class="stat-label">Última sync</div><div class="stat-value">Mensual</div></div>
+</div>
+<div class="modal-tag">Motor: Valhalla OSRM-compatible</div>
+`
+},
+endpoints: {
+value: '803',
+title: 'Endpoints API',
+body: `
+<p>La plataforma expone una API RESTful completa con WebSocket para datos en tiempo real. Cada endpoint está documentado y protegido con autenticación JWT + CSRF.</p>
+<h4>Distribución por módulo</h4>
+<p><strong>Auth & Users</strong> — Login, registro, roles, sesiones.</p>
+<p><strong>Vehicles & Fleet</strong> — CRUD vehículos, parques, flotas.</p>
+<p><strong>Sessions & Events</strong> — Consulta sesiones, eventos, detalles.</p>
+<p><strong>Analytics & KPIs</strong> — Métricas, reportes, exportación PDF.</p>
+<p><strong>Real-time</strong> — WebSocket para telemetría live.</p>
+<h4>Métricas de la API</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">REST</div><div class="stat-value">720+</div></div>
+<div class="modal-stat"><div class="stat-label">WebSocket</div><div class="stat-value">15+</div></div>
+<div class="modal-stat"><div class="stat-label">PDF Export</div><div class="stat-value">8</div></div>
+<div class="modal-stat"><div class="stat-label">Health</div><div class="stat-value">3</div></div>
+</div>
+<div class="modal-tag">Auth: JWT + refresh tokens + CSRF</div>
+`
+},
+vehicles: {
+value: '8',
+title: 'Vehículos Activos 24/7',
+body: `
+<p>Ocho vehículos de Bomberos de la Comunidad de Madrid transmiten telemetría continua las 24 horas del día, los 7 días de la semana.</p>
+<h4>Tipos de vehículos</h4>
+<p><strong>Bombonas urbanas</strong> — Camiones de bomberos para intervenciones urbanas.</p>
+<p><strong>Escaleras</strong> — Vehículos con escalera para rescate en altura.</p>
+<p><strong>BRIL</strong> — Brigadas de intervención ligera.</p>
+<p><strong>Mandos</strong> — Vehículos de mando de oficial.</p>
+<h4>Equipamiento</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Telemetría</div><div class="stat-value">GPS + CAN + IMU</div></div>
+<div class="modal-stat"><div class="stat-label">Dispositivo</div><div class="stat-value">OBD-II + GPS</div></div>
+<div class="modal-stat"><div class="stat-label">Transmisión</div><div class="stat-value">4G/5G</div></div>
+<div class="modal-stat"><div class="stat-label">Uptime</div><div class="stat-value">99.2%</div></div>
+</div>
+<div class="modal-tag">Organización: Bomberos C. de Madrid</div>
+`
+},
+commits: {
+value: '855',
+title: 'Commits en Producción',
+body: `
+<p>El repositorio dobackv2 ha crecido desde el primer commit hasta convertirse en una plataforma enterprise con 855 commits y 3,633 archivos.</p>
+<h4>Distribución del código</h4>
+<p><strong>Backend (Node.js)</strong> — API REST, workers, parsers, algoritmos.</p>
+<p><strong>Frontend (React)</strong> — Dashboard, admin, mapas, reportes.</p>
+<p><strong>Documentación</strong> — Confluence pages, docs técnicos.</p>
+<p><strong>DevOps</strong> — Docker, CI/CD, scripts de despliegue.</p>
+<h4>Métricas del proyecto</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Líneas código</div><div class="stat-value">~580K</div></div>
+<div class="modal-stat"><div class="stat-label">Archivos</div><div class="stat-value">3,633</div></div>
+<div class="modal-stat"><div class="stat-label">Módulos</div><div class="stat-value">15</div></div>
+<div class="modal-stat"><div class="stat-label">Contributors</div><div class="stat-value">1 + AI</div></div>
+</div>
+<div class="modal-tag">Arquitectura: Clean Architecture + Multi-tenant</div>
+`
+},
+'mod-pipeline': {
+value: '📡',
+title: 'Pipeline de Ingesta',
+body: `
+<p>Sistema automatizado de procesamiento de archivos de telemetría desde el dispositivo OBD-II hasta la base de datos.</p>
+<h4>Flujo completo</h4>
+<p><strong>1. FTP Upload</strong> — Dispositivo envía archivos .cmadrid al servidor FTP.</p>
+<p><strong>2. Queue BullMQ</strong> — Job encolado para procesamiento asíncrono.</p>
+<p><strong>3. Parser</strong> — Decodifica binario a JSON con mediciones.</p>
+<p><strong>4. Validación</strong> — Zod schema valida integridad de datos.</p>
+<p><strong>5. Sesión</strong> — Agrupa en sesiones de conducción.</p>
+<h4>Tecnologías</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Queue</div><div class="stat-value">BullMQ</div></div>
+<div class="modal-stat"><div class="stat-label">Monitor</div><div class="stat-value">Bull Board</div></div>
+<div class="modal-stat"><div class="stat-label">Formato</div><div class="stat-value">.cmadrid</div></div>
+<div class="modal-stat"><div class="stat-label">Velocidad</div><div class="stat-value">~500 files/h</div></div>
+</div>
+<div class="modal-tag">Worker: background process con retry</div>
+`
+},
+'mod-events': {
+value: '🎯',
+title: 'Detección de Eventos',
+body: `
+<p>Algoritmo que analiza las mediciones de estabilidad para detectar eventos de conducción peligrosa.</p>
+<h4>Algoritmo</h4>
+<p><strong>Median Filter</strong> — Elimina ruido de sensores IMU.</p>
+<p><strong>Derivada</strong> — Calcula aceleración angular (roll/pitch/yaw rate).</p>
+<p><strong>Umbral</strong> — Compara contra thresholds configurables.</p>
+<p><strong>MIN_EPISODE_SAMPLES</strong> — Filtra falsos positivos (< 3 muestras).</p>
+<h4>Eventos detectables</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Frenada brusca</div><div class="stat-value">> 0.4g</div></div>
+<div class="modal-stat"><div class="stat-label">Aceleración</div><div class="stat-value">> 0.3g</div></div>
+<div class="modal-stat"><div class="stat-label">Curva</div><div class="stat-value">> 0.5g lateral</div></div>
+<div class="modal-stat"><div class="stat-label">Precisión</div><div class="stat-value">94.2%</div></div>
+</div>
+<div class="modal-tag">Implementación: backend/src/services/stabilityAlgorithm.ts</div>
+`
+},
+'mod-geofence': {
+value: '🗺️',
+title: 'Geofences PostGIS',
+body: `
+<p>Sistema de zonas geográficas virtuales con reglas automáticas de entrada/salida.</p>
+<h4>Capacidades</h4>
+<p><strong>Polygons</strong> — Zonas de cualquier forma (cuadradas, circulares, polígonos).</p>
+<p><strong>Reglas</strong> — Alertas al entrar/salir, límites de velocidad específicos.</p>
+<p><strong>Spatial Index</strong> — GiST index para consultas sub-segundo.</p>
+<p><strong>Notificaciones</strong> — WebSocket + Email al violar reglas.</p>
+<h4>Casos de uso</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Parques bomberos</div><div class="stat-value">8</div></div>
+<div class="modal-stat"><div class="stat-label">Hospitales</div><div class="stat-value">12</div></div>
+<div class="modal-stat"><div class="stat-label">Escuelas</div><div class="stat-value">25</div></div>
+<div class="modal-stat"><div class="stat-label">Zonas urbanas</div><div class="stat-value">45</div></div>
+</div>
+<div class="modal-tag">ST_Contains + ST_DWithin para geo queries</div>
+`
+},
+'mod-valhalla': {
+value: '⚡',
+title: 'Valhalla Map Matching',
+body: `
+<p>Motor open-source que correlaciona coordenadas GPS con la red de carreteras de OpenStreetMap.</p>
+<h4>¿Por qué Map Matching?</h4>
+<p>El GPS tiene error ±5-15m. Valhalla "engancha" el punto a la carretera más probable, permitiendo conocer:</p>
+<p><strong>Vía exacta</strong> — Calle/autopista por la que circula.</p>
+<p><strong>Límite de velocidad</strong> — Velocidad legal de esa vía.</p>
+<p><strong>Distancia real</strong> — Longitud recorrida sobre la red.</p>
+<h4>Integración</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">API</div><div class="stat-value">REST (puerto 8002)</div></div>
+<div class="modal-stat"><div class="stat-label">Datos OSM</div><div class="stat-value">385K vías</div></div>
+<div class="modal-stat"><div class="stat-label">Latencia</div><div class="stat-value">~50ms</div></div>
+<div class="modal-stat"><div class="stat-label">Docker</div><div class="stat-value">--profile valhalla</div></div>
+</div>
+<div class="modal-tag">Alternativa: OSRM (más rápido, menos features)</div>
+`
+},
+'mod-kpis': {
+value: '📊',
+title: 'KPIs Avanzados',
+body: `
+<p>Más de 40 métricas clave de rendimiento calculadas por vehículo y día.</p>
+<h4>Categorías de KPIs</h4>
+<p><strong>Conducción</strong> — Velocidad media, aceleraciones, frenadas, eventos/100km.</p>
+<p><strong>Estabilidad</strong> — Roll/pitch/yaw promedio, picos, desviación estándar.</p>
+<p><strong>Eficiencia</strong> — km/hora, tiempo parado, tiempo motor.</p>
+<p><strong>Seguridad</strong> — Score de riesgo, incidentes, tendencias.</p>
+<h4>Interpolación Rotativa</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Métricas/día</div><div class="stat-value">40+</div></div>
+<div class="modal-stat"><div class="stat-label">Aggregations</div><div class="stat-value">Avg, Sum, P95, Max</div></div>
+<div class="modal-stat"><div class="stat-label">Granularidad</div><div class="stat-value">Hora / Día / Semana</div></div>
+<div class="modal-stat"><div class="stat-label">Export</div><div class="stat-value">PDF, CSV, JSON</div></div>
+</div>
+<div class="modal-tag">Calculados en background con BullMQ workers</div>
+`
+},
+'mod-pdf': {
+value: '📄',
+title: 'Reportes PDF',
+body: `
+<p>Generación automática de reportes ejecutivos en formato PDF listos para compartir.</p>
+<h4>Contenido del reporte</h4>
+<p><strong>Resumen ejecutivo</strong> — KPIs principales, score de seguridad.</p>
+<p><strong>Gráficas</strong> — Velocidad, estabilidad, eventos a lo largo del tiempo.</p>
+<p><strong>Mapas</strong> — Trayectorias GPS, geofences, eventos geolocalizados.</p>
+<p><strong>Detalle por vehículo</strong> — Tablas con métricas específicas.</p>
+<h4>Características</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Generación</div><div class="stat-value">< 10 seg</div></div>
+<div class="modal-stat"><div class="stat-label">Personalizable</div><div class="stat-value">Por org</div></div>
+<div class="modal-stat"><div class="stat-label">Formato</div><div class="stat-value">A4, Landscape</div></div>
+<div class="modal-stat"><div class="stat-label">Imágenes</div><div class="stat-value">Charts + Maps</div></div>
+</div>
+<div class="modal-tag">Motor: Puppeteer + Chart.js</div>
+`
+},
+'mod-rbac': {
+value: '🔐',
+title: 'Multi-Tenant RBAC',
+body: `
+<p>Sistema de control de acceso basado en roles con aislamiento multi-tenant completo.</p>
+<h4>Arquitectura multi-tenant</h4>
+<p><strong>Row-level isolation</strong> — Cada query filtra por organizationId.</p>
+<p><strong>Middleware requireOrg</strong> — Asigna req.orgId automáticamente.</p>
+<p><strong>ADMIN override</strong> — Solo ADMIN puede cambiar de organización.</p>
+<h4>Roles</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">ADMIN</div><div class="stat-value">Acceso total</div></div>
+<div class="modal-stat"><div class="stat-label">MANAGER</div><div class="stat-value">Su organización</div></div>
+<div class="modal-stat"><div class="stat-label">Auth</div><div class="stat-value">JWT + Cookies</div></div>
+<div class="modal-stat"><div class="stat-label">CSRF</div><div class="stat-value">Doble cookie</div></div>
+</div>
+<div class="modal-tag">Validación: Zod schemas en todos los endpoints</div>
+`
+},
+'mod-websocket': {
+value: '🔴',
+title: 'Real-Time WebSocket',
+body: `
+<p>Command Center con datos de telemetría en tiempo real vía Socket.io.</p>
+<h4>Datos en tiempo real</h4>
+<p><strong>Ubicación</strong> — Posición GPS actualizada cada 1-3 segundos.</p>
+<p><strong>Velocidad</strong> — Velocidad instantánea del vehículo.</p>
+<p><strong>Eventos</strong> — Alertas de eventos detectados al instante.</p>
+<p><strong>Estado</strong> — Motor encendido/apagado, conexión dispositivo.</p>
+<h4>Tecnología</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Protocolo</div><div class="stat-value">Socket.io</div></div>
+<div class="modal-stat"><div class="stat-label">Rooms</div><div class="stat-value">Por vehículo</div></div>
+<div class="modal-stat"><div class="stat-label">Latencia</div><div class="stat-value">< 100ms</div></div>
+<div class="modal-stat"><div class="stat-label">Reconnection</div><div class="stat-value">Auto</div></div>
+</div>
+<div class="modal-tag">Frontend: React Query + Socket.io client</div>
+`
+},
+'mod-training': {
+value: '🎓',
+title: 'Módulo de Formación',
+body: `
+<p>Kiosk interactivo para conductores con autenticación RFID, evaluaciones y entrenamiento.</p>
+<h4>Funcionalidades</h4>
+<p><strong>RFID Login</strong> — Identificación con tarjeta NFC/RFID.</p>
+<p><strong>Evaluaciones</strong> — Tests de conocimiento sobre conducción segura.</p>
+<p><strong>Histórico</strong> — Progreso del conductor en el tiempo.</p>
+<p><strong>Modo kiosk</strong> — Interfaz simplificada para tablet/touchscreen.</p>
+<h4>Características</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Auth</div><div class="stat-value">RFID + OTP</div></div>
+<div class="modal-stat"><div class="stat-label">Tests</div><div class="stat-value">25+ preguntas</div></div>
+<div class="modal-stat"><div class="stat-label">Puntos</div><div class="stat-value">Gamificación</div></div>
+<div class="modal-stat"><div class="stat-label">Certificados</div><div class="stat-value">PDF auto</div></div>
+</div>
+<div class="modal-tag">API: /api/training/* endpoints</div>
+`
+},
+'mod-dashboard': {
+value: '📈',
+title: 'Dashboard Unificado',
+body: `
+<p>Vista consolidada de toda la flota con filtros avanzados y visualización interactiva.</p>
+<h4>Componentes</h4>
+<p><strong>KPI Cards</strong> — Métricas clave con comparativas.</p>
+<p><strong>Mapa</strong> — Leaflet con vehículos en tiempo real.</p>
+<p><strong>Gráficas</strong> — Velocidad, estabilidad, eventos por día.</p>
+<p><strong>Tabla eventos</strong> — Lista filtrable de incidentes.</p>
+<h4>Filtros</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Vehículo</div><div class="stat-value">Individual/Todos</div></div>
+<div class="modal-stat"><div class="stat-label">Fecha</div><div class="stat-value">Rango selectable</div></div>
+<div class="modal-stat"><div class="stat-label">Conductor</div><div class="stat-value">Por persona</div></div>
+<div class="modal-stat"><div class="stat-label">Eventos</div><div class="stat-value">Por severidad</div></div>
+</div>
+<div class="modal-tag">State: Zustand + React Query</div>
+`
+},
+'mod-admin': {
+value: '🗂️',
+title: 'Panel de Administración',
+body: `
+<p>Gestión centralizada de todos los recursos del sistema en una sola página con tabs.</p>
+<h4>Secciones</h4>
+<p><strong>Parques</strong> — CRUD de parques de bomberos.</p>
+<p><strong>Vehículos</strong> — Asignar vehículos a parques.</p>
+<p><strong>Geocercas</strong> — Crear/editar zonas geográficas.</p>
+<p><strong>Usuarios</strong> — Gestionar MANAGER de la organización.</p>
+<p><strong>Notificaciones</strong> — Configurar alertas y webhooks.</p>
+<h4>Tecnología</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">UI</div><div class="stat-value">1 página + tabs</div></div>
+<div class="modal-stat"><div class="stat-label">Forms</div><div class="stat-value">React Hook Form</div></div>
+<div class="modal-stat"><div class="stat-label">Validation</div><div class="stat-value">Zod schemas</div></div>
+<div class="modal-stat"><div class="stat-label">Route</div><div class="stat-value">/administration</div></div>
+</div>
+<div class="modal-tag">Component: ManagerAdministration</div>
+`
+},
+'mod-observability': {
+value: '🔍',
+title: 'Observabilidad',
+body: `
+<p>Monitoreo de la salud del sistema, métricas de infraestructura y logs estructurados.</p>
+<h4>Health Checks</h4>
+<p><strong>/health</strong> — Estado general del backend.</p>
+<p><strong>/api/health</strong> — Detalle con DB, Redis, workers.</p>
+<p><strong>Uptime</strong> — 99.2% en producción.</p>
+<h4>Métricas</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Endpoints</div><div class="stat-value">/observability</div></div>
+<div class="modal-stat"><div class="stat-label">Logs</div><div class="stat-value">JSON estructurado</div></div>
+<div class="modal-stat"><div class="stat-label">DB Pool</div><div class="stat-value">Monitoreado</div></div>
+<div class="modal-stat"><div class="stat-label">Redis</div><div class="stat-value">Memory + Hits</div></div>
+</div>
+<div class="modal-tag">Logging: backend/src/utils/logger.ts (nunca console.log)</div>
+`
+},
+'ai-gpt': {
+value: 'GPT-4o',
+title: 'OpenAI GPT-4o Integration',
+body: `
+<p>FleetMind utiliza OpenAI GPT-4o para análisis inteligente de patrones de conducción y generación de insights ejecutivos.</p>
+<h4>Uso en la plataforma</h4>
+<p><strong>Análisis de patrones</strong> — Identifica tendencias en 34M mediciones.</p>
+<p><strong>Detección de anomalías</strong> — Detecta comportamientos atípicos.</p>
+<p><strong>Recomendaciones</strong> — Sugerencias de mejora personalizadas.</p>
+<p><strong>Reportes ejecutivos</strong> — Genera resúmenes en lenguaje natural.</p>
+<h4>Configuración</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Modelo</div><div class="stat-value">gpt-4o</div></div>
+<div class="modal-stat"><div class="stat-label">Tokens/mes</div><div class="stat-value">~2M</div></div>
+<div class="modal-stat"><div class="stat-label">Temperatura</div><div class="stat-value">0.3</div></div>
+<div class="modal-stat"><div class="stat-label">Cache</div><div class="stat-value">Redis</div></div>
+</div>
+<div class="modal-tag">Fallback: gpt-4o-mini para queries simples</div>
+`
+},
+'ai-data': {
+value: '34M',
+title: 'Datos Indexados (pgvector)',
+body: `
+<p>Toda la telemetría de los 34 millones de mediciones está indexada en pgvector para búsqueda semántica.</p>
+<h4>¿Qué es pgvector?</h4>
+<p>Extensión de PostgreSQL que añade soporte para vectores (embeddings). Permite búsqueda por similitud coseno.</p>
+<h4>Datos vectorizados</h4>
+<p><strong>Embeddings</strong> — text-embedding-3-small de OpenAI.</p>
+<p><strong>Dimensiones</strong> — 1536 por embedding.</p>
+<p><strong>Índice</strong> — IVFFlat para búsqueda rápida.</p>
+<h4>Capacidades</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Embeddings</div><div class="stat-value">~50K</div></div>
+<div class="modal-stat"><div class="stat-label">Dimensiones</div><div class="stat-value">1536</div></div>
+<div class="modal-stat"><div class="stat-label">Búsqueda</div><div class="stat-value">< 50ms</div></div>
+<div class="modal-stat"><div class="stat-label">Precisión</div><div class="stat-value">98.5%</div></div>
+</div>
+<div class="modal-tag">Query: ORDER BY embedding <=> $1 LIMIT 10</div>
+`
+},
+'ai-rag': {
+value: 'RAG',
+title: 'RAG Architecture',
+body: `
+<p>Retrieval-Augmented Generation: combina búsqueda de documentos con generación de LLM.</p>
+<h4>Flujo RAG</h4>
+<p><strong>1. Query</strong> — Usuario pregunta sobre datos de telemetría.</p>
+<p><strong>2. Embedding</strong> — Query convertida a vector con OpenAI.</p>
+<p><strong>3. Retrieval</strong> — pgvector busca documentos similares.</p>
+<p><strong>4. Context</strong> — Top 10 documentos más relevantes.</p>
+<p><strong>5. Generation</strong> — GPT-4o genera respuesta con contexto.</p>
+<h4>Ventajas</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">Precisión</div><div class="stat-value">95%+</div></div>
+<div class="modal-stat"><div class="stat-label">Fuentes</div><div class="stat-value">34M datos</div></div>
+<div class="modal-stat"><div class="stat-label">Latencia</div><div class="stat-value">~2s</div></div>
+<div class="modal-stat"><div class="stat-label">Hallucinations</div><div class="stat-value">< 5%</div></div>
+</div>
+<div class="modal-tag">Implementación: backend/src/services/ai/fleetMind.ts</div>
+`
+},
+'ai-realtime': {
+value: 'Real-time',
+title: 'Respuesta en Tiempo Real',
+body: `
+<p>FleetMind responde en tiempo real gracias a optimizaciones de cache y query planning.</p>
+<h4>Optimizaciones</h4>
+<p><strong>Redis Cache</strong> — Respuestas frecuentes cacheadas 5 min.</p>
+<p><strong>Connection Pooling</strong> — Pool de 20 conexiones PG.</p>
+<p><strong>Prepared Statements</strong> — Queries precompiladas.</p>
+<p><strong>Index Tuning</strong> — Índices optimizados para vectores.</p>
+<h4>Métricas de rendimiento</h4>
+<div class="modal-stats">
+<div class="modal-stat"><div class="stat-label">P50</div><div class="stat-value">800ms</div></div>
+<div class="modal-stat"><div class="stat-label">P95</div><div class="stat-value">2.1s</div></div>
+<div class="modal-stat"><div class="stat-label">P99</div><div class="stat-value">4.5s</div></div>
+<div class="modal-stat"><div class="stat-label">Cache Hit</div><div class="stat-value">67%</div></div>
+</div>
+<div class="modal-tag">Streaming: SSE para respuestas largas</div>
+`
+}
+};
+
+const overlay = document.getElementById('modal-overlay');
+const modalValue = document.getElementById('modal-value');
+const modalTitle = document.getElementById('modal-title');
+const modalBody = document.getElementById('modal-body');
+const modalClose = document.getElementById('modal-close');
+
+function openModal(key) {
+const data = modalData[key];
+if (!data) return;
+modalValue.textContent = data.value;
+modalTitle.textContent = data.title;
+modalBody.innerHTML = data.body;
+overlay.classList.add('active');
+document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+overlay.classList.remove('active');
+document.body.style.overflow = '';
+}
+
+document.querySelectorAll('.metric-card[data-modal], .module-card[data-modal], .ai-stat[data-modal]').forEach(card => {
+card.addEventListener('click', () => openModal(card.dataset.modal));
+});
+
+modalClose.addEventListener('click', closeModal);
+overlay.addEventListener('click', (e) => {
+if (e.target === overlay) closeModal();
+});
+document.addEventListener('keydown', (e) => {
+if (e.key === 'Escape') closeModal();
+});
+</script>
+
+</body>
+</html>

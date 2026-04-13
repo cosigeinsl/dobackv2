@@ -128,16 +128,30 @@ async function queryStabilityAggregation(
               ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
               : Prisma.empty;
 
+    // FIX: Agrupar por severity primero, luego sumar los tipos
+    // Esto evita double-counting cuando un evento tiene múltiples tipos
     const rows = await prisma.$queryRaw<StabilityRow[]>(Prisma.sql`
-        SELECT v.id AS vehicle_id, se.type AS stability_event_type, COUNT(se.id)::bigint AS count
-        FROM "Vehicle" v
-        LEFT JOIN "Session" s ON s."vehicleId" = v.id
-        LEFT JOIN stability_events se ON se.session_id = s.id
-          AND se.timestamp >= ${fromDate}::timestamptz
-          AND se.timestamp < ${toDate}::timestamptz
-          ${severityClause}
-        WHERE v."organizationId" = ${organizationId}
-        GROUP BY v.id, se.type
+        WITH stability_with_severity AS (
+            SELECT 
+                v.id AS vehicle_id, 
+                COALESCE(se.severity, 'LEVE') AS severity,
+                se.type AS stability_event_type,
+                se.id as event_id
+            FROM "Vehicle" v
+            INNER JOIN "Session" s ON s."vehicleId" = v.id
+            INNER JOIN stability_events se ON se.session_id = s.id
+              AND se.timestamp >= ${fromDate}::timestamptz
+              AND se.timestamp < ${toDate}::timestamptz
+            WHERE v."organizationId" = ${organizationId}
+              ${severityClause}
+        )
+        SELECT 
+            vehicle_id, 
+            severity AS stability_event_type, 
+            COUNT(*)::bigint AS count
+        FROM stability_with_severity
+        GROUP BY vehicle_id, severity
+        ORDER BY vehicle_id, severity
     `);
     return rows;
 }

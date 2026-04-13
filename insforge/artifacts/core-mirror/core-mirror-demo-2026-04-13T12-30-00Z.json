@@ -1,0 +1,149 @@
+{
+  "exportedAt": "2026-04-13T12:30:00.000Z",
+  "counts": {
+    "organizations": 1,
+    "users": 2,
+    "vehicles": 3,
+    "sessions": 5,
+    "events": 10,
+    "alerts": 2
+  },
+  "organizations": [
+    {
+      "id": "org-demo-001",
+      "name": "Demo Organization",
+      "viewMode": "STANDARD",
+      "anonymize": false,
+      "sourceUpdatedAt": "2026-04-13T12:00:00.000Z"
+    }
+  ],
+  "users": [
+    {
+      "id": "user-demo-001",
+      "organizationId": "org-demo-001",
+      "email": "u***@labs.local",
+      "displayName": "U***",
+      "role": "ADMIN",
+      "status": "ACTIVE",
+      "sourceUpdatedAt": "2026-04-13T12:00:00.000Z"
+    },
+    {
+      "id": "user-demo-002",
+      "organizationId": "org-demo-001",
+      "email": "a***@labs.local",
+      "displayName": "A***",
+      "role": "VIEWER",
+      "status": "ACTIVE",
+      "sourceUpdatedAt": "2026-04-13T12:00:00.000Z"
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "veh-demo-001",
+      "organizationId": "org-demo-001",
+      "userId": "user-demo-001",
+      "name": "Demo Vehicle 1",
+      "identifier": "DEMO001",
+      "licensePlate": "DEM-001",
+      "type": "TRUCK",
+      "status": "ACTIVE",
+      "active": true,
+      "mirrored_at": "2026-04-13T12:00:00.000Z",
+      "metadata": {}
+    },
+    {
+      "id": "veh-demo-002",
+      "organizationId": "org-demo-001",
+      "userId": "user-demo-002",
+      "name": "Demo Vehicle 2",
+      "identifier": "DEMO002",
+      "licensePlate": "DEM-002",
+      "type": "CAR",
+      "status": "ACTIVE",
+      "active": true,
+      "mirrored_at": "2026-04-13T12:00:00.000Z",
+      "metadata": {}
+    },
+    {
+      "id": "veh-demo-003",
+      "organizationId": "org-demo-001",
+      "userId": null,
+      "name": "Demo Vehicle 3",
+      "identifier": "DEMO003",
+      "licensePlate": "DEM-003",
+      "type": "VAN",
+      "status": "MAINTENANCE",
+      "active": false,
+      "mirrored_at": "2026-04-13T12:00:00.000Z",
+      "metadata": {}
+    }
+  ],
+  "sessions": [
+    {
+      "id": "sess-demo-001",
+      "organizationId": "org-demo-001",
+      "vehicleId": "veh-demo-001",
+      "userId": "user-demo-001",
+      "startTime": "2026-04-12T08:00:00.000Z",
+      "endTime": "2026-04-12T10:30:00.000Z",
+      "status": "COMPLETED",
+      "type": "ROUTINE",
+      "source": "FILE_UPLOAD",
+      "mirrored_at": "2026-04-13T12:00:00.000Z",
+      "metadata": {}
+    },
+    {
+      "id": "sess-demo-002",
+      "organizationId": "org-demo-001",
+      "vehicleId": "veh-demo-002",
+      "userId": "user-demo-002",
+      "startTime": "2026-04-12T09:15:00.000Z",
+      "endTime": "2026-04-12T11:45:00.000Z",
+      "status": "COMPLETED",
+      "type": "ROUTINE",
+      "source": "FILE_UPLOAD",
+      "mirrored_at": "2026-04-13T12:00:00.000Z",
+      "metadata": {}
+    }
+  ],
+  "events": [
+    {
+      "id": "event-demo-001",
+      "organizationId": "org-demo-001",
+      "type": "ACCELERATION_EVENT",
+      "status": "PROCESSED",
+      "eventTimestamp": "2026-04-12T08:15:22.000Z",
+      "source": "GPS_PROCESSING",
+      "confidence": 0.95,
+      "data": { "maxAcceleration": 2.3, "durationMs": 1200 },
+      "displayData": { "maxAcceleration": 2.3, "unit": "g" }
+    },
+    {
+      "id": "event-demo-002",
+      "organizationId": "org-demo-001",
+      "type": "BRAKING_EVENT",
+      "status": "PROCESSED",
+      "eventTimestamp": "2026-04-12T09:03:11.000Z",
+      "source": "CAN_PROCESSING",
+      "confidence": 0.88,
+      "data": { "maxDeceleration": 1.8, "durationMs": 800 },
+      "displayData": { "maxDeceleration": 1.8, "unit": "g" }
+    }
+  ],
+  "alerts": [
+    {
+      "id": "alert-demo-001",
+      "organizationId": "org-demo-001",
+      "vehicleId": "veh-demo-001",
+      "type": "SPEED_VIOLATION",
+      "severity": "MEDIUM",
+      "title": "Exceso de velocidad detectado",
+      "description": "Velocidad máxima superada en zona urbana",
+      "acknowledged": false,
+      "resolvedAt": null,
+      "metadata": { "zoneType": "URBAN", "limitKmh": 50, "measuredKmh": 65 },
+      "createdAt": "2026-04-12T08:16:00.000Z",
+      "mirrored_at": "2026-04-13T12:00:00.000Z"
+    }
+  ]
+}

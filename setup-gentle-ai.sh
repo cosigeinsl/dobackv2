@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ONE-COMMAND SETUP: Pull and apply my gentle-ai profiles to your repo
-# Usage: curl -fsSL https://github.com/your-company/dobackv2/raw/main/setup-gentle-ai.sh | bash
+# Usage: curl -fsSL https://github.com/hermoso92/dobackv2/raw/main/setup-gentle-ai.sh | bash
 
 set -euo pipefail
 
@@ -56,7 +56,7 @@ fi
 echo "✅ gentle-ai found or installed"
 
 # Clone the config repo into temp directory
-CONFIG_URL="https://github.com/your-company/dobackv2"
+CONFIG_URL="https://github.com/hermoso92/dobackv2"
 TEMP_DIR=$(mktemp -d)
 
 echo "📥 Pulling configs from $CONFIG_URL..."

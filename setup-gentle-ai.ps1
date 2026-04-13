@@ -1,9 +1,9 @@
 # ONE-COMMAND SETUP: PowerShell script to pull and apply gentle-ai profiles
-# Usage: irm https://github.com/your-company/dobackv2/raw/main/setup-gentle-ai.ps1 | iex
+# Usage: irm https://github.com/hermoso92/dobackv2/raw/main/setup-gentle-ai.ps1 | iex
 
 param(
     [Parameter()]
-    [string]$ConfigUrl = "https://github.com/your-company/dobackv2"
+    [string]$ConfigUrl = "https://github.com/hermoso92/dobackv2"
 )
 
 Write-Host "🚀 Setting up gentle-ai team profiles..." -ForegroundColor Green

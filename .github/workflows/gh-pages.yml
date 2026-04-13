@@ -71,9 +71,10 @@ jobs:
           find _deploy -type f | head -20
 
       - uses: actions/configure-pages@v5
-      - uses: peaceiris/actions-gh-pages@v4
+      - uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./_deploy
-          cname: hermoso92.github.io
-          force_orphan: false
+          path: _deploy/
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
