@@ -80,7 +80,7 @@ export class KPIEngine {
   /**
    * Calcula métricas agregadas de las sesiones
    */
-  private computeMetrics(sessions: any[]): KPIResult['metrics'] {
+  computeMetrics(sessions: any[]): KPIResult['metrics'] {
     let totalDistance = 0;
     let totalDrivingTime = 0;
     let maxSpeed = 0;
@@ -134,7 +134,7 @@ export class KPIEngine {
   /**
    * Calcula distancia total desde puntos GPS
    */
-  private calculateDistance(gpsPoints: any[]): number {
+  calculateDistance(gpsPoints: any[]): number {
     let distance = 0;
     for (let i = 1; i < gpsPoints.length; i++) {
       const prev = gpsPoints[i - 1];
@@ -150,7 +150,7 @@ export class KPIEngine {
   /**
    * Fórmula de Haversine para distancia entre dos puntos
    */
-  private haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
     const R = 6371000; // Earth radius in meters
     const dLat = this.toRad(lat2 - lat1);
     const dLon = this.toRad(lon2 - lon1);
@@ -161,14 +161,14 @@ export class KPIEngine {
     return R * c;
   }
 
-  private toRad(deg: number): number {
+  toRad(deg: number): number {
     return deg * (Math.PI / 180);
   }
 
   /**
    * Calcula eficiencia de combustible (estimación)
    */
-  private calculateFuelEfficiency(distance: number, timeMinutes: number): number {
+  calculateFuelEfficiency(distance: number, timeMinutes: number): number {
     if (distance === 0 || timeMinutes === 0) return 0;
     // Estimación: 30L/100km para camiones
     const fuelUsed = (distance / 100) * 30;
@@ -178,7 +178,7 @@ export class KPIEngine {
   /**
    * Calcula score de seguridad (0-100)
    */
-  private calculateSafetyScore(events: number, distance: number): number {
+  calculateSafetyScore(events: number, distance: number): number {
     if (distance === 0) return 100;
     const eventsPerKm = events / distance;
     // Base 100, penalty per event per km
@@ -189,7 +189,7 @@ export class KPIEngine {
   /**
    * Calcula score de estabilidad (0-100)
    */
-  private calculateStabilityScore(events: number, sessionCount: number): number {
+  calculateStabilityScore(events: number, sessionCount: number): number {
     if (sessionCount === 0) return 100;
     const eventsPerSession = events / sessionCount;
     // Base 100, penalty per event per session
