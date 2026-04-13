@@ -3,148 +3,496 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DobackSoft V3 — Enterprise Fleet Telemetry</title>
+<title>DobackSoft V3 — Enterprise Fleet Intelligence</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--p:#0ea5e9;--a:#22c55e;--d:#0f172a;--dd:#020617;--c:#1e293b;--t:#f1f5f9;--m:#94a3b8;--g:linear-gradient(135deg,#0ea5e9,#8b5cf6)}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--dd);color:var(--t);line-height:1.6}
-.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem;background:radial-gradient(ellipse at top,#0c4a6e 0%,var(--dd) 70%)}
-.badge{display:inline-flex;align-items:center;gap:.5rem;background:rgba(14,165,233,.15);border:1px solid rgba(14,165,233,.3);padding:.5rem 1rem;border-radius:9999px;font-size:.875rem;color:var(--p);margin-bottom:2rem}
-.badge::before{content:'';width:8px;height:8px;background:var(--a);border-radius:50%;animation:blink 2s infinite}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
-h1{font-size:clamp(2.5rem,6vw,5rem);font-weight:800;background:var(--g);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.5rem}
-.sub{font-size:clamp(1rem,2vw,1.5rem);color:var(--m);max-width:800px;margin-bottom:3rem}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto;padding:4rem 2rem}
-.mc{background:var(--c);border:1px solid rgba(255,255,255,.1);border-radius:1rem;padding:2rem;text-align:center;transition:all .3s}
-.mc:hover{transform:translateY(-5px);border-color:var(--p);box-shadow:0 20px 40px rgba(14,165,233,.2)}
-.mv{font-size:2.5rem;font-weight:800;background:var(--g);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:.5rem}
-.ml{color:var(--m);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
-.features{padding:6rem 2rem;background:var(--dark,#0f172a)}
-.st{text-align:center;font-size:2rem;font-weight:700;margin-bottom:1rem}
-.ss{text-align:center;color:var(--m);margin-bottom:3rem}
-.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
-.fc{background:var(--c);border:1px solid rgba(255,255,255,.05);border-radius:1rem;padding:1.5rem;transition:all .3s}
-.fc:hover{background:#334155;transform:translateY(-3px)}
-.fi{font-size:2rem;margin-bottom:1rem}
-.ft{font-size:1.1rem;font-weight:600;margin-bottom:.5rem}
-.fd{color:var(--m);font-size:.85rem}
-.ai{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark,#0f172a) 0%,var(--dd) 100%)}
-.aic{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
-@media(max-width:768px){.aic{grid-template-columns:1fr}}
-.ais{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:2rem}
-.ais>div{background:rgba(14,165,233,.1);border:1px solid rgba(14,165,233,.2);border-radius:.75rem;padding:1rem;text-align:center}
-.ais strong{font-size:1.3rem;display:block;color:var(--p)}
-.ais small{font-size:.7rem;color:var(--m)}
-.aiv{background:var(--c);border:1px solid rgba(255,255,255,.1);border-radius:1rem;padding:2rem;font-family:Monaco,monospace;font-size:.8rem;line-height:1.8;white-space:pre-wrap}
-.cc{color:#6b7280}.ck{color:#c084fc}.cs{color:#22c55e}.cn{color:#f59e0b}
-.stack{padding:6rem 2rem;background:var(--dark,#0f172a)}
-.sg{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;max-width:1000px;margin:0 auto}
-.stag{background:var(--c);border:1px solid rgba(255,255,255,.1);padding:.6rem 1.2rem;border-radius:9999px;font-size:.85rem;transition:all .3s}
-.stag:hover{background:var(--p);border-color:var(--p)}
-.cta{padding:6rem 2rem;text-align:center;background:radial-gradient(ellipse at bottom,#0c4a6e 0%,var(--dd) 70%)}
-.cta h2{font-size:2.5rem;margin-bottom:1.5rem}
-.btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
-.btn{padding:1rem 2rem;border-radius:.5rem;font-size:1rem;font-weight:600;text-decoration:none;transition:all .3s;cursor:pointer}
-.bp{background:var(--g);color:white;border:none}
-.bp:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(14,165,233,.4)}
-.bs{background:transparent;color:var(--t);border:2px solid rgba(255,255,255,.2)}
-.bs:hover{border-color:var(--p);color:var(--p)}
-footer{padding:2rem;text-align:center;color:var(--m);font-size:.875rem;border-top:1px solid rgba(255,255,255,.05)}
+:root{
+  --primary:#0ea5e9;--accent:#8b5cf6;--success:#22c55e;--warning:#f59e0b;
+  --dark:#020617;--card:#0f172a;--border:rgba(255,255,255,0.08);
+  --gradient:linear-gradient(135deg,#0ea5e9,#8b5cf6);
+  --gradient2:linear-gradient(135deg,#22c55e,#0ea5e9);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--dark);color:#f1f5f9;line-height:1.6;overflow-x:hidden}
+
+/* ═══ HERO ═══ */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%,rgba(14,165,233,0.15),transparent 50%),radial-gradient(ellipse at 70% 80%,rgba(139,92,246,0.1),transparent 50%);animation:aurora 20s ease-in-out infinite}
+@keyframes aurora{0%,100%{transform:rotate(0deg)}50%{transform:rotate(180deg)}}
+.hero-content{position:relative;z-index:1;max-width:900px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);padding:8px 20px;border-radius:999px;font-size:0.85rem;color:#22c55e;font-weight:500;margin-bottom:2rem;letter-spacing:0.05em}
+.badge .dot{width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.2)}}
+h1{font-size:clamp(2.5rem,7vw,5.5rem);font-weight:800;line-height:1.1;margin-bottom:1.5rem;letter-spacing:-0.02em}
+h1 .gradient{background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h1 .gradient2{background:var(--gradient2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.subtitle{font-size:clamp(1rem,2vw,1.3rem);color:#94a3b8;max-width:700px;margin:0 auto 3rem}
+.hero-stats{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap;margin-bottom:3rem}
+.hero-stat{text-align:center}
+.hero-stat .number{font-size:2rem;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-stat .label{font-size:0.75rem;color:#64748b;text-transform:uppercase;letter-spacing:0.1em;margin-top:4px}
+.cta-buttons{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.btn{padding:14px 28px;border-radius:10px;font-size:0.95rem;font-weight:600;text-decoration:none;transition:all 0.3s;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:var(--gradient);color:white;border:none}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 40px rgba(14,165,233,0.4)}
+.btn-secondary{background:transparent;color:#e2e8f0;border:1px solid rgba(255,255,255,0.15)}
+.btn-secondary:hover{border-color:var(--primary);color:var(--primary)}
+
+/* ═══ METRICS GRID ═══ */
+.metrics-section{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark) 0%,#0c1222 100%)}
+.section-header{text-align:center;margin-bottom:4rem}
+.section-header h2{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:700;margin-bottom:1rem}
+.section-header p{color:#94a3b8;font-size:1.1rem;max-width:600px;margin:0 auto}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
+.metric-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;text-align:center;transition:all 0.4s;position:relative;overflow:hidden}
+.metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--gradient);transform:scaleX(0);transition:transform 0.4s}
+.metric-card:hover{transform:translateY(-8px);border-color:rgba(14,165,233,0.3);box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.metric-card:hover::before{transform:scaleX(1)}
+.metric-value{font-size:2.5rem;font-weight:800;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.5rem}
+.metric-label{color:#94a3b8;font-size:0.85rem;font-weight:500}
+.metric-detail{font-size:0.7rem;color:#475569;margin-top:8px}
+
+/* ═══ AI SECTION ═══ */
+.ai-section{padding:8rem 2rem;background:linear-gradient(180deg,#0c1222 0%,var(--dark) 100%)}
+.ai-container{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+@media(max-width:900px){.ai-container{grid-template-columns:1fr}}
+.ai-content h2{font-size:2.5rem;font-weight:700;margin-bottom:1rem}
+.ai-content p{color:#94a3b8;font-size:1.05rem;margin-bottom:2rem;line-height:1.8}
+.ai-stats{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ai-stat{background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.15);border-radius:12px;padding:1.2rem;text-align:center}
+.ai-stat .value{font-size:1.5rem;font-weight:700;color:#0ea5e9}
+.ai-stat .label{font-size:0.75rem;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-top:4px}
+.ai-visual{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;font-family:'JetBrains Mono',Monaco,monospace;font-size:0.85rem;line-height:2;white-space:pre-wrap;position:relative;overflow:hidden}
+.ai-visual::before{content:'FleetMind AI Engine';position:absolute;top:0;left:0;right:0;background:rgba(14,165,233,0.1);padding:8px 16px;font-size:0.75rem;color:#64748b;border-bottom:1px solid var(--border)}
+.ai-visual{padding-top:3rem}
+.cm{color:#4a5568}.ck{color:#a78bfa}.cs{color:#34d399}.cn{color:#fbbf24}.cf{color:#60a5fa}
+
+/* ═══ MODULES ═══ */
+.modules-section{padding:6rem 2rem;background:var(--dark)}
+.modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;max-width:1200px;margin:0 auto}
+.module-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;transition:all 0.3s;cursor:default}
+.module-card:hover{border-color:rgba(14,165,233,0.3);transform:translateY(-4px);box-shadow:0 15px 40px rgba(0,0,0,0.2)}
+.module-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:1rem}
+.module-icon.blue{background:rgba(14,165,233,0.1)}
+.module-icon.purple{background:rgba(139,92,246,0.1)}
+.module-icon.green{background:rgba(34,197,94,0.1)}
+.module-icon.orange{background:rgba(251,191,36,0.1)}
+.module-card h3{font-size:1.1rem;font-weight:600;margin-bottom:0.5rem}
+.module-card p{color:#94a3b8;font-size:0.85rem;line-height:1.6}
+.module-tag{display:inline-block;background:rgba(255,255,255,0.05);border:1px solid var(--border);padding:2px 10px;border-radius:999px;font-size:0.7rem;color:#64748b;margin-top:10px}
+
+/* ═══ ARCHITECTURE ═══ */
+.arch-section{padding:6rem 2rem;background:linear-gradient(180deg,var(--dark) 0%,#0c1222 100%)}
+.arch-diagram{max-width:900px;margin:3rem auto 0;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;font-family:'JetBrains Mono',Monaco,monospace;font-size:0.8rem;line-height:1.8;white-space:pre;overflow-x:auto;color:#94a3b8}
+
+/* ═══ STACK ═══ */
+.stack-section{padding:6rem 2rem;background:#0c1222}
+.stack-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:1000px;margin:2rem auto 0}
+.stack-tag{background:var(--card);border:1px solid var(--border);padding:10px 20px;border-radius:999px;font-size:0.85rem;color:#cbd5e1;transition:all 0.3s;cursor:default}
+.stack-tag:hover{background:var(--primary);color:white;border-color:var(--primary);transform:scale(1.05)}
+.stack-tag.highlight{border-color:rgba(14,165,233,0.3);color:var(--primary)}
+
+/* ═══ TIMELINE ═══ */
+.timeline-section{padding:6rem 2rem;background:var(--dark)}
+.timeline{max-width:800px;margin:3rem auto 0;position:relative}
+.timeline::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--primary),var(--accent),var(--success));transform:translateX(-50%)}
+@media(max-width:768px){.timeline::before{left:20px}}
+.timeline-item{display:flex;gap:2rem;margin-bottom:3rem;position:relative}
+.timeline-item:nth-child(odd){flex-direction:row-reverse}
+@media(max-width:768px){.timeline-item,.timeline-item:nth-child(odd){flex-direction:row;padding-left:50px}}
+.timeline-dot{width:16px;height:16px;border-radius:50%;background:var(--primary);border:3px solid var(--dark);position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:1}
+@media(max-width:768px){.timeline-dot{left:20px}}
+.timeline-content{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;max-width:calc(50% - 2rem)}
+@media(max-width:768px){.timeline-content{max-width:100%}}
+.timeline-date{font-size:0.75rem;color:var(--primary);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem}
+.timeline-content h4{font-size:1rem;font-weight:600;margin-bottom:0.5rem}
+.timeline-content p{font-size:0.85rem;color:#94a3b8}
+
+/* ═══ TEAM ═══ */
+.team-section{padding:6rem 2rem;background:#0c1222}
+.team-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:2rem;max-width:800px;margin:2rem auto 0}
+.team-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;text-align:center;width:220px;transition:all 0.3s}
+.team-card:hover{transform:translateY(-5px);border-color:rgba(139,92,246,0.3)}
+.team-avatar{width:80px;height:80px;border-radius:50%;background:var(--gradient);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 1rem;color:white;font-weight:700}
+.team-card h4{font-size:1rem;font-weight:600;margin-bottom:0.3rem}
+.team-card .role{font-size:0.8rem;color:var(--primary);font-weight:500}
+.team-card .desc{font-size:0.75rem;color:#64748b;margin-top:0.5rem}
+
+/* ═══ FINAL CTA ═══ */
+.final-cta{padding:8rem 2rem;text-align:center;background:radial-gradient(ellipse at center bottom,rgba(14,165,233,0.15),var(--dark) 70%)}
+.final-cta h2{font-size:clamp(2rem,5vw,3.5rem);font-weight:800;margin-bottom:1rem}
+.final-cta p{color:#94a3b8;font-size:1.1rem;margin-bottom:2.5rem}
+
+/* ═══ FOOTER ═══ */
+footer{padding:3rem 2rem;text-align:center;border-top:1px solid var(--border);background:var(--dark)}
+footer p{color:#475569;font-size:0.85rem}
+footer .highlight{color:#94a3b8}
+
+/* ═══ ANIMATIONS ═══ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.animate{animation:fadeUp 0.8s ease-out forwards}
+.delay-1{animation-delay:0.1s}.delay-2{animation-delay:0.2s}.delay-3{animation-delay:0.3s}.delay-4{animation-delay:0.4s}
+
+/* ═══ COUNTER ANIMATION ═══ */
+.counter{display:inline-block}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
+
+<!-- ═══════════════ HERO ═══════════════ -->
 <section class="hero">
-<div class="badge">EN PRODUCCIÓN — COMUNIDAD DE MADRID</div>
-<h1>DobackSoft V3</h1>
-<p class="sub">Plataforma enterprise de telemetría vehicular con IA.<br>34M+ mediciones · 1,355 sesiones · 8 vehículos activos 24/7</p>
-<div class="btns">
-<a href="https://github.com/hermoso92/dobackv2" class="btn bp" target="_blank">GitHub</a>
-<a href="https://doback.atlassian.net" class="btn bs" target="_blank">Jira</a>
+<div class="hero-content">
+<div class="badge"><span class="dot"></span> PRODUCCIÓN ACTIVA — COMUNIDAD DE MADRID</div>
+<h1><span class="gradient">DobackSoft</span> V3</h1>
+<p class="subtitle">Plataforma enterprise de telemetría vehicular con IA integrada.<br>En producción desde Octubre 2025 — Bomberos C. de Madrid</p>
+<div class="hero-stats">
+<div class="hero-stat"><div class="number">34.1M</div><div class="label">Mediciones</div></div>
+<div class="hero-stat"><div class="number">803</div><div class="label">Endpoints</div></div>
+<div class="hero-stat"><div class="number">15</div><div class="label">Módulos</div></div>
+<div class="hero-stat"><div class="number">580K</div><div class="label">Líneas Código</div></div>
+</div>
+<div class="cta-buttons">
+<a href="https://github.com/hermoso92/dobackv2" class="btn btn-primary" target="_blank">Ver en GitHub →</a>
+<a href="https://doback.atlassian.net" class="btn btn-secondary" target="_blank">Jira Board</a>
+</div>
 </div>
 </section>
 
-<section class="metrics">
-<div class="mc"><div class="mv">34.1M</div><div class="ml">Mediciones Estabilidad</div></div>
-<div class="mc"><div class="mv">1,355</div><div class="ml">Sesiones Conducción</div></div>
-<div class="mc"><div class="mv">7,908</div><div class="ml">Eventos Detectados</div></div>
-<div class="mc"><div class="mv">22,036</div><div class="ml">Violaciones Velocidad</div></div>
-<div class="mc"><div class="mv">385K</div><div class="ml">Vías Mapeadas OSM</div></div>
-<div class="mc"><div class="mv">803</div><div class="ml">Endpoints API</div></div>
+<!-- ═══════════════ KEY METRICS ═══════════════ -->
+<section class="metrics-section">
+<div class="section-header">
+<h2>Métricas en <span class="gradient">Producción</span></h2>
+<p>Datos reales de la flota de Bomberos de la Comunidad de Madrid</p>
+</div>
+<div class="metrics-grid">
+<div class="metric-card">
+<div class="metric-value">34.1M</div>
+<div class="metric-label">Mediciones Estabilidad</div>
+<div class="metric-detail">Roll, Pitch, Yaw por segundo</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">1,355</div>
+<div class="metric-label">Sesiones Conducción</div>
+<div class="metric-detail">GPS + CAN + Eventos</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">7,908</div>
+<div class="metric-label">Eventos Detectados</div>
+<div class="metric-detail">Bruscos, frenadas, curvas</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">22,036</div>
+<div class="metric-label">Violaciones Velocidad</div>
+<div class="metric-detail">Limites OSM + Valhalla</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">385K</div>
+<div class="metric-label">Vías Mapeadas</div>
+<div class="metric-detail">OpenStreetMap + Valhalla</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">803</div>
+<div class="metric-label">Endpoints API</div>
+<div class="metric-detail">REST + WebSocket + PDF</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">8</div>
+<div class="metric-label">Vehículos Activos</div>
+<div class="metric-detail">24/7 telemetría</div>
+</div>
+<div class="metric-card">
+<div class="metric-value">855</div>
+<div class="metric-label">Commits</div>
+<div class="metric-detail">3,633 archivos</div>
+</div>
+</div>
 </section>
 
-<section class="ai">
-<div class="aic">
-<div>
-<h2 style="font-size:2rem;margin-bottom:1rem">FleetMind AI</h2>
-<p style="color:var(--m);margin-bottom:1rem">Copiloto inteligente con RAG integrado con OpenAI GPT-4o. Analiza patrones, detecta anomalías y genera insights de 34M mediciones.</p>
-<div class="ais">
-<div><strong>GPT-4o</strong><small>Modelo LLM</small></div>
-<div><strong>34M</strong><small>Datos Indexados</small></div>
-<div><strong>RAG</strong><small>Arquitectura</small></div>
-<div><strong>Real-time</strong><small>Respuesta</small></div>
+<!-- ═══════════════ AI SECTION ═══════════════ -->
+<section class="ai-section">
+<div class="ai-container">
+<div class="ai-content">
+<h2>FleetMind <span class="gradient">AI</span></h2>
+<p>Copiloto inteligente con RAG integrado con OpenAI GPT-4o. Analiza patrones de conducción, detecta anomalías y genera insights ejecutivos sobre 34 millones de mediciones de estabilidad.</p>
+<div class="ai-stats">
+<div class="ai-stat"><div class="value">GPT-4o</div><div class="label">Modelo LLM</div></div>
+<div class="ai-stat"><div class="value">34M</div><div class="label">Datos Indexados</div></div>
+<div class="ai-stat"><div class="value">RAG</div><div class="label">Arquitectura</div></div>
+<div class="ai-stat"><div class="value">Real-time</div><div class="label">Respuesta</div></div>
 </div>
 </div>
-<div class="aiv"><span class="cc">// FleetMind: PatternDetectionEngine</span>
+<div class="ai-visual">
+<span class="cm">// FleetMind: PatternDetectionEngine</span>
 <span class="ck">const</span> engine = <span class="ck">new</span> PatternDetectionEngine({
   model: <span class="cs">"gpt-4o"</span>,
   embeddings: <span class="cs">"text-embedding-3-small"</span>,
+  vectorStore: <span class="cs">"pgvector"</span>,
   threshold: <span class="cn">0.85</span>
 });
 
-<span class="cc">// Analizar 34.1M mediciones</span>
-<span class="ck">const</span> patterns = <span class="ck">await</span> engine.analyze({
-  stability: <span class="cn">34100000</span>,
-  gps: <span class="cn">3200000</span>,
-  can: <span class="cn">480000</span>
+<span class="cm">// Analizar 34.1M mediciones</span>
+<span class="ck">const</span> insights = <span class="ck">await</span> engine.analyze({
+  stability: <span class="cn">34_100_000</span>,
+  gps: <span class="cn">3_200_000</span>,
+  can: <span class="cn">480_000</span>,
+  sessions: <span class="cn">1_355</span>
 });
 
-<span class="cc">// Resultado: 47 patrones detectados</span>
-console.log(patterns.insights);</div>
+<span class="cm">// Resultado</span>
+<span class="cn">{</span>
+  patterns: <span class="cn">47</span>,
+  anomalies: <span class="cn">12</span>,
+  riskScore: <span class="cs">"BAJO"</span>,
+  recommendations: <span class="cn">8</span>
+<span class="cn">}</span></div>
 </div>
 </section>
 
-<section class="features">
-<h2 class="st">15 Módulos en Producción</h2>
-<p class="ss">Plataforma completa desde ingesta hasta reportes ejecutivos</p>
-<div class="fg">
-<div class="fc"><div class="fi">📡</div><div class="ft">Pipeline de Ingesta</div><div class="fd">FTP → Parser → Validación → Sesiones. Batch automático.</div></div>
-<div class="fc"><div class="fi">🎯</div><div class="ft">Detección de Eventos</div><div class="fd">Algoritmo estabilidad con median filter y MIN_EPISODE_SAMPLES.</div></div>
-<div class="fc"><div class="fi">🗺️</div><div class="ft">Geofences PostGIS</div><div class="fd">Zonas con reglas entrada/salida. Spatial indexing sub-segundo.</div></div>
-<div class="fc"><div class="fi">⚡</div><div class="ft">Valhalla Map Matching</div><div class="fd">Correlación GPS con red OSM. 385K vías mapeadas.</div></div>
-<div class="fc"><div class="fi">📊</div><div class="ft">KPIs Avanzados</div><div class="fd">40+ métricas por vehículo/día. Rotativo interpolation.</div></div>
-<div class="fc"><div class="fi">📄</div><div class="ft">Reportes PDF</div><div class="fd">Exportación ejecutiva en 1 clic. Personalizable.</div></div>
-<div class="fc"><div class="fi">🔐</div><div class="ft">Multi-Tenant</div><div class="fd">RBAC ADMIN/MANAGER. JWT + CSRF + Zod validation.</div></div>
-<div class="fc"><div class="fi">🔴</div><div class="ft">Real-Time WebSocket</div><div class="fd">Command Center con datos en tiempo real.</div></div>
-<div class="fc"><div class="fi">🎓</div><div class="ft">Módulo Formación</div><div class="fd">Kiosk conductores con auth RFID, evaluaciones.</div></div>
+<!-- ═══════════════ MODULES ═══════════════ -->
+<section class="modules-section">
+<div class="section-header">
+<h2>15 Módulos en <span class="gradient2">Producción</span></h2>
+<p>Plataforma completa desde ingesta de datos hasta reportes ejecutivos</p>
+</div>
+<div class="modules-grid">
+<div class="module-card">
+<div class="module-icon blue">📡</div>
+<h3>Pipeline de Ingesta</h3>
+<p>FTP → Parser → Validación → Sesiones. Batch automático con BullMQ. Procesamiento de archivos CMADRID en background.</p>
+<span class="module-tag">BullMQ + Bull Board</span>
+</div>
+<div class="module-card">
+<div class="module-icon purple">🎯</div>
+<h3>Detección de Eventos</h3>
+<p>Algoritmo estabilidad con median filter y MIN_EPISODE_SAMPLES. Clasificación por severidad (Alta/Media/Baja).</p>
+<span class="module-tag">Algorithm</span>
+</div>
+<div class="module-card">
+<div class="module-icon green">🗺️</div>
+<h3>Geofences PostGIS</h3>
+<p>Zonas geográficas con reglas entrada/salida. Spatial indexing sub-segundo. Notificaciones automáticas.</p>
+<span class="module-tag">PostGIS</span>
+</div>
+<div class="module-card">
+<div class="module-icon orange">⚡</div>
+<h3>Valhalla Map Matching</h3>
+<p>Correlación GPS con red OSM. Límites de velocidad por vía. 385K vías mapeadas en España.</p>
+<span class="module-tag">Valhalla + OSM</span>
+</div>
+<div class="module-card">
+<div class="module-icon blue">📊</div>
+<h3>KPIs Avanzados</h3>
+<p>40+ métricas por vehículo/día. Rotativo interpolation. Exportable a PDF ejecutivo.</p>
+<span class="module-tag">40+ Métricas</span>
+</div>
+<div class="module-card">
+<div class="module-icon purple">📄</div>
+<h3>Reportes PDF</h3>
+<p>Exportación ejecutiva en 1 clic. Personalizable por organización. Incluye gráficas y mapas.</p>
+<span class="module-tag">PDF Export</span>
+</div>
+<div class="module-card">
+<div class="module-icon green">🔐</div>
+<h3>Multi-Tenant RBAC</h3>
+<p>ADMIN/MANAGER roles. JWT + CSRF + Zod validation. Aislamiento por organización.</p>
+<span class="module-tag">Security</span>
+</div>
+<div class="module-card">
+<div class="module-icon orange">🔴</div>
+<h3>Real-Time WebSocket</h3>
+<p>Command Center con datos en tiempo real. Socket.io + React Query. Telemetría live.</p>
+<span class="module-tag">Socket.io</span>
+</div>
+<div class="module-card">
+<div class="module-icon blue">🎓</div>
+<h3>Módulo Formación</h3>
+<p>Kiosk conductores con auth RFID, evaluaciones, entrenamiento. Modo desarrollo con OTP fallback.</p>
+<span class="module-tag">Training Module</span>
+</div>
+<div class="module-card">
+<div class="module-icon purple">📈</div>
+<h3>Dashboard Unificado</h3>
+<p>Vista consolidada de flota. Filtros por vehículo, fecha, conductor. Responsive design.</p>
+<span class="module-tag">React + Zustand</span>
+</div>
+<div class="module-card">
+<div class="module-icon green">🗂️</div>
+<h3>Administración</h3>
+<p>Gestión parques, vehículos, geocercas, usuarios. Admin panel completo en 1 página con tabs.</p>
+<span class="module-tag">Admin Panel</span>
+</div>
+<div class="module-card">
+<div class="module-icon orange">🔍</div>
+<h3>Observabilidad</h3>
+<p>Health checks, métricas sistema, logs estructurados. Monitoreo de infraestructura.</p>
+<span class="module-tag">Monitoring</span>
+</div>
 </div>
 </section>
 
-<section class="stack">
-<h2 class="st">Stack Tecnológico</h2>
-<p class="ss">Tecnologías de producción</p>
-<div class="sg">
-<span class="stag">Node.js 20</span><span class="stag">Express 4</span><span class="stag">TypeScript 5.8</span>
-<span class="stag">React 18</span><span class="stag">Vite 6</span><span class="stag">PostgreSQL 17</span>
-<span class="stag">PostGIS</span><span class="stag">Redis 7</span><span class="stag">Prisma 6</span>
-<span class="stag">Docker</span><span class="stag">BullMQ</span><span class="stag">OpenAI GPT-4o</span>
-<span class="stag">Valhalla</span><span class="stag">Leaflet</span><span class="stag">Tailwind CSS</span>
-<span class="stag">Zustand</span><span class="stag">React Query</span><span class="stag">Zod</span>
-<span class="stag">Socket.io</span><span class="stag">GitHub Actions</span>
+<!-- ═══════════════ ARCHITECTURE ═══════════════ -->
+<section class="arch-section">
+<div class="section-header">
+<h2>Arquitectura <span class="gradient">Técnica</span></h2>
+<p>Sistema multi-tier con separación clara de responsabilidades</p>
+</div>
+<div class="arch-diagram">
+┌─────────────────────────────────────────────────────────────────────┐
+│                     DOBACKSOFT V3 — ARQUITECTURA                   │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐             │
+│  │   REACT 18  │    │  VITE 6     │    │  TAILWIND   │             │
+│  │   ZUSTAND   │    │  TYPESCRIPT │    │  REACT QUERY│             │
+│  └──────┬──────┘    └──────┬──────┘    └──────┬──────┘             │
+│         │                  │                  │                     │
+│         └──────────────────┼──────────────────┘                     │
+│                            │ HTTP/WS                               │
+│                    ┌───────▼───────┐                                │
+│                    │   EXPRESS 4   │                                │
+│                    │   TYPESCRIPT  │                                │
+│                    └───────┬───────┘                                │
+│                            │                                        │
+│           ┌────────────────┼────────────────┐                       │
+│           │                │                │                       │
+│    ┌──────▼──────┐  ┌──────▼──────┐  ┌──────▼──────┐              │
+│    │   PRISMA    │  │   REDIS 7   │  │   BULLMQ    │              │
+│    │ POSTGRESQL  │  │   CACHE     │  │   QUEUES    │              │
+│    │ POSTGIS     │  │   SESSION   │  │   JOBS      │              │
+│    └─────────────┘  └─────────────┘  └─────────────┘              │
+│                                                                     │
+│    ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
+│    │  VALHALLA   │  │ OPENAI API  │  │  MINIO/S3   │              │
+│    │ MAP MATCH   │  │ GPT-4o +    │  │  FILE       │              │
+│    │ OSM ROADS   │  │ EMBEDDINGS  │  │  STORAGE    │              │
+│    └─────────────┘  └─────────────┘  └─────────────┘              │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
 </div>
 </section>
 
-<section class="cta">
-<h2>Producción activa desde Octubre 2025</h2>
-<p style="color:var(--m);margin-bottom:2rem;font-size:1.1rem">Bomberos de la Comunidad de Madrid — 8 vehículos — 24/7</p>
-<div class="btns">
-<a href="https://github.com/hermoso92/dobackv2" class="btn bp" target="_blank">GitHub Repository</a>
-<a href="https://doback.atlassian.net" class="btn bs" target="_blank">Jira Board</a>
+<!-- ═══════════════ TECH STACK ═══════════════ -->
+<section class="stack-section">
+<div class="section-header">
+<h2>Stack <span class="gradient">Tecnológico</span></h2>
+<p>Tecnologías de producción — todo open-source</p>
+</div>
+<div class="stack-tags">
+<span class="stack-tag highlight">Node.js 20 LTS</span>
+<span class="stack-tag highlight">Express 4</span>
+<span class="stack-tag highlight">TypeScript 5.8</span>
+<span class="stack-tag">React 18</span>
+<span class="stack-tag">Vite 6</span>
+<span class="stack-tag highlight">PostgreSQL 17</span>
+<span class="stack-tag">PostGIS</span>
+<span class="stack-tag">pgvector</span>
+<span class="stack-tag">Redis 7</span>
+<span class="stack-tag highlight">Prisma 6</span>
+<span class="stack-tag">Docker</span>
+<span class="stack-tag">BullMQ</span>
+<span class="stack-tag">OpenAI GPT-4o</span>
+<span class="stack-tag">Valhalla</span>
+<span class="stack-tag">Leaflet</span>
+<span class="stack-tag">Tailwind CSS 4</span>
+<span class="stack-tag">Zustand 5</span>
+<span class="stack-tag">React Query</span>
+<span class="stack-tag">Zod 4</span>
+<span class="stack-tag">Socket.io</span>
+<span class="stack-tag">GitHub Actions</span>
 </div>
 </section>
 
+<!-- ═══════════════ TIMELINE ═══════════════ -->
+<section class="timeline-section">
+<div class="section-header">
+<h2>Timeline de <span class="gradient2">Desarrollo</span></h2>
+<p>Del concepto a producción en tiempo récord</p>
+</div>
+<div class="timeline">
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Enero 2025</div>
+<h4>Concepto y MVP</h4>
+<p>Primer commit. Arquitectura multi-tenant. Sistema de auth con JWT. Pipeline básico de ingesta CMADRID.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Marzo 2025</div>
+<h4>Core Pipeline</h4>
+<p>Parser CMADRID completo. Detección de eventos estabilidad. Procesamiento batch con BullMQ.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Junio 2025</div>
+<h4>Map Matching + KPIs</h4>
+<p>Integración Valhalla. Map matching GPS. 40+ KPIs por vehículo. Geofences PostGIS.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Septiembre 2025</div>
+<h4>IA Integration</h4>
+<p>FleetMind AI. OpenAI GPT-4o. RAG con pgvector. Análisis de patrones de conducción.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">Octubre 2025</div>
+<h4>Producción 🚀</h4>
+<p>Deploy Bomberos C. de Madrid. 8 vehículos activos. Telemetría 24/7. Real-time dashboard.</p>
+</div>
+</div>
+<div class="timeline-item">
+<div class="timeline-dot"></div>
+<div class="timeline-content">
+<div class="timeline-date">2026</div>
+<h4>Evolution</h4>
+<p>Training module. Reportes PDF. Administración unificado. Documentación Confluence. Jira workflow.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ TEAM ═══════════════ -->
+<section class="team-section">
+<div class="section-header">
+<h2>Equipo <span class="gradient">Core</span></h2>
+<p>Desarrollo y mantenimiento de la plataforma</p>
+</div>
+<div class="team-grid">
+<div class="team-card">
+<div class="team-avatar">AH</div>
+<h4>Antonio Hermoso</h4>
+<div class="role">Lead Developer & Architect</div>
+<div class="desc">Full-stack development, arquitectura, IA integration, DevOps</div>
+</div>
+</div>
+</section>
+
+<!-- ═══════════════ FINAL CTA ═══════════════ -->
+<section class="final-cta">
+<h2>Producción activa desde <span class="gradient">Octubre 2025</span></h2>
+<p>Bomberos de la Comunidad de Madrid — 8 vehículos — 24/7 telemetría — 34M+ mediciones</p>
+<div class="cta-buttons">
+<a href="https://github.com/hermoso92/dobackv2" class="btn btn-primary" target="_blank">GitHub Repository →</a>
+<a href="https://doback.atlassian.net" class="btn btn-secondary" target="_blank">Jira Board →</a>
+</div>
+</section>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
 <footer>
-<p>DobackSoft V3 — Built by Antonio Hermoso with AI assistance</p>
-<p style="margin-top:.5rem;opacity:.5">855 commits · 3,633 files · ~580K lines of code</p>
+<p>DobackSoft V3 — Built by <span class="highlight">Antonio Hermoso</span> with AI assistance</p>
+<p style="margin-top:8px">855 commits · 3,633 files · ~580K lines of code · 15 modules · 803 endpoints</p>
 </footer>
+
 </body>
 </html>
