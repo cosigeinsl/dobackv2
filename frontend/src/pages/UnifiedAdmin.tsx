@@ -91,6 +91,7 @@ interface User {
 interface Vehicle {
     id: string;
     name: string;
+    plate: string;
     type: 'BOMBA' | 'ESCALERA' | 'URGENCIA' | 'MANTENIMIENTO';
     status: 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE';
     department: string;
@@ -220,15 +221,16 @@ const UnifiedAdmin: React.FC = () => {
                 formacionHabilitada: o.formacionHabilitada ?? false
             }));
 
-            const mappedVehicles: Vehicle[] = (Array.isArray(vehiclesList) ? vehiclesList : []).map((v: { id?: string; name?: string; licensePlate?: string; model?: string; status?: string; type?: string; parkId?: string }) => ({
+            const mappedVehicles: Vehicle[] = (Array.isArray(vehiclesList) ? vehiclesList : []).map((v: { id?: string; name?: string; licensePlate?: string; model?: string; status?: string; type?: string; parkId?: string; createdAt?: string }) => ({
                 id: v.id ?? '',
                 name: v.name ?? '',
                 plate: v.licensePlate ?? '',
-                type: v.model ?? v.type ?? 'unknown',
-                status: (v.status === 'ACTIVE' ? 'active' : v.status === 'MAINTENANCE' ? 'maintenance' : 'inactive') as 'active' | 'inactive' | 'maintenance',
+                type: (v.type ?? 'MANTENIMIENTO') as 'BOMBA' | 'ESCALERA' | 'URGENCIA' | 'MANTENIMIENTO',
+                status: (v.status === 'ACTIVE' ? 'AVAILABLE' : v.status === 'MAINTENANCE' ? 'MAINTENANCE' : 'OFFLINE') as 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE',
                 department: v.parkId ?? '-',
-                lastLocation: '',
-                lastUpdate: ''
+                lastMaintenance: v.createdAt ?? new Date().toISOString(),
+                createdAt: v.createdAt ?? new Date().toISOString(),
+                licensePlate: v.licensePlate
             }));
 
             setUsers(mappedUsers);
@@ -615,292 +617,10 @@ const UnifiedAdmin: React.FC = () => {
                     </Tabs>
                 </Box>
 
-                {/* Pestaña: Usuarios */}
+                {/* Pestaña: Dashboard (Sistema) */}
                 <TabPanel value={activeTab} index={0}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-                        <Typography variant="h6">
-                            Gestión de Usuarios
-                        </Typography>
-                        <Stack direction="row" spacing={2}>
-                            <TextField
-                                size="small"
-                                placeholder="Buscar usuarios..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                InputProps={{
-                                    startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />
-                                }}
-                                sx={{ minWidth: 200 }}
-                            />
-                            <FormControl size="small" sx={{ minWidth: 120 }}>
-                                <InputLabel>Estado</InputLabel>
-                                <Select
-                                    value={statusFilter}
-                                    label="Estado"
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                >
-                                    <MenuItem value="ALL">Todos</MenuItem>
-                                    <MenuItem value="active">Activos</MenuItem>
-                                    <MenuItem value="inactive">Inactivos</MenuItem>
-                                    <MenuItem value="suspended">Suspendidos</MenuItem>
-                                </Select>
-                            </FormControl>
-                            <FormControl size="small" sx={{ minWidth: 120 }}>
-                                <InputLabel>Rol</InputLabel>
-                                <Select
-                                    value={roleFilter}
-                                    label="Rol"
-                                    onChange={(e) => setRoleFilter(e.target.value)}
-                                >
-                                    <MenuItem value="ALL">Todos</MenuItem>
-                                    <MenuItem value="ADMIN">Administrador</MenuItem>
-                                    <MenuItem value="MANAGER">Gestor</MenuItem>
-                                    <MenuItem value="OPERATOR">Operador</MenuItem>
-                                </Select>
-                            </FormControl>
-                            <Button
-                                variant="contained"
-                                startIcon={<AddIcon />}
-                                onClick={handleCreateUser}
-                            >
-                                Nuevo Usuario
-                            </Button>
-                        </Stack>
-                    </Stack>
-
-                    <TableContainer>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Usuario</TableCell>
-                                    <TableCell>Email</TableCell>
-                                    <TableCell>Rol</TableCell>
-                                    <TableCell>Departamento</TableCell>
-                                    <TableCell>Estado</TableCell>
-                                    <TableCell>Último Acceso</TableCell>
-                                    <TableCell align="center">Acciones</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {filteredUsers.map((user) => (
-                                    <TableRow key={user.id} hover>
-                                        <TableCell>
-                                            <Stack direction="row" alignItems="center" spacing={2}>
-                                                <Avatar sx={{ width: 32, height: 32 }}>
-                                                    {user.name.charAt(0)}
-                                                </Avatar>
-                                                <Typography variant="body2" fontWeight="medium">
-                                                    {user.name}
-                                                </Typography>
-                                            </Stack>
-                                        </TableCell>
-                                        <TableCell>{user.email}</TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={getRoleText(user.role)}
-                                                size="small"
-                                                color={user.role === 'ADMIN' ? 'error' : user.role === 'MANAGER' ? 'warning' : 'default'}
-                                            />
-                                        </TableCell>
-                                        <TableCell>{user.department}</TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={getStatusText(user.status)}
-                                                size="small"
-                                                color={getStatusColor(user.status)}
-                                            />
-                                        </TableCell>
-                                        <TableCell>{formatDate(user.lastLogin)}</TableCell>
-                                        <TableCell align="center">
-                                            <Stack direction="row" spacing={1} justifyContent="center">
-                                                <Tooltip title="Editar">
-                                                    <IconButton
-                                                        size="small"
-                                                        color="primary"
-                                                        onClick={() => handleEditUser(user)}
-                                                    >
-                                                        <EditIcon />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                <Tooltip title="Eliminar">
-                                                    <IconButton
-                                                        size="small"
-                                                        color="error"
-                                                        onClick={() => handleDeleteUser(user.id)}
-                                                    >
-                                                        <DeleteIcon />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            </Stack>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-
-                    <TablePagination
-                        rowsPerPageOptions={[5, 10, 25]}
-                        component="div"
-                        count={filteredUsers.length}
-                        rowsPerPage={rowsPerPage}
-                        page={page}
-                        onPageChange={(_, newPage) => setPage(newPage)}
-                        onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
-                        labelRowsPerPage="Filas por página:"
-                    />
-                </TabPanel>
-
-                {/* Pestaña: Vehículos */}
-                <TabPanel value={activeTab} index={1}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-                        <Typography variant="h6">
-                            Gestión de Vehículos
-                        </Typography>
-                        <Button
-                            variant="contained"
-                            startIcon={<AddIcon />}
-                            onClick={handleCreateVehicle}
-                        >
-                            Nuevo Vehículo
-                        </Button>
-                    </Stack>
-
-                    <TableContainer>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Vehículo</TableCell>
-                                    <TableCell>Tipo</TableCell>
-                                    <TableCell>Matrícula</TableCell>
-                                    <TableCell>Departamento</TableCell>
-                                    <TableCell>Estado</TableCell>
-                                    <TableCell>Último Mantenimiento</TableCell>
-                                    <TableCell align="center">Acciones</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {vehicles.map((vehicle) => (
-                                    <TableRow key={vehicle.id} hover>
-                                        <TableCell>
-                                            <Typography variant="body2" fontWeight="medium">
-                                                {vehicle.name}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={vehicle.type}
-                                                size="small"
-                                                color="primary"
-                                            />
-                                        </TableCell>
-                                        <TableCell>{vehicle.licensePlate || 'N/A'}</TableCell>
-                                        <TableCell>{vehicle.department}</TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={getStatusText(vehicle.status)}
-                                                size="small"
-                                                color={getStatusColor(vehicle.status)}
-                                            />
-                                        </TableCell>
-                                        <TableCell>{formatDate(vehicle.lastMaintenance)}</TableCell>
-                                        <TableCell align="center">
-                                            <Stack direction="row" spacing={1} justifyContent="center">
-                                                <Tooltip title="Editar">
-                                                    <IconButton
-                                                        size="small"
-                                                        color="primary"
-                                                        onClick={() => handleEditVehicle(vehicle)}
-                                                    >
-                                                        <EditIcon />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                <Tooltip title="Eliminar">
-                                                    <IconButton
-                                                        size="small"
-                                                        color="error"
-                                                        onClick={() => handleDeleteVehicle(vehicle.id)}
-                                                    >
-                                                        <DeleteIcon />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            </Stack>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                </TabPanel>
-
-                {/* Pestaña: Departamentos */}
-                <TabPanel value={activeTab} index={2}>
                     <Typography variant="h6" gutterBottom>
-                        Gestión de Departamentos
-                    </Typography>
-
-                    <Grid container spacing={3}>
-                        {departments.map((dept) => (
-                            <Grid item xs={12} md={4} key={dept.id}>
-                                <Card>
-                                    <CardContent>
-                                        <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
-                                            <Avatar sx={{ bgcolor: 'primary.main' }}>
-                                                <CompanyIcon />
-                                            </Avatar>
-                                            <Box>
-                                                <Typography variant="h6">
-                                                    {dept.name}
-                                                </Typography>
-                                                <Typography variant="body2" color="text.secondary">
-                                                    Código: {dept.code}
-                                                </Typography>
-                                            </Box>
-                                        </Stack>
-
-                                        <Stack spacing={1} sx={{ mb: 2 }}>
-                                            <Typography variant="body2">
-                                                <strong>Responsable:</strong> {dept.manager}
-                                            </Typography>
-                                            <Typography variant="body2">
-                                                <strong>Vehículos:</strong> {dept.vehicleCount}
-                                            </Typography>
-                                            <Typography variant="body2">
-                                                <strong>Usuarios:</strong> {dept.userCount}
-                                            </Typography>
-                                        </Stack>
-
-                                        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                                            <Chip
-                                                label={dept.status === 'active' ? 'Activo' : 'Inactivo'}
-                                                size="small"
-                                                color={dept.status === 'active' ? 'success' : 'default'}
-                                            />
-                                        </Stack>
-
-                                        <FormControlLabel
-                                            control={
-                                                <Switch
-                                                    checked={dept.formacionHabilitada ?? false}
-                                                    onChange={(_, checked) =>
-                                                        handleFormacionToggle(dept.id, checked)
-                                                    }
-                                                    color="primary"
-                                                />
-                                            }
-                                            label="Formación habilitada"
-                                        />
-                                    </CardContent>
-                                </Card>
-                            </Grid>
-                        ))}
-                    </Grid>
-                </TabPanel>
-
-                {/* Pestaña: Sistema */}
-                <TabPanel value={activeTab} index={3}>
-                    <Typography variant="h6" gutterBottom>
-                        Información del Sistema
+                        Dashboard del Sistema
                     </Typography>
 
                     <Grid container spacing={3}>
@@ -922,15 +642,15 @@ const UnifiedAdmin: React.FC = () => {
                                         </Box>
                                         <Box>
                                             <Typography variant="body2" gutterBottom>
-                                                Último Respaldo
+                                                Modo Mantenimiento
                                             </Typography>
                                             <Typography variant="body2" color="text.secondary">
-                                                {missionControl?.system.maintenanceMode ? 'Modo mantenimiento activo' : 'Operativo'}
+                                                {missionControl?.system.maintenanceMode ? 'Activo' : 'Inactivo'}
                                             </Typography>
                                         </Box>
                                         <Box>
                                             <Typography variant="body2" gutterBottom>
-                                                Almacenamiento Usado
+                                                Base de Datos
                                             </Typography>
                                             <Typography variant="body2" color="text.secondary">
                                                 {missionControl?.system.database.sizePretty || 'N/A'}
@@ -938,6 +658,16 @@ const UnifiedAdmin: React.FC = () => {
                                             <Typography variant="caption" color="text.secondary">
                                                 {missionControl?.system.database.tables || 0} tablas
                                             </Typography>
+                                        </Box>
+                                        <Box>
+                                            <Typography variant="body2" gutterBottom>
+                                                Redis
+                                            </Typography>
+                                            <Chip
+                                                label={missionControl?.system.redis.status || 'unknown'}
+                                                color={missionControl?.system.redis.status === 'healthy' ? 'success' : 'error'}
+                                                size="small"
+                                            />
                                         </Box>
                                     </Stack>
                                 </CardContent>
@@ -948,7 +678,7 @@ const UnifiedAdmin: React.FC = () => {
                             <Card>
                                 <CardContent>
                                     <Typography variant="h6" gutterBottom>
-                                        Acciones del Sistema
+                                        Acciones Rápidas
                                     </Typography>
                                     <Stack spacing={2}>
                                         <Button
@@ -969,23 +699,6 @@ const UnifiedAdmin: React.FC = () => {
                                         >
                                             Descargar Respaldo
                                         </Button>
-                                        <Button
-                                            variant="outlined"
-                                            startIcon={<UploadIcon />}
-                                            fullWidth
-                                            onClick={handleRestoreDatabase}
-                                            disabled={loading}
-                                        >
-                                            Restaurar Respaldo
-                                        </Button>
-                                        <Button
-                                            variant="outlined"
-                                            startIcon={<ExportIcon />}
-                                            fullWidth
-                                            disabled={loading}
-                                        >
-                                            Exportar Configuración
-                                        </Button>
                                     </Stack>
                                 </CardContent>
                             </Card>
@@ -995,7 +708,7 @@ const UnifiedAdmin: React.FC = () => {
                             <Card>
                                 <CardContent>
                                     <Typography variant="h6" gutterBottom>
-                                        Audit Logs (últimos 50)
+                                        Audit Logs Recientes
                                     </Typography>
                                     <TableContainer>
                                         <Table size="small">
@@ -1039,6 +752,171 @@ const UnifiedAdmin: React.FC = () => {
                     </Grid>
                 </TabPanel>
 
+                {/* Pestaña: Usuarios */}
+                <TabPanel value={activeTab} index={1}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                        <Typography variant="h6">
+                            Gestión de Usuarios
+                        </Typography>
+                        <Stack direction="row" spacing={2}>
+                            <TextField
+                                size="small"
+                                placeholder="Buscar usuarios..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                InputProps={{
+                                    startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />
+                                }}
+                                sx={{ minWidth: 200 }}
+                            />
+                            <FormControl size="small" sx={{ minWidth: 120 }}>
+                                <InputLabel>Estado</InputLabel>
+                                <Select
+                                    value={statusFilter}
+                                    label="Estado"
+                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                >
+                                    <MenuItem value="all">Todos</MenuItem>
+                                    <MenuItem value="active">Activo</MenuItem>
+                                    <MenuItem value="inactive">Inactivo</MenuItem>
+                                    <MenuItem value="suspended">Suspendido</MenuItem>
+                                </Select>
+                            </FormControl>
+                            <Button
+                                variant="contained"
+                                startIcon={<AddIcon />}
+                                onClick={handleCreateUser}
+                            >
+                                Nuevo Usuario
+                            </Button>
+                        </Stack>
+                    </Stack>
+
+                    <TableContainer component={Paper}>
+                        <Table>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Usuario</TableCell>
+                                    <TableCell>Email</TableCell>
+                                    <TableCell>Rol</TableCell>
+                                    <TableCell>Departamento</TableCell>
+                                    <TableCell>Estado</TableCell>
+                                    <TableCell>Último Acceso</TableCell>
+                                    <TableCell>Acciones</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {filteredUsers.map((user) => (
+                                    <TableRow key={user.id}>
+                                        <TableCell>
+                                            <Stack direction="row" alignItems="center" spacing={2}>
+                                                <Avatar sx={{ bgcolor: 'primary.main' }}>
+                                                    {user.name.charAt(0)}
+                                                </Avatar>
+                                                <Typography>{user.name}</Typography>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell>{user.email}</TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                label={user.role}
+                                                color={user.role === 'ADMIN' ? 'error' : user.role === 'MANAGER' ? 'warning' : 'info'}
+                                                size="small"
+                                            />
+                                        </TableCell>
+                                        <TableCell>{user.department}</TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                label={user.status}
+                                                color={getStatusColor(user.status)}
+                                                size="small"
+                                            />
+                                        </TableCell>
+                                        <TableCell>{formatDate(user.lastLogin)}</TableCell>
+                                        <TableCell>
+                                            <Stack direction="row" spacing={1}>
+                                                <IconButton size="small" onClick={() => handleEditUser(user)}>
+                                                    <EditIcon fontSize="small" />
+                                                </IconButton>
+                                                <IconButton size="small" onClick={() => handleDeleteUser(user.id)} color="error">
+                                                    <DeleteIcon fontSize="small" />
+                                                </IconButton>
+                                            </Stack>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </TabPanel>
+
+                {/* Pestaña: Organizaciones */}
+                <TabPanel value={activeTab} index={2}>
+                    <OrganizationsTab />
+                </TabPanel>
+
+                {/* Pestaña: Vehículos */}
+                <TabPanel value={activeTab} index={3}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                        <Typography variant="h6">
+                            Gestión de Vehículos
+                        </Typography>
+                        <Button
+                            variant="contained"
+                            startIcon={<AddIcon />}
+                            onClick={handleCreateVehicle}
+                        >
+                            Nuevo Vehículo
+                        </Button>
+                    </Stack>
+
+                    <TableContainer component={Paper}>
+                        <Table>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Vehículo</TableCell>
+                                    <TableCell>Placa</TableCell>
+                                    <TableCell>Tipo</TableCell>
+                                    <TableCell>Estado</TableCell>
+                                    <TableCell>Departamento</TableCell>
+                                    <TableCell>Último Mantenimiento</TableCell>
+                                    <TableCell>Acciones</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {vehicles.map((vehicle) => (
+                                    <TableRow key={vehicle.id}>
+                                        <TableCell>{vehicle.name}</TableCell>
+                                        <TableCell>{vehicle.plate}</TableCell>
+                                        <TableCell>
+                                            <Chip label={vehicle.type} size="small" />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                label={vehicle.status}
+                                                color={getStatusColor(vehicle.status)}
+                                                size="small"
+                                            />
+                                        </TableCell>
+                                        <TableCell>{vehicle.department}</TableCell>
+                                        <TableCell>{formatDate(vehicle.lastMaintenance)}</TableCell>
+                                        <TableCell>
+                                            <Stack direction="row" spacing={1}>
+                                                <IconButton size="small" onClick={() => handleEditVehicle(vehicle)}>
+                                                    <EditIcon fontSize="small" />
+                                                </IconButton>
+                                                <IconButton size="small" onClick={() => handleDeleteVehicle(vehicle.id)} color="error">
+                                                    <DeleteIcon fontSize="small" />
+                                                </IconButton>
+                                            </Stack>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </TabPanel>
+
                 {/* Pestaña: Dispositivos */}
                 <TabPanel value={activeTab} index={4}>
                     <DeviceManagement />
@@ -1069,12 +947,17 @@ const UnifiedAdmin: React.FC = () => {
                     <TrainingTab />
                 </TabPanel>
 
-                {/* Pestaña: Reportes Automatizados */}
+                {/* Pestaña: Reportes */}
                 <TabPanel value={activeTab} index={10}>
                     <AutomatedReportsManagement />
                 </TabPanel>
-            </Paper>
 
+                {/* Pestaña: Observabilidad */}
+                <TabPanel value={activeTab} index={11}>
+                    <ObservabilityTab />
+                </TabPanel>
+
+            </Paper>
             {/* Snackbars para notificaciones */}
             <Snackbar
                 open={!!error}
