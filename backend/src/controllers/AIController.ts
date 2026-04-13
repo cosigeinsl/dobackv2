@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { AuthRequest } from '../types/auth';
 import { aiService } from '../services/AIService';
 import { AdvancedAIService } from '../services/AdvancedAIService';
+import { patternDetectionEngine, PatternInput } from '../services/ai/PatternDetectionEngine';
 import { logger } from '../utils/logger';
 
 export class AIController {
@@ -735,6 +736,47 @@ export class AIController {
             res.status(500).json({
                 success: false,
                 error: 'Error al generar explicación contextual'
+            });
+        }
+    };
+
+    // NUEVA: Detección avanzada de patrones con PatternDetectionEngine
+    detectPatternsAdvanced = async (req: Request, res: Response) => {
+        try {
+            const { vehicleId, startDate, endDate, sampleSize } = req.body;
+            const orgId = req.orgId!;
+
+            const input: PatternInput = {
+                organizationId: orgId,
+                vehicleId,
+                startDate: startDate ? new Date(startDate) : undefined,
+                endDate: endDate ? new Date(endDate) : undefined,
+                sampleSize: sampleSize || 10000
+            };
+
+            logger.info('[AIController] Ejecutando detección avanzada de patrones', {
+                orgId,
+                vehicleId,
+                dateRange: { start: startDate, end: endDate }
+            });
+
+            const result = await patternDetectionEngine.detectPatterns(input);
+
+            res.json({
+                success: true,
+                data: result,
+                meta: {
+                    processingTimeMs: result.processingTimeMs,
+                    sampleSize: result.sampleSize,
+                    model: result.model
+                }
+            });
+
+        } catch (error) {
+            logger.error('Error en detección avanzada de patrones', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error al ejecutar detección de patrones'
             });
         }
     };

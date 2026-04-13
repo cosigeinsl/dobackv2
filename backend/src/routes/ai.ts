@@ -29,6 +29,9 @@ router.post('/chat/sessions/:id/messages', aiController.sendChatMessage);
 router.get('/predictions', aiController.getPredictions);
 router.get('/patterns', aiController.getPatterns);
 
+// NUEVA: Detección avanzada de patrones con PatternDetectionEngine
+router.post('/patterns/detect', aiController.detectPatternsAdvanced);
+
 // Rutas para sugerencias
 router.post('/suggestions/generate', aiController.generateSuggestions);
 router.post('/suggestions/:id/apply', aiController.applySuggestion);

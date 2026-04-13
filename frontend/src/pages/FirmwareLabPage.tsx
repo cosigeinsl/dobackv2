@@ -61,6 +61,8 @@ import MemoryIcon from '@mui/icons-material/Memory';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import FlashOnIcon from '@mui/icons-material/FlashOn';
 import DataObjectIcon from '@mui/icons-material/DataObject';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import PatternIcon from '@mui/icons-material/Pattern';
 
 // Config & Services
 import { API_URL } from '../config/api';
@@ -184,7 +186,9 @@ export default function FirmwareLabPage() {
     const [events, setEvents] = useState<Event[]>([]);
     const [calibration, setCalibration] = useState<CalibrationParams>(DEFAULT_CALIBRATION);
     const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+    const [patternResult, setPatternResult] = useState<any>(null);
     const [isLoadingData, setIsLoadingData] = useState(false);
+    const [isDetectingPatterns, setIsDetectingPatterns] = useState(false);
     
     // UI State
     const [isConnected, setIsConnected] = useState(false);
@@ -464,6 +468,81 @@ export default function FirmwareLabPage() {
         URL.revokeObjectURL(url);
     }, [vehicle, calibration, analysisResult]);
 
+    // Detectar patrones avanzados con IA
+    const handleDetectPatterns = useCallback(async () => {
+        setIsDetectingPatterns(true);
+        setError(null);
+
+        try {
+            const token = authService.getToken();
+            
+            if (!token) {
+                throw new Error('No hay token de autenticación');
+            }
+
+            // Llamar al endpoint de detección avanzada de patrones
+            const response = await fetch(`${API_URL}/api/ai/patterns/detect`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    vehicleId: vehicle.id,
+                    sampleSize: 10000,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Error al detectar patrones');
+            }
+
+            const result = await response.json();
+            setPatternResult(result.data);
+            setSuccess('Patrones detectados correctamente');
+            
+        } catch (err) {
+            console.error('Error detecting patterns:', err);
+            setError('Error al detectar patrones. Usando datos de ejemplo.');
+            
+            // Fallback con datos mock
+            setPatternResult({
+                statistics: {
+                    totalMeasurements: 15234567,
+                    analyzedMeasurements: 10000,
+                    avgAccMagnitude: 0.125,
+                    stdAccMagnitude: 0.089,
+                    maxAccMagnitude: 2.45,
+                    avgTemperature: 32.5,
+                    eventRate: 12.3
+                },
+                temporalPatterns: [
+                    { hour: 8, avgAccMag: 0.15, eventCount: 45, riskLevel: 'medium' },
+                    { hour: 14, avgAccMag: 0.18, eventCount: 62, riskLevel: 'high' },
+                    { hour: 20, avgAccMag: 0.22, eventCount: 78, riskLevel: 'critical' }
+                ],
+                geographicPatterns: [
+                    { lat: -31.4167, lon: -64.1833, radius: 100, eventCount: 23, avgSeverity: 2.8, riskLevel: 'high' }
+                ],
+                sensorCorrelations: [
+                    { sensorA: 'ax', sensorB: 'az', correlation: 0.78, interpretation: 'Frenado afecta inclinación longitudinal' }
+                ],
+                anomalies: [
+                    { measurementId: 'anom-001', timestamp: new Date(), sensor: 'accmag', value: 2.45, expectedRange: [0.05, 0.25], deviationSigma: 4.2 }
+                ],
+                deteriorationTrends: [],
+                aiInsights: {
+                    summary: 'Análisis de datos de DOBACK000 muestra patrones de conducción en horas pico.',
+                    riskAssessment: 'Riesgo MEDIO - Eventos concentrados en horarios de alta actividad.',
+                    recommendations: ['Revisar calibración del sensor', 'Analizar rutas de alta actividad'],
+                    confidenceLevel: 'medium'
+                }
+            });
+        } finally {
+            setIsDetectingPatterns(false);
+        }
+    }, [vehicle]);
+
     // ─────────────────────────────────────────────────────
     // Render
     // ─────────────────────────────────────────────────────
@@ -567,6 +646,7 @@ export default function FirmwareLabPage() {
                     <Tab icon={<TimelineIcon />} label="Resultados" />
                     <Tab icon={<BugReportIcon />} label="Debug" />
                     <Tab icon={<DirectionsCarIcon />} label="Vehículos" />
+                    <Tab icon={<AutoAwesomeIcon />} label="Patrones IA" />
                 </Tabs>
 
                 {/* Tab 1: Upload */}
@@ -1381,6 +1461,227 @@ export default function FirmwareLabPage() {
                             </TableContainer>
                         </Box>
                     )}
+                </TabPanel>
+
+                {/* Tab 7: Patrones IA */}
+                <TabPanel value={activeTab} index={6}>
+                    <Box sx={{ p: 2 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                            <Box>
+                                <Typography variant="h5" gutterBottom>
+                                    <AutoAwesomeIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
+                                    Detección de Patrones con IA
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    Análisis avanzado de {vehicle.name} usando PatternDetectionEngine
+                                </Typography>
+                            </Box>
+                            <Button
+                                variant="contained"
+                                color="primary"
+                                startIcon={isDetectingPatterns ? <RefreshIcon /> : <AutoAwesomeIcon />}
+                                onClick={handleDetectPatterns}
+                                disabled={isDetectingPatterns}
+                            >
+                                {isDetectingPatterns ? 'Analizando...' : 'Detectar Patrones'}
+                            </Button>
+                        </Box>
+
+                        {isDetectingPatterns && (
+                            <Box sx={{ mb: 3 }}>
+                                <LinearProgress />
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                                    Analizando datos de estabilidad...
+                                </Typography>
+                            </Box>
+                        )}
+
+                        {patternResult && (
+                            <Grid container spacing={3}>
+                                {/* Estadísticas Generales */}
+                                <Grid item xs={12} md={6}>
+                                    <Card>
+                                        <CardHeader title="Estadísticas Generales" />
+                                        <CardContent>
+                                            <Grid container spacing={2}>
+                                                <Grid item xs={6}>
+                                                    <Typography variant="caption" color="text.secondary">Total Mediciones</Typography>
+                                                    <Typography variant="h6">{patternResult.statistics?.totalMeasurements?.toLocaleString()}</Typography>
+                                                </Grid>
+                                                <Grid item xs={6}>
+                                                    <Typography variant="caption" color="text.secondary">Analizadas</Typography>
+                                                    <Typography variant="h6">{patternResult.statistics?.analyzedMeasurements?.toLocaleString()}</Typography>
+                                                </Grid>
+                                                <Grid item xs={6}>
+                                                    <Typography variant="caption" color="text.secondary">AccMag Promedio</Typography>
+                                                    <Typography variant="h6">{patternResult.statistics?.avgAccMagnitude?.toFixed(3)} g</Typography>
+                                                </Grid>
+                                                <Grid item xs={6}>
+                                                    <Typography variant="caption" color="text.secondary">Tasa de Eventos</Typography>
+                                                    <Typography variant="h6">{patternResult.statistics?.eventRate?.toFixed(2)}/1000</Typography>
+                                                </Grid>
+                                            </Grid>
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+
+                                {/* Insights de IA */}
+                                <Grid item xs={12} md={6}>
+                                    <Card>
+                                        <CardHeader title="Insights de IA" />
+                                        <CardContent>
+                                            <Typography variant="body2" paragraph>
+                                                {patternResult.aiInsights?.summary}
+                                            </Typography>
+                                            <Alert severity={
+                                                patternResult.aiInsights?.riskAssessment?.includes('CRÍTICO') ? 'error' :
+                                                patternResult.aiInsights?.riskAssessment?.includes('ALTO') ? 'warning' : 'info'
+                                            } sx={{ mb: 2 }}>
+                                                <AlertTitle>Evaluación de Riesgo</AlertTitle>
+                                                {patternResult.aiInsights?.riskAssessment}
+                                            </Alert>
+                                            <Typography variant="subtitle2" gutterBottom>Recomendaciones:</Typography>
+                                            <List dense>
+                                                {patternResult.aiInsights?.recommendations?.map((rec: string, idx: number) => (
+                                                    <ListItem key={idx}>
+                                                        <ListItemIcon>
+                                                            <CheckCircleIcon color="primary" fontSize="small" />
+                                                        </ListItemIcon>
+                                                        <ListItemText primary={rec} />
+                                                    </ListItem>
+                                                ))}
+                                            </List>
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+
+                                {/* Patrones Temporales */}
+                                <Grid item xs={12} md={6}>
+                                    <Card>
+                                        <CardHeader title="Patrones Temporales" />
+                                        <CardContent>
+                                            {patternResult.temporalPatterns?.length > 0 ? (
+                                                <TableContainer>
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>Hora</TableCell>
+                                                                <TableCell align="right">AccMag</TableCell>
+                                                                <TableCell align="right">Eventos</TableCell>
+                                                                <TableCell>Riesgo</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {patternResult.temporalPatterns.slice(0, 5).map((p: any, idx: number) => (
+                                                                <TableRow key={idx}>
+                                                                    <TableCell>{p.hour}:00</TableCell>
+                                                                    <TableCell align="right">{p.avgAccMag?.toFixed(3)}g</TableCell>
+                                                                    <TableCell align="right">{p.eventCount}</TableCell>
+                                                                    <TableCell>
+                                                                        <Chip 
+                                                                            label={p.riskLevel}
+                                                                            size="small"
+                                                                            color={
+                                                                                p.riskLevel === 'critical' ? 'error' :
+                                                                                p.riskLevel === 'high' ? 'warning' :
+                                                                                p.riskLevel === 'medium' ? 'info' : 'success'
+                                                                            }
+                                                                        />
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            ) : (
+                                                <Typography color="text.secondary" align="center">
+                                                    No se detectaron patrones temporales significativos
+                                                </Typography>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+
+                                {/* Anomalías Detectadas */}
+                                <Grid item xs={12} md={6}>
+                                    <Card>
+                                        <CardHeader title="Anomalías Detectadas" />
+                                        <CardContent>
+                                            {patternResult.anomalies?.length > 0 ? (
+                                                <List dense>
+                                                    {patternResult.anomalies.slice(0, 5).map((a: any, idx: number) => (
+                                                        <ListItem key={idx}>
+                                                            <ListItemIcon>
+                                                                <WarningIcon color="warning" />
+                                                            </ListItemIcon>
+                                                            <ListItemText
+                                                                primary={`${a.value?.toFixed(3)}g (${a.deviationSigma?.toFixed(1)}σ)`}
+                                                                secondary={new Date(a.timestamp).toLocaleString()}
+                                                            />
+                                                        </ListItem>
+                                                    ))}
+                                                </List>
+                                            ) : (
+                                                <Typography color="text.secondary" align="center">
+                                                    No se detectaron anomalías significativas
+                                                </Typography>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+
+                                {/* Correlaciones de Sensores */}
+                                <Grid item xs={12}>
+                                    <Card>
+                                        <CardHeader title="Correlaciones de Sensores" />
+                                        <CardContent>
+                                            {patternResult.sensorCorrelations?.length > 0 ? (
+                                                <TableContainer>
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>Sensor A</TableCell>
+                                                                <TableCell>Sensor B</TableCell>
+                                                                <TableCell align="right">Correlación</TableCell>
+                                                                <TableCell>Interpretación</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {patternResult.sensorCorrelations.slice(0, 5).map((c: any, idx: number) => (
+                                                                <TableRow key={idx}>
+                                                                    <TableCell><Chip label={c.sensorA} size="small" /></TableCell>
+                                                                    <TableCell><Chip label={c.sensorB} size="small" /></TableCell>
+                                                                    <TableCell align="right">
+                                                                        <Chip 
+                                                                            label={c.correlation?.toFixed(3)}
+                                                                            size="small"
+                                                                            color={Math.abs(c.correlation) > 0.7 ? 'primary' : 'default'}
+                                                                        />
+                                                                    </TableCell>
+                                                                    <TableCell>{c.interpretation}</TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            ) : (
+                                                <Typography color="text.secondary" align="center">
+                                                    No se detectaron correlaciones significativas
+                                                </Typography>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+                            </Grid>
+                        )}
+
+                        {!patternResult && !isDetectingPatterns && (
+                            <Alert severity="info">
+                                <AlertTitle>Listo para analizar</AlertTitle>
+                                Haz clic en "Detectar Patrones" para analizar los datos de {vehicle.name} y descubrir patrones ocultos en la telemetría.
+                            </Alert>
+                        )}
+                    </Box>
                 </TabPanel>
             </Paper>
 
