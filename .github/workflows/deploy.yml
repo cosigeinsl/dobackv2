@@ -145,6 +145,11 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+        with:
+          # Use isolated subdir to avoid stale permission issues
+          # in self-hosted runner workspace from previous runs.
+          path: repo
+          clean: false
 
       - name: 🚀 Pull & Restart Containers (local on VPS)
         shell: bash
@@ -169,7 +174,10 @@ jobs:
           fi
 
           # Sincronizar docker-compose desde repo (incluye valhalla, db, redis, etc.)
-          REPO_DIR="${GITHUB_WORKSPACE:-.}"
+          REPO_DIR="${GITHUB_WORKSPACE:-.}/repo"
+          if [ ! -f "$REPO_DIR/docker-compose.yml" ]; then
+            REPO_DIR="${GITHUB_WORKSPACE:-.}"
+          fi
           cp -f "$REPO_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml" 2>/dev/null || true
           [ -f "$REPO_DIR/docker-compose.dev.yml" ] && cp -f "$REPO_DIR/docker-compose.dev.yml" "$APP_DIR/" 2>/dev/null || true
 
