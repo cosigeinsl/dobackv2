@@ -97,7 +97,7 @@ export class VehicleFichaReport {
             subtitle: `Periodo: ${config.from} — ${config.to}`,
             reportId: generateReportId(),
             generatedAt: new Date(),
-            organizationName: config.organizationName,
+            organizationName: config.organizationName ?? 'Sin nombre',
             systemVersion: `${COMPANY.product} — ${COMPANY.name}`,
         };
 

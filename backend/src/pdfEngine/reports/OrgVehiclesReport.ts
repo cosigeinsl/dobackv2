@@ -63,7 +63,7 @@ export class OrgVehiclesReport {
             subtitle: `Periodo: ${report.from} — ${report.to}`,
             reportId: generateReportId(),
             generatedAt: new Date(),
-            organizationName: config.organizationName,
+            organizationName: config.organizationName || 'Sin nombre',
             systemVersion: `${COMPANY.product} — ${COMPANY.name}`,
         };
 

@@ -118,7 +118,7 @@ export class AuthService {
             const decoded = jwt.verify(refreshToken, this.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
 
             // Verify token is not blocklisted (e.g., after logout)
-            const isBlocked = await TokenBlocklistService.isUserBlocked(decoded.id, decoded.iat);
+            const isBlocked = await TokenBlocklistService.isUserBlocked(decoded.id, decoded.iat ?? 0);
             if (isBlocked) {
                 throw new ApiError(401, 'Sesión cerrada — token revocado');
             }

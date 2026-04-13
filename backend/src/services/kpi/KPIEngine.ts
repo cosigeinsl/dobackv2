@@ -56,9 +56,12 @@ export class KPIEngine {
         },
         type: { not: 'TRAINING' }, // Exclude training sessions
       },
-      include: {
-        gpsPoints: true,
-        stabilityEvents: true,
+      select: {
+        id: true,
+        startTime: true,
+        endTime: true,
+        vehicleId: true,
+        organizationId: true,
       },
     });
 
