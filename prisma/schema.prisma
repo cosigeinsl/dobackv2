@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
   output   = "../backend/node_modules/.prisma/client"
+  engine   = "classic"
 }
 
 datasource db {
