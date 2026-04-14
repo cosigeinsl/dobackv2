@@ -112,6 +112,10 @@ export default defineConfig({
           'styled-components': 'styled',
         },
       },
+      // Prevent tree-shaking of lazy-loaded components like DeveloperDashboard
+      treeshake: {
+        moduleSideEffects: true,
+      },
     },
   }
 });

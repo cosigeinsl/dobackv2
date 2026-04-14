@@ -47,8 +47,6 @@ const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
 const _AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
-const FirmwareLabPage = lazy(() => import('./pages/FirmwareLabPage'));
-const DeveloperDashboard = lazy(() => import('./pages/developer/DeveloperDashboard'));
 
 // Visor para Formación (legacy)
 const VisorPage = lazy(() => import('./pages/VisorPage'));
@@ -533,7 +531,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/admin" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
                         </Suspense>
@@ -588,20 +586,6 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
-                <Route path="/firmware-lab" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <FirmwareLabPage />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
-                <Route path="/developer-dashboard" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <DeveloperDashboard />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
                 <Route path="/ingestion" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
@@ -612,7 +596,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/debug/daily" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DebugDailyAnalysis />
                         </Suspense>

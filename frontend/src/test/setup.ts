@@ -26,23 +26,19 @@ Object.defineProperty(window, 'matchMedia', {
     })),
 });
 
-// Mock IntersectionObserver - compatible con MUI
-class MockIntersectionObserver {
-    observe = vi.fn();
-    unobserve = vi.fn();
-    disconnect = vi.fn();
-    takeRecords = vi.fn();
-}
-global.IntersectionObserver = MockIntersectionObserver;
+// Mock IntersectionObserver
+global.IntersectionObserver = vi.fn().mockImplementation(() => ({
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+}));
 
-// Mock ResizeObserver - compatible con MUI
-class MockResizeObserver {
-    observe = vi.fn();
-    unobserve = vi.fn();
-    disconnect = vi.fn();
-    takeRecords = vi.fn();
-}
-global.ResizeObserver = MockResizeObserver;
+// Mock ResizeObserver
+global.ResizeObserver = vi.fn().mockImplementation(() => ({
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+}));
 
 // Mock scrollTo
 Object.defineProperty(window, 'scrollTo', {
