@@ -272,10 +272,10 @@ jobs:
             
             # First check migration status
             echo "📊 Estado actual de migraciones:"
-            docker compose run --rm backend npx prisma@6 migrate status --schema=prisma/schema.prisma || true
+            docker compose run --rm backend npx prisma@7.7.0 migrate status --schema=prisma/schema.prisma || true
             
             # Run migrations with extended timeout (600s = 10 min)
-            timeout 600 docker compose run --rm backend npx prisma@6 migrate deploy --schema=prisma/schema.prisma || {
+            timeout 600 docker compose run --rm backend npx prisma@7.7.0 migrate deploy --schema=prisma/schema.prisma || {
               EXIT_CODE=$?
               if [ $EXIT_CODE -eq 124 ]; then
                 echo "❌ TIMEOUT: Las migraciones tardaron más de 10 minutos."
@@ -287,9 +287,9 @@ jobs:
                 echo "   Solución manual:"
                 echo "   1. Conectar al VPS: ssh srv844849.hstgr.cloud"
                 echo "   2. cd /opt/dobacksoft"
-                echo "   3. docker compose run --rm backend npx prisma@6 migrate status --schema=prisma/schema.prisma"
+                echo "   3. docker compose run --rm backend npx prisma@7.7.0 migrate status --schema=prisma/schema.prisma"
                 echo "   4. Si hay migraciones pendientes, ejecutar:"
-                echo "      docker compose run --rm backend npx prisma@6 migrate deploy --schema=prisma/schema.prisma"
+                echo "      docker compose run --rm backend npx prisma@7.7.0 migrate deploy --schema=prisma/schema.prisma"
               else
                 echo "❌ migrate deploy falló con código $EXIT_CODE"
               fi
@@ -299,9 +299,9 @@ jobs:
             # 5.5b) Migración sync producción (idempotente, aplica columnas/índices faltantes)
             # Extended timeout for index creation on large tables
             echo "🔄 Aplicando migración sync_production_schema (puede tardar varios minutos)..."
-            timeout 600 docker compose run --rm backend npx prisma@6 db execute --file prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema=prisma/schema.prisma || {
+            timeout 600 docker compose run --rm backend npx prisma@7.7.0 db execute --file prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema=prisma/schema.prisma || {
               echo "⚠️ Sync migration falló (posible timeout o error SQL). Verificar manualmente."
-              echo "   Ejecutar: docker compose run --rm backend npx prisma@6 db execute --file prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema=prisma/schema.prisma"
+              echo "   Ejecutar: docker compose run --rm backend npx prisma@7.7.0 db execute --file prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema=prisma/schema.prisma"
             }
             echo "✅ Migraciones aplicadas."
           fi
