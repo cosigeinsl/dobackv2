@@ -111,7 +111,7 @@
     "axios": "^1.6.0",
     "axios-retry": "^4.0.0",
     "bcrypt": "^5.1.1",
-    "better-sqlite3": "^12.8.0",
+    "better-sqlite3": "^12.9.0",
     "bullmq": "^5.71.1",
     "compression": "^1.8.1",
     "cookie-parser": "^1.4.6",
