@@ -69,6 +69,7 @@
         "src/services/EventDetectionService.ts",
         "src/services/EventDetectorFactory.ts",
         "src/services/CompoundEventDetector.ts",
+        "src/scripts/**",
         "src/scripts/auditoria/**",
         "src/scripts/auditoria-doback024-20nov.ts",
         "src/scripts/checkData.ts",
