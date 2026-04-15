@@ -4,25 +4,15 @@
  * USO:
  * import { prisma } from '../lib/prisma';
  * 
- * @version 3.0 (Prisma 7)
+ * @version 2.0
  * @date 2026-04-14
  */
 
 import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
 import { createLogger } from '../utils/logger';
 import { createAuditedPrismaClient } from '../harness/audit/AuditTrailService';
 
 const logger = createLogger('PrismaClient');
-
-// Crear pool de PostgreSQL
-const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-});
-
-// Crear adapter de PostgreSQL
-const adapter = new PrismaPg(pool);
 
 // Crear instancia de Prisma Client (sin conectar automáticamente)
 // La conexión la maneja server.ts de forma síncrona antes de aceptar peticiones
@@ -37,7 +27,6 @@ try {
     }
 
     const _base = new PrismaClient({
-        adapter,
         log: process.env.NODE_ENV === 'test' ? [] : (process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']),
         errorFormat: 'pretty',
     });
@@ -131,4 +120,3 @@ export async function disconnectPrisma() {
 }
 
 export default prisma;
-
