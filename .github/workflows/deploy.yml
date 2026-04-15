@@ -2,15 +2,10 @@
 name: 🚀 Deploy to Production
 
 on:
-  # ⏸️  Auto-deploy on CI success DISABLED temporarily.
-  # Reason: Deploy job targets a self-hosted VPS runner that has been
-  # unavailable / slow, causing the workflow to hang and never finish after
-  # every CI run. Re-enable by uncommenting the `workflow_run` block once the
-  # self-hosted runner is healthy again.
-  # workflow_run:
-  #   workflows: ["CI - Build y Tests"]
-  #   branches: [main]
-  #   types: [completed]
+  workflow_run:
+    workflows: ["CI - Build y Tests"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -146,6 +141,10 @@ jobs:
     needs: [changes, build_and_push]
     environment:
       name: production
+    # Fail fast if the self-hosted runner is offline / no runner picks up
+    # the job within a reasonable time (instead of hanging forever, which
+    # made the whole pipeline appear to "never finish" after CI passed).
+    timeout-minutes: 30
 
     steps:
       - name: 📥 Checkout
