@@ -20,7 +20,6 @@ COPY backend/package*.json ./backend/
 
 # 2) Copiamos Prisma schema y migraciones (requerido para migrate deploy en runtime)
 COPY prisma/ ./prisma/
-COPY prisma.config.ts ./prisma.config.ts
 
 # 3) Instalamos deps del backend (retry ante ECONNRESET en CI)
 WORKDIR /app/backend
@@ -83,7 +82,6 @@ RUN for i in 1 2 3; do npm ci --omit=dev --legacy-peer-deps && npm cache clean -
 COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/backend/scripts ./scripts
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/backend/data ./data
 COPY --from=builder /app/backend/scripts/analysis/agrupar_sesiones.py ./agrupar_sesiones.py
