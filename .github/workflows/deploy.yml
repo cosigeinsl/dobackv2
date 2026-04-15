@@ -2,10 +2,15 @@
 name: 🚀 Deploy to Production
 
 on:
-  workflow_run:
-    workflows: ["CI - Build y Tests"]
-    branches: [main]
-    types: [completed]
+  # ⏸️  Auto-deploy on CI success DISABLED temporarily.
+  # Reason: Deploy job targets a self-hosted VPS runner that has been
+  # unavailable / slow, causing the workflow to hang and never finish after
+  # every CI run. Re-enable by uncommenting the `workflow_run` block once the
+  # self-hosted runner is healthy again.
+  # workflow_run:
+  #   workflows: ["CI - Build y Tests"]
+  #   branches: [main]
+  #   types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +33,7 @@ jobs:
   ci-gate:
     name: 🚦 CI Gate
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
     steps:
       - run: echo "CI passed — proceeding with deploy"
 
