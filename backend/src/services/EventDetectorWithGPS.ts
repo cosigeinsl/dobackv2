@@ -657,11 +657,11 @@ export function buildEpisodes(measurements: StabilityMeasurementLike[], lensConf
     // Evidence: DOBACK024 (vehicle 11.11) has SI baseline ~0.87 (vs ~0.93
     // normal) with per-session stddev 0.07-0.09, causing frequent brief
     // crossings that don't trigger detectSensorAnomaly (threshold 0.12).
-    const MIN_EPISODE_SAMPLES = 5;
+    const MIN_EPISODE_SAMPLES = DEFAULT_MIN_SAMPLES; // Was hardcoded 5, now uses DEFAULT_MIN_SAMPLES (3)
     const beforeFilter = episodes.length;
     const filtered = episodes.filter(ep => ep.samples.length >= MIN_EPISODE_SAMPLES);
     if (beforeFilter !== filtered.length) {
-        logger.info(`[buildEpisodes] Filtered ${beforeFilter - filtered.length} short episodes (< ${MIN_EPISODE_SAMPLES} samples)`);
+        logger.info(`[buildEpisodes] Filtered ${beforeFilter - filtered.length} short episodes (< ${MIN_EPISODE_SAMPLES} samples) from ${beforeFilter} total`);
     }
 
     return filtered;

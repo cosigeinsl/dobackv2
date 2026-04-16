@@ -499,12 +499,12 @@ async function querySpeedViolationsDetailed(
         SELECT
             sv.timestamp,
             sv.speed,
-            sv.speed_limit,
-            sv.violation_type,
-            sv.road_type,
+            sv."speedLimit" AS speed_limit,
+            sv."violationType" AS violation_type,
+            sv."roadType" AS road_type,
             s."vehicleId" AS "vehicleId"
         FROM speed_violations sv
-        INNER JOIN "Session" s ON s.id = sv.session_id
+        INNER JOIN "Session" s ON s.id = sv."sessionId"
         WHERE s."organizationId" = ${organizationId}
           AND s."vehicleId" = ANY(${vehicleIds}::text[])
           AND sv.timestamp >= ${fromDate}::timestamptz
