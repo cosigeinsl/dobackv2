@@ -5,7 +5,7 @@
  * Orden alineado con UploadPostProcessor: segmentos primero (para keyType correcto en eventos).
  *
  * USO:
- * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--from-date YYYY-MM-DD]
+ * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--from-date YYYY-MM-DD] [--to-date YYYY-MM-DD]
  * Siempre ejecuta pipeline completo: datos + violaciones + KPIs
  */
 
@@ -37,6 +37,7 @@ interface Options {
     verbose: boolean;
     maxSessions?: number;
     fromDate?: Date;
+    toDate?: Date;
     vehicleId?: string;
     /** Sesiones en paralelo en Fase 2 (eventos estabilidad). Default 3. Subir acelera pero exige más conexiones Prisma/Postgres. */
     eventConcurrency: number;
@@ -54,10 +55,17 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
 
     try {
         // 1. Obtener sesiones (opcionalmente filtradas por fromDate y vehicleId)
-        const sessionWhere: { organizationId: string; startTime?: { gte: Date }; vehicleId?: string } = { organizationId };
-        if (options.fromDate) {
-            sessionWhere.startTime = { gte: options.fromDate };
-            logger.info(`📅 Filtrando sesiones desde: ${options.fromDate.toISOString().split('T')[0]}`);
+        const sessionWhere: { organizationId: string; startTime?: { gte?: Date; lt?: Date }; vehicleId?: string } = { organizationId };
+        if (options.fromDate || options.toDate) {
+            sessionWhere.startTime = {};
+            if (options.fromDate) {
+                sessionWhere.startTime.gte = options.fromDate;
+                logger.info(`📅 Filtrando sesiones desde: ${options.fromDate.toISOString().split('T')[0]}`);
+            }
+            if (options.toDate) {
+                sessionWhere.startTime.lt = options.toDate;
+                logger.info(`📅 Filtrando sesiones hasta: ${options.toDate.toISOString().split('T')[0]} (exclusivo)`);
+            }
         }
         if (options.vehicleId) {
             sessionWhere.vehicleId = options.vehicleId;
@@ -424,6 +432,14 @@ const fromDate = fromDateStr ? (() => {
     return isNaN(d.getTime()) ? undefined : d;
 })() : undefined;
 
+const toDateIdx = process.argv.indexOf('--to-date');
+const toDateStr = toDateIdx >= 0 && process.argv[toDateIdx + 1] ? process.argv[toDateIdx + 1] : undefined;
+const toDate = toDateStr ? (() => {
+    const d = new Date(toDateStr);
+    d.setHours(0, 0, 0, 0);
+    return isNaN(d.getTime()) ? undefined : d;
+})() : undefined;
+
 const vehicleIdIdx = process.argv.indexOf('--vehicle-id');
 const vehicleId = vehicleIdIdx >= 0 && process.argv[vehicleIdIdx + 1] ? process.argv[vehicleIdIdx + 1] : undefined;
 
@@ -441,6 +457,7 @@ const options: Options = {
     verbose: process.argv.includes('--verbose') || process.argv.includes('-v') || process.env.REGENERATION_VERBOSE === '1',
     maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined,
     fromDate,
+    toDate,
     vehicleId,
     eventConcurrency
 };
@@ -457,6 +474,7 @@ if (!organizationId) {
     logger.info('  --skip-violations    Omitir violaciones básicas (paso 2 las sobrescribe con motor avanzado)');
     logger.info('  --limit N            Procesar solo las primeras N sesiones');
     logger.info('  --from-date YYYY-MM-DD  Solo sesiones con startTime >= fecha');
+    logger.info('  --to-date YYYY-MM-DD    Solo sesiones con startTime < fecha (exclusivo)');
     logger.info('  --vehicle-id <guid>   Solo sesiones del vehículo indicado');
     logger.info('  --event-concurrency N  Fase 2: sesiones en paralelo (default 3, max 16). Más rápido; puede requerir más connection_limit en DATABASE_URL');
     logger.info('  --verbose, -v        Log máximo: cada sesión, sessionId completo, reporte detallado de errores');

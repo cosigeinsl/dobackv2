@@ -25,6 +25,10 @@ export class PDFExportDataService {
                    "violationType", "rotativoOn", lat, lon
             FROM speed_violations
             WHERE "organizationId" = ${params.organizationId}
+                AND "confirmationStatus" = 'CONFIRMED'
+                AND "speedLimit" > 0
+                AND "roadType" IS DISTINCT FROM 'unknown'
+                AND "violationType" IN ('grave', 'moderada', 'leve')
                 ${params.vehicleIds && params.vehicleIds.length > 0
                 ? Prisma.sql`AND "vehicleId" = ANY(${params.vehicleIds}::text[])`
                 : Prisma.empty}

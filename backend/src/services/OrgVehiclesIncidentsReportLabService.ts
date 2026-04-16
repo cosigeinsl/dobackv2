@@ -256,7 +256,10 @@ async function queryRawSpeedViolations(
         WHERE "organizationId" = ${organizationId}
           AND timestamp >= ${fromDate}::timestamptz
           AND timestamp < ${toDate}::timestamptz
-          AND ("confirmationStatus" IN ('CONFIRMED', 'NOT_CONFIRMED') OR "confirmationStatus" IS NULL)
+          AND "confirmationStatus" = 'CONFIRMED'
+          AND "speedLimit" > 0
+          AND "roadType" IS DISTINCT FROM 'unknown'
+          AND "violationType" IN ('grave', 'moderada', 'leve')
           AND "startTime" IS NOT NULL AND "endTime" IS NOT NULL
         ORDER BY "vehicleId", "violationType", "roadType", timestamp
     `);
@@ -286,6 +289,10 @@ async function computeMethodFFromGps(
         WHERE sv."organizationId" = ${organizationId}
           AND sv.timestamp >= ${fromDate}::timestamptz
           AND sv.timestamp < ${toDate}::timestamptz
+          AND sv."confirmationStatus" = 'CONFIRMED'
+          AND sv."speedLimit" > 0
+          AND sv."roadType" IS DISTINCT FROM 'unknown'
+          AND sv."violationType" IN ('grave', 'moderada', 'leve')
           AND sv."startTime" IS NOT NULL AND sv."endTime" IS NOT NULL
     `);
 

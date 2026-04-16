@@ -509,6 +509,10 @@ async function querySpeedViolationsDetailed(
           AND s."vehicleId" = ANY(${vehicleIds}::text[])
           AND sv.timestamp >= ${fromDate}::timestamptz
           AND sv.timestamp < ${toDate}::timestamptz
+          AND sv."confirmationStatus" = 'CONFIRMED'
+          AND sv."speedLimit" > 0
+          AND sv."roadType" IS DISTINCT FROM 'unknown'
+          AND sv."violationType" IN ('grave', 'moderada', 'leve')
         ORDER BY sv.timestamp ASC
     `);
 
