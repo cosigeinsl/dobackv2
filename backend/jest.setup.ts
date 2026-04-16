@@ -59,25 +59,38 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
-    // T5-02 — cerrar BullMQ queues globales si fueron cargadas por el test.
-    // reportQueue y fleetmindQueue se instancian al import del módulo y abren
-    // conexión Redis ioredis; sin close() Jest hace force-exit con "import after
-    // environment teardown". Usamos require.cache para no forzar el load.
+    // T5-02 — cerrar TODAS las conexiones Redis/BullMQ globales si fueron
+    // cargadas por el test. Estas se instancian al import del módulo y quedan
+    // colgadas; sin close() Jest hace force-exit con "import after environment
+    // teardown" y "worker failed to exit gracefully".
+    // Usamos require.cache para no forzar el load — si el test no tocó el módulo,
+    // nada que cerrar.
     const closables: Array<() => Promise<unknown>> = [];
-    const tryClose = (modulePath: string, exportKey: string) => {
+
+    const tryClose = (modulePath: string, exportKey: string, method: 'close' | 'quit' | 'disconnect' = 'close') => {
         try {
             const resolved = require.resolve(modulePath);
             const cached = require.cache[resolved];
-            const target = cached?.exports?.[exportKey];
-            if (target && typeof target.close === 'function') {
-                closables.push(() => target.close());
+            const target = exportKey ? cached?.exports?.[exportKey] : cached?.exports;
+            if (target && typeof target[method] === 'function') {
+                closables.push(() => target[method]());
             }
         } catch {
-            // módulo nunca cargado por este test; nada que cerrar
+            // módulo nunca cargado — nada que cerrar
         }
     };
+
+    // BullMQ queues y workers
     tryClose('./src/services/ReportQueueService', 'reportQueue');
     tryClose('./src/services/fleetmind/FleetMindQueueService', 'fleetmindQueue');
+
+    // ioredis raw connections (puede que los tests toquen servicios que las
+    // crean; cerrar con quit() para flush pending commands).
+    // Los `connection` no son exports, pero el servicio que los envuelve sí.
+    // RedisService expone un close/quit público si está disponible.
+    tryClose('./src/services/redisService', 'redisService', 'quit');
+    tryClose('./src/services/redisService', 'redisService', 'disconnect');
+
     await Promise.allSettled(closables.map((c) => c()));
 }, 10000);
 

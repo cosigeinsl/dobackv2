@@ -1,6 +1,49 @@
 /**
- * Tipos compartidos para SessionsAndRoutesView y componentes relacionados
+ * Tipos compartidos para SessionsAndRoutesView y componentes relacionados.
+ * T6-02 — extraídos aquí desde SessionsAndRoutesView.tsx para bajar LOC del archivo.
  */
+
+/** Timeline del hook useSessionsTimeline (ruta PDF + puntos 3D). */
+export type SessionsTimelineLike = {
+    ruta?: {
+        puntos?: Array<{ lat: number; lon?: number; lng?: number; timestamp?: string; speed?: number | null }>;
+        eventosEstabilidad?: Array<Record<string, unknown>>;
+        eventosVelocidad?: Array<Record<string, unknown>>;
+    };
+    timeline?: Array<{
+        tMs?: number;
+        timestamp?: string;
+        speedKmh?: number;
+        lat?: number;
+        lon?: number;
+        heading?: number;
+        stability?: { lateralAccel?: number; longitudinalAccel?: number };
+    }>;
+    stabilityEvents?: Array<{ anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }>;
+};
+
+export type DailyReportMissionSegment = {
+    type: string;
+    startTime: string;
+    endTime: string;
+    durationSeconds: number;
+    startLocation?: string;
+    endLocation?: string;
+};
+
+export type DailyReportMission = {
+    sessionId?: string;
+    vehicleName?: string;
+    vehicleId?: string;
+    startTime: string | Date;
+    endTime: string | Date;
+    totalDurationSeconds: number;
+    totalDistanceMeters: number;
+    timeline?: string[];
+    notes?: string[];
+    segments?: DailyReportMissionSegment[];
+};
+
 
 export interface RoutePoint {
     lat: number;

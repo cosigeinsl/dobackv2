@@ -50,12 +50,15 @@ import { NarrativeSection } from './components/NarrativeSection';
 import { StabilityChartsSection } from './components/StabilityChartsSection';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 import type {
+    DailyReportMission,
+    DailyReportMissionSegment,
     DailySummary,
     RoutePoint,
     Session,
     SessionListApiRow,
     SessionMapEvent,
-    SessionRoutePayloadState
+    SessionRoutePayloadState,
+    SessionsTimelineLike
 } from './sessionsAndRoutesTypes';
 
 export type { DailySummary, Session } from './sessionsAndRoutesTypes';
@@ -68,47 +71,6 @@ interface SessionsAndRoutesViewProps {
 
 const FORMACION_VEHICLE_KEY = 'formacion_vehicleId';
 const FORMACION_DATE_KEY = 'formacion_date';
-
-/** Timeline del hook (ruta PDF + puntos 3D) */
-type SessionsTimelineLike = {
-    ruta?: {
-        puntos?: Array<{ lat: number; lon?: number; lng?: number; timestamp?: string; speed?: number | null }>;
-        eventosEstabilidad?: Array<Record<string, unknown>>;
-        eventosVelocidad?: Array<Record<string, unknown>>;
-    };
-    timeline?: Array<{
-        tMs?: number;
-        timestamp?: string;
-        speedKmh?: number;
-        lat?: number;
-        lon?: number;
-        heading?: number;
-        stability?: { lateralAccel?: number; longitudinalAccel?: number };
-    }>;
-    stabilityEvents?: Array<{ anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }>;
-};
-
-type DailyReportMissionSegment = {
-    type: string;
-    startTime: string;
-    endTime: string;
-    durationSeconds: number;
-    startLocation?: string;
-    endLocation?: string;
-};
-
-type DailyReportMission = {
-    sessionId?: string;
-    vehicleName?: string;
-    vehicleId?: string;
-    startTime: string | Date;
-    endTime: string | Date;
-    totalDurationSeconds: number;
-    totalDistanceMeters: number;
-    timeline?: string[];
-    notes?: string[];
-    segments?: DailyReportMissionSegment[];
-};
 
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
     const _navigate = useNavigate();
