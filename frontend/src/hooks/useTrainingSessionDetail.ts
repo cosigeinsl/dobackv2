@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../config/api';
+import { trainingKeys } from '../constants/queryKeys';
 
 export type TrainingStatus = 'RUNNING' | 'FINISHED' | 'PROCESSED' | 'ERROR' | 'INVALIDATED' | 'UNASSIGNED';
 
@@ -96,21 +97,21 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
     const queryClient = useQueryClient();
 
     const summaryQuery = useQuery({
-        queryKey: ['training', 'session', sessionId],
+        queryKey: trainingKeys.session(sessionId ?? ''),
         queryFn: () => fetchSessionSummary(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,
     });
 
     const auditQuery = useQuery({
-        queryKey: ['training', 'session', sessionId, 'audit'],
+        queryKey: trainingKeys.sessionAudit(sessionId ?? ''),
         queryFn: () => fetchAuditLog(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token && fetchAudit,
         staleTime: 30 * 1000,
     });
 
     const eventsQuery = useQuery({
-        queryKey: ['training', 'session', sessionId, 'events'],
+        queryKey: trainingKeys.sessionEvents(sessionId ?? ''),
         queryFn: () => fetchSessionEvents(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,
@@ -130,8 +131,8 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
             }
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['training', 'session', sessionId] });
-            queryClient.invalidateQueries({ queryKey: ['training', 'session', sessionId, 'events'] });
+            queryClient.invalidateQueries({ queryKey: trainingKeys.session(sessionId ?? '') });
+            queryClient.invalidateQueries({ queryKey: trainingKeys.sessionEvents(sessionId ?? '') });
         },
     });
 
@@ -145,7 +146,7 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
             if (!res.ok) throw new Error('Error al reprocesar');
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['training', 'session', sessionId] });
+            queryClient.invalidateQueries({ queryKey: trainingKeys.session(sessionId ?? '') });
         },
     });
 
@@ -162,7 +163,7 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
             }
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['training', 'session', sessionId] });
+            queryClient.invalidateQueries({ queryKey: trainingKeys.session(sessionId ?? '') });
         },
     });
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../services/api';
+import { vehicleKeys } from '../constants/queryKeys';
 import { logger } from '../utils/logger';
 
 export interface Vehicle {
@@ -17,7 +18,7 @@ export interface Vehicle {
 
 export const useVehicles = () => {
     return useQuery({
-        queryKey: ['vehicles'],
+        queryKey: vehicleKeys.lists(),
         queryFn: async (): Promise<Vehicle[]> => {
             try {
                 logger.info('Obteniendo lista de vehículos desde /api/dashboard/vehicles');
@@ -43,7 +44,7 @@ export const useVehicles = () => {
 
 export const useVehicleById = (vehicleId: string | null) => {
     return useQuery({
-        queryKey: ['vehicle', vehicleId],
+        queryKey: vehicleKeys.detail(vehicleId ?? ''),
         queryFn: async (): Promise<Vehicle | null> => {
             if (!vehicleId) return null;
 
