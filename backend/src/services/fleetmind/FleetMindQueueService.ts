@@ -59,6 +59,12 @@ export const fleetmindQueue = new Queue('fleetmind-indexing', {
     }
 });
 
+/** T5-02 — close coordinated por queue + connection (tests / shutdown). */
+export async function closeFleetMindQueue(): Promise<void> {
+    try { await fleetmindQueue.close(); } catch { /* idempotent */ }
+    try { await connection.quit(); } catch { /* idempotent */ }
+}
+
 /**
  * Enqueue indexing for an entire source table (all records for an org).
  * No-op if FleetMind is disabled.

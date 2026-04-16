@@ -55,7 +55,7 @@ connection.connect().catch((error) => {
 });
 
 // Crear cola de reportes
-export const reportQueue = new Queue('reports', { 
+export const reportQueue = new Queue('reports', {
     connection,
     defaultJobOptions: {
         attempts: 3,
@@ -72,6 +72,16 @@ export const reportQueue = new Queue('reports', {
         }
     }
 });
+
+/**
+ * T5-02 — cierre coordinado de queue + connection para tests y shutdown.
+ * La connection se crea aparte (no managed by BullMQ) → hay que cerrarla
+ * explícitamente o queda colgada y Jest hace force-exit.
+ */
+export async function closeReportQueue(): Promise<void> {
+    try { await reportQueue.close(); } catch { /* idempotent */ }
+    try { await connection.quit(); } catch { /* idempotent */ }
+}
 
 /**
  * Convertir configuración de schedule a patrón cron

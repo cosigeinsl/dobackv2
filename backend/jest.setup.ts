@@ -30,6 +30,54 @@ process.env.RATE_LIMIT_WINDOW_MS = '900000';
 process.env.RATE_LIMIT_MAX_REQUESTS = '100';
 process.env.TRAINING_DEV_LOGIN = 'true';  // Para tests de integración que usan dev-login
 
+// T5-02 — mockear puppeteer/puppeteer-core globalmente. El browser singleton
+// deja handles abiertos que causan Jest force-exit con "intermediate value is
+// not a function" desde puppeteer-core/Debug.ts. Tests no renderizan PDFs
+// reales — si algún test necesita HTML→PDF real, debe desmockear localmente.
+// NOTA: jest.mock es hoisted; la factory debe ser inline.
+jest.mock('puppeteer', () => {
+    const page = {
+        goto: jest.fn(async () => undefined),
+        setContent: jest.fn(async () => undefined),
+        pdf: jest.fn(async () => Buffer.from('')),
+        screenshot: jest.fn(async () => Buffer.from('')),
+        close: jest.fn(async () => undefined),
+        setViewport: jest.fn(async () => undefined),
+        waitForSelector: jest.fn(async () => undefined),
+        evaluate: jest.fn(async () => undefined),
+    };
+    const browser = {
+        newPage: jest.fn(async () => page),
+        close: jest.fn(async () => undefined),
+    };
+    return {
+        __esModule: true,
+        default: { launch: jest.fn(async () => browser) },
+        launch: jest.fn(async () => browser),
+    };
+});
+jest.mock('puppeteer-core', () => {
+    const page = {
+        goto: jest.fn(async () => undefined),
+        setContent: jest.fn(async () => undefined),
+        pdf: jest.fn(async () => Buffer.from('')),
+        screenshot: jest.fn(async () => Buffer.from('')),
+        close: jest.fn(async () => undefined),
+        setViewport: jest.fn(async () => undefined),
+        waitForSelector: jest.fn(async () => undefined),
+        evaluate: jest.fn(async () => undefined),
+    };
+    const browser = {
+        newPage: jest.fn(async () => page),
+        close: jest.fn(async () => undefined),
+    };
+    return {
+        __esModule: true,
+        default: { launch: jest.fn(async () => browser) },
+        launch: jest.fn(async () => browser),
+    };
+});
+
 // ✅ Mock del logger para evitar problemas en tests
 jest.mock('./src/utils/logger', () => {
     const mockLogger = {
@@ -67,11 +115,24 @@ afterAll(async () => {
     // nada que cerrar.
     const closables: Array<() => Promise<unknown>> = [];
 
-    const tryClose = (modulePath: string, exportKey: string, method: 'close' | 'quit' | 'disconnect' = 'close') => {
+    const tryInvoke = (modulePath: string, exportKey: string) => {
         try {
             const resolved = require.resolve(modulePath);
             const cached = require.cache[resolved];
-            const target = exportKey ? cached?.exports?.[exportKey] : cached?.exports;
+            const fn = cached?.exports?.[exportKey];
+            if (typeof fn === 'function') {
+                closables.push(() => fn());
+            }
+        } catch {
+            // módulo nunca cargado — nada que cerrar
+        }
+    };
+
+    const tryMethod = (modulePath: string, exportKey: string, method: string) => {
+        try {
+            const resolved = require.resolve(modulePath);
+            const cached = require.cache[resolved];
+            const target = cached?.exports?.[exportKey];
             if (target && typeof target[method] === 'function') {
                 closables.push(() => target[method]());
             }
@@ -80,16 +141,12 @@ afterAll(async () => {
         }
     };
 
-    // BullMQ queues y workers
-    tryClose('./src/services/ReportQueueService', 'reportQueue');
-    tryClose('./src/services/fleetmind/FleetMindQueueService', 'fleetmindQueue');
+    // BullMQ queues — use exported closeX() which cierra queue + connection.
+    tryInvoke('./src/services/ReportQueueService', 'closeReportQueue');
+    tryInvoke('./src/services/fleetmind/FleetMindQueueService', 'closeFleetMindQueue');
 
-    // ioredis raw connections (puede que los tests toquen servicios que las
-    // crean; cerrar con quit() para flush pending commands).
-    // Los `connection` no son exports, pero el servicio que los envuelve sí.
-    // RedisService expone un close/quit público si está disponible.
-    tryClose('./src/services/redisService', 'redisService', 'quit');
-    tryClose('./src/services/redisService', 'redisService', 'disconnect');
+    // RedisService singleton
+    tryMethod('./src/services/redisService', 'redisService', 'disconnect');
 
     await Promise.allSettled(closables.map((c) => c()));
 }, 10000);

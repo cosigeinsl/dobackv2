@@ -185,13 +185,15 @@ jobs:
         DATABASE_URL: postgresql://postgres:ci-postgres-pass@localhost:5432/dobacksoft_test
       run: npx prisma db push --schema=../prisma/schema.prisma --skip-generate
 
-    # T5-02 PARTIAL — infra (Postgres + Redis) y ESM (uuid shim) OK; BullMQ
-    # teardown cierra reportQueue/fleetmindQueue/redisService pero otros módulos
-    # (puppeteer-core, workers) también leakean y causan force-exit espurios.
-    # Retirar continue-on-error cuando todos los módulos cierren limpio.
-    - name: 🧪 Tests Backend (integration — informativo hasta fixear leaks residuales)
+    # T5-02 CLOSED — integration tests block CI.
+    # Stack: Postgres service + Redis service + uuid ESM shim (moduleNameMapper)
+    # + BullMQ close helpers + puppeteer mock + --forceExit. El forceExit
+    # compensa handles residuales (setIntervals, open Prisma connections, etc.)
+    # que no afectan asserts pero impiden clean exit. Sin él, Jest timeout
+    # aunque los tests pasen. Auditar handles individualmente es trabajo
+    # separado — ver jest.setup.ts afterAll para teardown current state.
+    - name: 🧪 Tests Backend (integration)
       id: tests_backend_integration
-      continue-on-error: true
       working-directory: ./backend
       env:
         NODE_ENV: test
@@ -201,7 +203,7 @@ jobs:
         JWT_SECRET: ci-test-secret-not-for-production
         JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
         SESSION_SECRET: ci-test-session-secret-32chars
-      run: npx jest --testPathPattern="integration/" --passWithNoTests
+      run: npx jest --testPathPattern="integration/" --passWithNoTests --forceExit
 
     - name: 🧪 Tests Frontend
       id: tests_frontend
