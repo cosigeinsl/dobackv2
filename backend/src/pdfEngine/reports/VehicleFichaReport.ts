@@ -243,7 +243,7 @@ export class VehicleFichaReport {
                     evt.lon != null ? evt.lon.toFixed(5) : '—',
                     evt.speed != null ? String(Math.round(evt.speed)) : '—',
                 ]),
-                columnWidths: [0.22, 0.20, 0.14, 0.14, 0.14, 0.16],
+                columnWidths: [0.20, 0.24, 0.12, 0.14, 0.14, 0.16],
             };
             TableRenderer.render(layout, detailTable);
         }

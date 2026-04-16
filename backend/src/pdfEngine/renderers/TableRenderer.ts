@@ -216,7 +216,7 @@ export class TableRenderer {
         doc.font('Helvetica').fontSize(FONTS.tableCell.size).fillColor(rgb(COLORS.text));
 
         for (let i = 0; i < cells.length; i++) {
-            const cellText = (cells[i] ?? '').substring(0, 60); // Truncate long text
+            const cellText = (cells[i] ?? '').substring(0, 120);
             doc.text(cellText, x + CELL_PADDING_X, y + CELL_PADDING_Y, {
                 width: colWidthsPts[i] - CELL_PADDING_X * 2,
             });

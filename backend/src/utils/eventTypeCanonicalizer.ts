@@ -304,3 +304,40 @@ export function getTypeSeverity(type: string): number {
     const normalized = type.trim().toUpperCase() as StabilityEventType;
     return SEVERITY_LEVELS[normalized] || 0;
 }
+
+/**
+ * Labels legibles para PDF/UI. Abreviados para caber en columnas de reporte.
+ */
+const EVENT_TYPE_LABELS: Record<string, string> = {
+    VUELCO_INMINENTE: 'Vuelco Inminente',
+    VUELCO_CRITICO: 'Vuelco Crítico',
+    VUELCO_FRONTAL_CRITICO: 'Vuelco Front. Crít.',
+    VUELCO_FRONTAL: 'Vuelco Frontal',
+    VUELCO_LATERAL_DERECHA: 'Vuelco Lat. Der.',
+    VUELCO_LATERAL_IZQUIERDA: 'Vuelco Lat. Izq.',
+    VUELCO_LATERAL: 'Vuelco Lateral',
+    DERIVA_PELIGROSA: 'Deriva Peligrosa',
+    DERIVA_PELIGROSA_DERECHA: 'Deriva Der.',
+    DERIVA_PELIGROSA_IZQUIERDA: 'Deriva Izq.',
+    FRENADA_SEVERA: 'Frenada Severa',
+    FRENADA_BRUSCA: 'Frenada Brusca',
+    ACELERACION_SEVERA: 'Aceleración Severa',
+    ACELERACION_FUERTE: 'Aceleración Fuerte',
+    MANIOBRA_BRUSCA: 'Maniobra Brusca',
+    RIESGO_VUELCO: 'Riesgo Vuelco',
+    ZONA_INESTABLE: 'Zona Inestable',
+    CURVA_RAPIDA_DERECHA: 'Curva Rápida Der.',
+    CURVA_RAPIDA_IZQUIERDA: 'Curva Rápida Izq.',
+    ESTABILIDAD_BAJA: 'Estabilidad Baja',
+};
+
+/**
+ * Convierte un tipo de evento crudo a label legible para reportes.
+ * Soporta tipos v2.1 canónicos y legacy (SEVERIDAD:TIPO).
+ */
+export function humanizeEventType(raw: string): string {
+    const upper = raw.trim().toUpperCase();
+    // Legacy format: "MODERADA:DERIVA_PELIGROSA" → extract type after ":"
+    const typePart = upper.includes(':') ? upper.split(':').pop()! : upper;
+    return EVENT_TYPE_LABELS[typePart] ?? typePart.replace(/_/g, ' ');
+}

@@ -8,6 +8,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import { querySpeedDurationMethodG } from './SpeedDurationMethodGService';
+import { humanizeEventType } from '../utils/eventTypeCanonicalizer';
 
 export interface SpeedByRoadType {
     roadType: string;
@@ -471,7 +472,7 @@ async function queryStabilityEventsDetailed(
 
     return rows.map((r) => ({
         timestamp: r.timestamp,
-        type: r.type ?? 'DESCONOCIDO',
+        type: humanizeEventType(r.type ?? 'DESCONOCIDO'),
         severity: r.severity ?? 'LEVE',
         lat: r.lat ?? null,
         lon: r.lon ?? null,
