@@ -148,63 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }));
         }
 
-        // Si no hay usuario válido localmente, intentar obtenerlo del backend
-        if (token) {
-          apiService.setAuthToken(token);
-          logger.info('🔑 Token configurado, intentando obtener perfil del backend');
-
-          apiService.post('/api/auth/refresh-profile')
-            .then(profileResponse => {
-              if (profileResponse.success && profileResponse.data) {
-                const userData = profileResponse.data as User;
-                logger.info('✅ Perfil obtenido del backend:', profileResponse.data);
-                authService['currentUser'] = userData;
-                localStorage.setItem('auth_user', JSON.stringify(userData));
-
-                setState((prev) => ({
-                  ...prev,
-                  user: userData,
-                  isAuthenticated: true,
-                  isLoading: false,
-                  isInitialized: true,
-                }));
-              } else {
-                logger.warn('⚠️ Respuesta del perfil inválida');
-                setState((prev) => ({
-                  ...prev,
-                  isAuthenticated: false,
-                  isLoading: false,
-                  isInitialized: true,
-                }));
-              }
-            })
-            .catch(error => {
-              logger.warn('⚠️ Error obteniendo perfil:', error);
-              setState((prev) => ({
-                ...prev,
-                isAuthenticated: false,
-                isLoading: false,
-                isInitialized: true,
-              }));
-            });
-        } else {
-          logger.debug('No hay token disponible');
-          setState((prev) => ({
-            ...prev,
-            isAuthenticated: false,
-            isLoading: false,
-            isInitialized: true,
-          }));
-        }
-
-        setState((prev) => ({
-          ...prev,
-          user,
-          isAuthenticated,
-          isLoading: false,
-          isInitialized,
-        }));
-
         logger.info('Estado de autenticacion inicializado', {
           user,
           userRole: user?.role,

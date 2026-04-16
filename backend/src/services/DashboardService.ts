@@ -41,7 +41,8 @@ export class DashboardService {
             // Obtener métricas de sesiones
             const sessionStats = await prisma.session.aggregate({
                 where: {
-                    Vehicle: { organizationId }
+                    organizationId,
+                    type: { not: 'TRAINING' }
                 },
                 _count: true,
                 _avg: {
@@ -322,7 +323,7 @@ export class DashboardService {
             logger.info('Obteniendo métricas para organización:', organizationId);
             const [totalVehicles, totalSessions] = await Promise.all([
                 prisma.vehicle.count({ where: { organizationId } }),
-                prisma.session.count({ where: { Vehicle: { organizationId } } })
+                prisma.session.count({ where: { organizationId, type: { not: 'TRAINING' } } })
             ]);
             return {
                 totalVehicles,
@@ -338,7 +339,8 @@ export class DashboardService {
         try {
             const sessions = await prisma.session.findMany({
                 where: {
-                    Vehicle: { organizationId }
+                    organizationId,
+                    type: { not: 'TRAINING' }
                 },
                 orderBy: {
                     startTime: 'desc'
@@ -402,7 +404,9 @@ export class DashboardService {
                     status: true,
                     _count: {
                         select: {
-                            Session: true
+                            Session: {
+                                where: { type: { not: 'TRAINING' } }
+                            }
                         }
                     }
                 }

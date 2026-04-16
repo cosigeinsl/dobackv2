@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './scripts/testing',
-  testMatch: /e2e-manager-flows\.spec\.ts/,
+  testMatch: /(e2e-manager-flows|e2e-audit-v14-smoke)\.spec\.ts/,
   timeout: 60000,
   retries: process.env.CI ? 2 : 0,
   workers: 1,

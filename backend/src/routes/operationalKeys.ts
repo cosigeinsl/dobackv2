@@ -61,7 +61,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
-        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId, type: { not: 'TRAINING' } };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
@@ -395,7 +395,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
-        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId, type: { not: 'TRAINING' } };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
@@ -521,7 +521,7 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros (Madrid para un solo día, UTC para rango)
-        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId, type: { not: 'TRAINING' } };
 
         if (vehicleId) {
             sessionFilters.vehicleId = vehicleId;

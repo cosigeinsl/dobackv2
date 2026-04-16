@@ -191,6 +191,14 @@ export class IngestionService {
             errors: []
         };
 
+        // T4-02 FIX: Adquirir lock Redis antes de deleteMany para evitar race con scanAndEnqueue
+        const lockAcquired = await redisService.acquireLock(SCAN_LOCK_KEY, SCAN_LOCK_TTL);
+        if (!lockAcquired) {
+            logger.warn('⚠️ forceRescan: otro escaneo ya está en progreso, abortando');
+            result.errors.push('Escaneo ya en progreso en otra instancia');
+            return result;
+        }
+
         try {
             // Obtener organizaciones
             const organizations = organizationId
@@ -251,6 +259,9 @@ export class IngestionService {
             logger.error('Error en forceRescan', error);
             result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
+        } finally {
+            // T4-02 FIX: Siempre liberar el lock
+            await redisService.releaseLock(SCAN_LOCK_KEY);
         }
     }
 
@@ -622,15 +633,54 @@ export class IngestionService {
      * Agrupa archivos por vehículo y fecha para procesarlos juntos.
      * @param limit - Límite de grupos a procesar (opcional). Si no se pasa, procesa todos.
      * @param concurrency - Grupos a procesar en paralelo (1-8). Por defecto 1 (secuencial).
+     * @param organizationId - T4-01: procesar solo jobs de una org específica (opcional).
+     *                         Si no se pasa, procesa todas (comportamiento legacy).
      */
-    async processPendingJobs(limit?: number, concurrency: number = 1): Promise<ProcessResult> {
+    async processPendingJobs(limit?: number, concurrency: number = 1, organizationId?: string): Promise<ProcessResult> {
         return processPendingJobsFn(
             this.processor,
             this.getOrCreateVehicle.bind(this),
             this.dataFolder,
             limit,
-            concurrency
+            concurrency,
+            organizationId
         );
+    }
+
+    /**
+     * T4-01: procesa jobs PENDING org por org para limitar memoria y aislar fallos.
+     * Itera sobre todas las organizaciones con jobs pendientes y procesa cada una por separado.
+     */
+    async processPendingJobsPerOrg(limit?: number, concurrency: number = 1): Promise<ProcessResult> {
+        const orgsWithPending = await prisma.ingestionJob.groupBy({
+            by: ['organizationId'],
+            where: { status: 'PENDING' }
+        });
+
+        const aggregated: ProcessResult = {
+            jobsProcessed: 0,
+            jobsCompleted: 0,
+            jobsFailed: 0,
+            sessionIds: [],
+            errors: []
+        };
+
+        for (const { organizationId } of orgsWithPending) {
+            try {
+                const partial = await this.processPendingJobs(limit, concurrency, organizationId);
+                aggregated.jobsProcessed += partial.jobsProcessed;
+                aggregated.jobsCompleted += partial.jobsCompleted;
+                aggregated.jobsFailed += partial.jobsFailed;
+                aggregated.sessionIds.push(...partial.sessionIds);
+                aggregated.errors.push(...partial.errors);
+            } catch (error) {
+                const msg = error instanceof Error ? error.message : String(error);
+                logger.error(`processPendingJobsPerOrg: error en org ${organizationId}`, { error: msg });
+                aggregated.errors.push(`Org ${organizationId}: ${msg}`);
+            }
+        }
+
+        return aggregated;
     }
 
     /**

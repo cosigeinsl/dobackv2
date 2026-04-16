@@ -133,9 +133,7 @@ describe('CommandCenterWebSocket', () => {
     beforeEach(() => {
         jest.clearAllMocks();
 
-        // Reset the unsubscribers array to avoid errors from non-function entries
-        // left by prior tests that push mock return values
-        (CommandCenterWebSocket as any).unsubscribers = [];
+        // T5-04: unsubscribers son per-client ahora; shutdown() los libera.
 
         // Reset module-level state via shutdown (safe even if not init'd)
         try {

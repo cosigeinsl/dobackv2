@@ -329,6 +329,48 @@ export const applyOrganizationFilter = () => {
     };
 };
 
+// ==================== ADMIN OR ALLOWED MANAGER ====================
+
+/**
+ * Helper: determina si un usuario es ADMIN o un MANAGER con email en SUPER_USER_EMAILS.
+ * Extraído para consistencia (T2-02) y evitar duplicación verbatim en 10 handlers.
+ */
+export function isAdminOrAllowedManager(user: { role: string; email?: string | null } | undefined): boolean {
+    if (!user) return false;
+    if (user.role === 'ADMIN') return true;
+    if (user.role !== 'MANAGER') return false;
+    const allowed = (process.env.SUPER_USER_EMAILS || '')
+        .split(',')
+        .map(e => e.trim())
+        .filter(Boolean);
+    return allowed.includes(user.email ?? '');
+}
+
+/**
+ * Middleware: bloquea si no es ADMIN ni MANAGER con email permitido.
+ * Reemplaza el bloque copy-paste en ingestion.ts (T2-02).
+ */
+export const requireAdminOrAllowedManager = (req: AuthRequest, res: Response, next: NextFunction) => {
+    const user = req.user;
+    if (!user) {
+        return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+    if (!isAdminOrAllowedManager(user)) {
+        logger.warn('Acceso denegado - no es ADMIN ni MANAGER permitido', {
+            userId: user.id,
+            userRole: user.role,
+            path: req.path,
+            method: req.method,
+            ip: req.ip
+        });
+        return res.status(403).json({
+            success: false,
+            error: 'No tienes permisos para realizar esta acción'
+        });
+    }
+    return next();
+};
+
 // ==================== HELPERS ====================
 
 /**

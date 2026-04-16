@@ -3,6 +3,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../config/api';
+import { trainingKeys } from '../constants/queryKeys';
 
 export interface ExamResult {
     result: 'APTO' | 'SUSPENSO';
@@ -29,7 +30,7 @@ async function fetchExamResult(sessionId: string, token: string): Promise<ExamRe
 
 export function useTrainingSessionExam(sessionId: string | undefined, token: string | null) {
     return useQuery({
-        queryKey: ['training', 'session', sessionId, 'exam'],
+        queryKey: trainingKeys.sessionExam(sessionId ?? ''),
         queryFn: () => fetchExamResult(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,

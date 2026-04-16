@@ -26,6 +26,13 @@ export class FleetMindController {
             const response = await chat(orgId, userId, message.trim(), conversationId);
             res.json({ success: true, data: response });
         } catch (error) {
+            // T7-01: respetar statusCode 400 de prompt injection u otros errores de validación
+            const statusCode = (error as Error & { statusCode?: number })?.statusCode;
+            if (statusCode === 400) {
+                logger.warn('[FleetMind] Chat rejected', { reason: error instanceof Error ? error.message : String(error) });
+                res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid request' });
+                return;
+            }
             logger.error('[FleetMind] Chat error', { error: error instanceof Error ? error.message : String(error) });
             res.status(503).json({ error: 'FleetMind service temporarily unavailable' });
         }

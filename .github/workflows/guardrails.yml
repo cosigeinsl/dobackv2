@@ -24,13 +24,17 @@ jobs:
       - name: 📚 Install dependencies
         run: |
           npm install -g ts-node typescript@latest --legacy-peer-deps
-          npm install glob --legacy-peer-deps
-      
+          npm install glob @types/node --legacy-peer-deps
+
       - name: 🔍 Run Guardrails Scanners
         id: scan
-        run: |
-          npx ts-node scripts/guardrails/run-guardrails.ts scan
+        # T5-06 — INFRA LISTA (run-guardrails.ts compila con --compiler-options).
+        # Sigue informativo porque scripts/guardrails/scanners/scan-all.ts tiene
+        # errores de tipos pre-existentes (logger/runAllScans redeclarados).
+        # Fixear esos y retirar continue-on-error en su propio PR.
         continue-on-error: true
+        run: |
+          npx ts-node --compiler-options '{"module":"commonjs","types":["node"],"esModuleInterop":true}' scripts/guardrails/run-guardrails.ts scan
       
       - name: 📊 Upload Scan Reports
         if: always()
@@ -97,7 +101,7 @@ jobs:
               body: body
             });
       
-      - name: ⚠️ Report violations (informativo)
+      - name: ⚠️ Report violations (informativo — T5-06 parcial)
         if: steps.scan.outcome == 'failure'
         run: |
-          echo "⚠️ Guardrails violations detected - see reports for details"
+          echo "⚠️ Guardrails scan failed — ver reports. Aún informativo hasta fixear scan-all.ts"

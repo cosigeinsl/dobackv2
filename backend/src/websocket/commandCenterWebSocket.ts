@@ -82,7 +82,6 @@ const orgClientCount = new Map<string, number>();
 export class CommandCenterWebSocket {
     private static wss: WebSocketServer | null = null;
     private static heartbeatTimer: NodeJS.Timeout | null = null;
-    private static unsubscribers: Array<() => void> = [];
 
     /**
      * Initialize the WebSocket server.
@@ -125,10 +124,13 @@ export class CommandCenterWebSocket {
             this.heartbeatTimer = null;
         }
 
-        for (const unsub of this.unsubscribers) {
-            unsub();
+        // T5-04: liberar listeners por cliente (ya no hay array estático)
+        for (const c of clients.values()) {
+            for (const unsub of c.unsubscribers ?? []) {
+                try { unsub(); } catch { /* ignore */ }
+            }
+            c.unsubscribers = [];
         }
-        this.unsubscribers = [];
 
         for (const client of clients.values()) {
             const ws = client.ws as WebSocket;
@@ -185,6 +187,7 @@ export class CommandCenterWebSocket {
         const client: CommandCenterClient = {
             id: clientId,
             ws,
+            unsubscribers: [],
             organizationId: auth.organizationId,
             userId: auth.userId,
             authType: auth.authType,
@@ -386,7 +389,7 @@ export class CommandCenterWebSocket {
                     });
                 }
             );
-            this.unsubscribers.push(unsub);
+            client.unsubscribers!.push(unsub);
 
             // Send initial state snapshot so the client doesn't wait for the next poll
             const positions = commandCenterService.getOrgPositions(client.organizationId);
@@ -413,7 +416,7 @@ export class CommandCenterWebSocket {
                     });
                 }
             );
-            this.unsubscribers.push(unsub);
+            client.unsubscribers!.push(unsub);
         }
 
         // Wire up stability + vehicle state forwarding for fleet:stability
@@ -429,7 +432,7 @@ export class CommandCenterWebSocket {
                     });
                 }
             );
-            this.unsubscribers.push(unsubStability);
+            client.unsubscribers!.push(unsubStability);
 
             const unsubVehicleState = commandCenterService.onVehicleStateUpdate(
                 client.organizationId,
@@ -442,7 +445,7 @@ export class CommandCenterWebSocket {
                     });
                 }
             );
-            this.unsubscribers.push(unsubVehicleState);
+            client.unsubscribers!.push(unsubVehicleState);
         }
 
         // Wire up vehicle-specific telemetry channel: vehicle:<id>:telemetry
@@ -486,7 +489,7 @@ export class CommandCenterWebSocket {
                     }
                 }
             );
-            this.unsubscribers.push(unsub);
+            client.unsubscribers!.push(unsub);
         }
 
         // Wire up training live channel: training:<sessionId>:live
@@ -519,8 +522,8 @@ export class CommandCenterWebSocket {
                     });
                 })
             );
-            this.unsubscribers.push(() => {
-                import('../services/RedisPubSubService').then(m => 
+            client.unsubscribers!.push(() => {
+                import('../services/RedisPubSubService').then(m =>
                     m.redisPubSub.unsubscribe(`cc:org:${client.organizationId}:training:${sessionId}:live`).catch(() => {})
                 );
             });
@@ -563,6 +566,17 @@ export class CommandCenterWebSocket {
     // -----------------------------------------------------------------------
 
     private static handleDisconnect(client: CommandCenterClient): void {
+        // T5-04 FIX: liberar todos los listeners del cliente para evitar memory leak
+        for (const unsub of client.unsubscribers ?? []) {
+            try { unsub(); } catch (err) {
+                logger.warn('Error en unsubscribe al desconectar cliente', {
+                    clientId: client.id,
+                    error: err instanceof Error ? err.message : String(err)
+                });
+            }
+        }
+        client.unsubscribers = [];
+
         clients.delete(client.id);
         const count = orgClientCount.get(client.organizationId) ?? 1;
         if (count <= 1) {

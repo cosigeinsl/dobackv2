@@ -259,7 +259,8 @@ class UnifiedMetricsService {
         });
 
         const conditions: Prisma.Sql[] = [
-            Prisma.sql`s."organizationId" = ${organizationId}`
+            Prisma.sql`s."organizationId" = ${organizationId}`,
+            Prisma.sql`s."type" != 'TRAINING'`
         ];
 
         if (sessionIds && sessionIds.length > 0) {
@@ -595,7 +596,10 @@ class UnifiedMetricsService {
         const { organizationId, vehicleId, dateFrom, dateTo } = params;
 
         // Obtener sesiones
-        const where: Prisma.SessionWhereInput = { organizationId };
+        const where: Prisma.SessionWhereInput = {
+            organizationId,
+            type: { not: 'TRAINING' }
+        };
 
         if (vehicleId) {
             where.vehicleId = vehicleId;

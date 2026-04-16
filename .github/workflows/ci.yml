@@ -114,16 +114,32 @@ jobs:
     name: 🧪 Tests
     runs-on: ubuntu-latest
     needs: [backend-check, frontend-check, dependency-audit]
-    
+
+    # T5-02: PostgreSQL service para integration tests (no más continue-on-error)
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-pass
+          POSTGRES_DB: dobacksoft_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+
     steps:
     - name: 📥 Checkout código
       uses: actions/checkout@v4
-      
+
     - name: 🟢 Setup Node.js
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-        
+
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
       run: npm ci --legacy-peer-deps
@@ -154,10 +170,27 @@ jobs:
         JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
         SESSION_SECRET: ci-test-session-secret-32chars
 
-    - name: 🧪 Tests Backend (integration — informativo, requiere DB)
-      id: tests_backend_integration
-      continue-on-error: true  # Requiere PostgreSQL que no está en CI bare runner
+    - name: 🗄️ Aplicar schema Prisma a Postgres de tests
       working-directory: ./backend
+      env:
+        DATABASE_URL: postgresql://postgres:ci-postgres-pass@localhost:5432/dobacksoft_test
+      run: npx prisma db push --schema=../prisma/schema.prisma --skip-generate
+
+    # T5-02: infraestructura lista (Postgres service + prisma db push).
+    # Sigue informativo temporalmente: 6 suites pre-existentes fallan con
+    # SyntaxError "Unexpected token 'export'" por módulos ESM que ts-jest
+    # no transforma (requiere transformIgnorePatterns). Fixear y eliminar
+    # continue-on-error en su propio PR.
+    - name: 🧪 Tests Backend (integration — informativo hasta fixear ESM)
+      id: tests_backend_integration
+      continue-on-error: true
+      working-directory: ./backend
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://postgres:ci-postgres-pass@localhost:5432/dobacksoft_test
+        JWT_SECRET: ci-test-secret-not-for-production
+        JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
+        SESSION_SECRET: ci-test-session-secret-32chars
       run: npx jest --testPathPattern="integration/" --passWithNoTests
 
     - name: 🧪 Tests Frontend

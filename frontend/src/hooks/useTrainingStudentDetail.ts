@@ -4,6 +4,7 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
+import { trainingKeys } from '../constants/queryKeys';
 
 export type TrainingStatus = 'RUNNING' | 'FINISHED' | 'PROCESSED' | 'ERROR' | 'INVALIDATED' | 'UNASSIGNED';
 
@@ -38,15 +39,15 @@ export function useTrainingStudentDetail(studentId: string | undefined, token: s
     const queryClient = useQueryClient();
 
     const query = useQuery({
-        queryKey: ['training', 'student', studentId],
+        queryKey: trainingKeys.student(studentId ?? ''),
         queryFn: () => fetchStudentDetail(studentId ?? '', token ?? ''),
         enabled: !!studentId && !!token,
         staleTime: 30 * 1000,
     });
 
     const invalidateQueries = useCallback(() => {
-        queryClient.invalidateQueries({ queryKey: ['training', 'student', studentId] });
-        queryClient.invalidateQueries({ queryKey: ['training', 'students'] });
+        queryClient.invalidateQueries({ queryKey: trainingKeys.student(studentId ?? '') });
+        queryClient.invalidateQueries({ queryKey: trainingKeys.students() });
     }, [queryClient, studentId]);
 
     return {

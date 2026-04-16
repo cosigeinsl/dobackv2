@@ -3,6 +3,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
+import { trainingKeys } from '../constants/queryKeys';
 
 export interface StudentItem {
     id: string;
@@ -31,7 +32,7 @@ async function fetchStudents(token: string): Promise<StudentItem[]> {
 
 export function useTrainingStudents(token: string | null) {
     return useQuery({
-        queryKey: ['training', 'students'],
+        queryKey: trainingKeys.students(),
         queryFn: () => fetchStudents(token ?? ''),
         enabled: !!token,
         staleTime: 30 * 1000,

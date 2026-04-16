@@ -340,7 +340,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
 
                         <div
                             ref={mapContainerRef}
-                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-lg border border-slate-300 overflow-hidden`}
+                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[300px] lg:h-[500px]'} rounded-lg border border-slate-300 overflow-hidden`}
                             style={isFullscreen ? { height: '100vh', width: '100vw' } : {}}
                         >
                             <MapContainer

@@ -240,7 +240,7 @@ export class OpenAIResponsesService {
             const { aiCostGuard } = await import('./ai/CostGuard');
             const orgId = params.organizationId ?? (params as unknown as Record<string, unknown>).orgId as string ?? 'unknown';
             const userId = params.userId ?? (params as unknown as Record<string, unknown>).userId as string ?? 'unknown';
-            const guardResult = aiCostGuard.check(orgId, userId);
+            const guardResult = await aiCostGuard.check(orgId, userId);
             if (!guardResult.allowed) {
                 logger.warn('OpenAI request BLOCKED by CostGuard', { reason: guardResult.reason, orgId, userId });
                 return this.simulateResponse(params);
@@ -288,12 +288,12 @@ export class OpenAIResponsesService {
             }
 
             // CostGuard: registrar request exitoso
-            aiCostGuard.record(orgId, userId);
+            await aiCostGuard.record(orgId, userId);
 
             logger.info('Respuesta generada exitosamente', {
                 responseId: response.id,
                 outputItems: response.output.length,
-                costGuardStats: aiCostGuard.getStats()
+                costGuardStats: await aiCostGuard.getStats()
             });
 
             // AI usage tracking: log + persist (fire-and-forget)

@@ -133,6 +133,20 @@ export class AdminAPI {
         }
     }
 
+    static async deleteVehicle(vehicleId: string): Promise<void> {
+        try {
+            const response = await apiService.delete<AdminApiResponse<void>>(
+                `/api/vehicles/${vehicleId}`
+            );
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error eliminando vehículo');
+            }
+        } catch (error) {
+            logger.error('Error eliminando vehículo', { error, vehicleId });
+            throw error;
+        }
+    }
+
     // Gestión de organizaciones (backend: /api/organizations)
     static async getOrganizations(): Promise<OrganizationDTO[]> {
         try {

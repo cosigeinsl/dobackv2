@@ -18,6 +18,7 @@ import { IngestionController } from '../controllers/IngestionController';
 import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 import { prisma } from '../lib/prisma';
 import { authenticate, authorize } from '../middleware/auth';
+import { isAdminOrAllowedManager } from '../middleware/authorization';
 import { requireOrg } from '../middleware/requireOrg';
 import { validateBody } from '../middleware/validate';
 import { processIngestionSchema, purgeDataSchema } from '../middleware/schemas';
@@ -376,10 +377,7 @@ router.post('/scan', async (req: Request, res: Response) => {
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar escaneo manual'
@@ -455,10 +453,7 @@ router.post('/process', validateBody(processIngestionSchema), async (req: Reques
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar procesamiento manual'
@@ -560,10 +555,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para forzar reprocesamiento'
@@ -689,10 +681,7 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar esta corrección'
@@ -735,10 +724,7 @@ async function handleFullRegenerationStart(
         const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar regeneración'
@@ -844,10 +830,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
         const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar regeneración de eventos'
@@ -931,10 +914,7 @@ router.post('/backup-db', authorize(['ADMIN']), async (req: Request, res: Respon
         if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar backup'
@@ -989,10 +969,7 @@ router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
         const { vehicleId } = req.body;
 
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para eliminar datos de vehículos'
@@ -1061,10 +1038,7 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para iniciar FileWatcher'
@@ -1098,10 +1072,7 @@ router.post('/filewatcher/stop', async (req: Request, res: Response) => {
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
-        const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email ?? '');
-
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
+        if (!isAdminOrAllowedManager(user)) {
             return res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para detener FileWatcher'

@@ -314,6 +314,10 @@ interface ApiGeofenceEvent {
     };
 
     const handleDeleteGeofence = async (geofenceId: string) => {
+        // T11-06: confirmación obligatoria antes de eliminar
+        if (!window.confirm('¿Seguro que querés eliminar esta geocerca? Esta acción no se puede deshacer.')) {
+            return;
+        }
         try {
             logger.info('Eliminando geofence', { id: geofenceId });
             const response = await apiService.delete(`/api/geofences/${geofenceId}`);
