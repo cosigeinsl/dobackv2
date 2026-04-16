@@ -60,7 +60,7 @@
 | 33 | T6-02: SessionsAndRoutesView split | HIGH | REFACTOR | 3-5 días |
 | 34 | T11-04: Nav component consolidation (4→1) | MEDIUM | REFACTOR | 2-3 días |
 | 35 | T11-05: MUI+Tailwind !important cleanup | MEDIUM | REFACTOR | 3-4 días |
-| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | PARTIAL — type-check blocks; scan still informative (175 critical violations to clean) |
+| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | PARTIAL — type-check blocks. Scan sigue informativo: console.* 0/5 (CERRADO), orgId 170/170 pendiente pero scanner regex-based tiene muchos falsos positivos (intento de tuning 2026-04-16 empeoró de 170 a 174). Refactor AST-based (ts-morph) propio, 1-2 días. |
 | 37 | T12-04: API docs top 20 endpoints | MEDIUM | DESIGN | 2-3 días |
 
 ---
