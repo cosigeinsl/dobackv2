@@ -30,6 +30,7 @@ export class CSVExportService {
             const sessions = await prisma.session.findMany({
                 where: {
                     organizationId,
+                    type: { not: 'TRAINING' },
                     vehicleId: vehicleIds ? { in: vehicleIds } : undefined,
                     startTime: startDate ? { gte: startDate } : undefined,
                     endTime: endDate ? { lte: endDate } : undefined

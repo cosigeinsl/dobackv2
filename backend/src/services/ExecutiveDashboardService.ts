@@ -64,6 +64,7 @@ export class ExecutiveDashboardService {
         sessionsToday = await prisma.session.findMany({
           where: {
             organizationId,
+            type: { not: 'TRAINING' },
             startTime: { gte: todayStart }
           },
           select: {
@@ -82,6 +83,7 @@ export class ExecutiveDashboardService {
         sessionsYesterday = await prisma.session.findMany({
           where: {
             organizationId,
+            type: { not: 'TRAINING' },
             startTime: {
               gte: yesterdayStart,
               lt: yesterdayEnd
@@ -103,6 +105,7 @@ export class ExecutiveDashboardService {
         sessionsLastWeek = await prisma.session.findMany({
           where: {
             organizationId,
+            type: { not: 'TRAINING' },
             startTime: {
               gte: lastWeekStart,
               lt: todayStart

@@ -61,7 +61,10 @@ export class ReportService {
         dateRange?: { from: string; to: string };
         organizationId: string;
     }) {
-        const where: Record<string, unknown> = { organizationId: params.organizationId };
+        const where: Record<string, unknown> = {
+            organizationId: params.organizationId,
+            type: { not: 'TRAINING' }
+        };
 
         if (params.sessionIds?.length) {
             where.id = { in: params.sessionIds };

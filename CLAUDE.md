@@ -8,7 +8,7 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 
 - **Backend:** Node.js + Express 4, TypeScript 5.8, Prisma 6 (ORM), PostgreSQL 17 + PostGIS
 - **Frontend:** React 18, Vite 6, TypeScript 5.8, Tailwind CSS 4, Zustand (stores puntuales), React Query 5
-- **UI libs:** MUI 5, Ant Design 5, Leaflet/react-leaflet, Chart.js, Recharts, D3 v7
+- **UI libs:** MUI 5, Leaflet/react-leaflet, Chart.js, Recharts
 - **Auth:** JWT (jsonwebtoken), Passport (Google OAuth), bcrypt
 - **Queue/Cache:** BullMQ 5, Redis 7 (ioredis), node-cron 3
 - **Maps routing:** Valhalla (map matching), TomTom SDK, OpenStreetMap/OSM PBF import

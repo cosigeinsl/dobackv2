@@ -322,7 +322,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                 <span>Correctos (dentro del límite)</span>
                             </div>
                         </div>
-                        <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                        <div className="h-[60vh] rounded-xl border border-slate-300 overflow-hidden">
                             <UnifiedMapComponent
                                 center={[40.5149, -3.7578]}
                                 zoom={12}

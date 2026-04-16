@@ -1023,7 +1023,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                         {/* Mapa con Recorrido Real */}
                         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                             <h3 className="text-lg font-semibold text-slate-800 mb-4">Mapa de Recorrido con Eventos de Estabilidad</h3>
-                            <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                            <div className="h-[60vh] rounded-xl border border-slate-300 overflow-hidden">
                                 <UnifiedMapComponent
                                     points={[
                                         {

@@ -738,10 +738,10 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
             )}
 
             {/* Grid: Mapa izquierda (2/3), Ranking derecha (1/3) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:min-h-[600px]">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:min-h-[50vh]">
                 {/* Mapa a la izquierda */}
                 <div className="lg:col-span-2" data-tour="sesiones-mapa">
-                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)] min-h-[320px] lg:min-h-[600px]">
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)] min-h-[320px] lg:min-h-[50vh]">
                         <div className="flex items-center gap-2 mb-3 px-4 py-3 rounded-t-lg text-white text-sm font-semibold uppercase tracking-wide" style={{ backgroundColor: '#1e3a8a' }}>
                             <MapIcon className="h-4 w-4 text-white" />
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
@@ -861,7 +861,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
 
                 {/* Ranking a la derecha */}
                 <div className="lg:col-span-1" data-tour="sesiones-ranking">
-                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)] min-h-[280px] lg:min-h-[600px]">
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)] min-h-[280px] lg:min-h-[50vh]">
                         <div className="mb-3 flex-shrink-0">
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
                                 🏁 Ranking de Sesiones

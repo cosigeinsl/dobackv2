@@ -264,7 +264,7 @@ const StabilityMapWithFilters: React.FC<StabilityMapWithFiltersProps> = ({
                                     <span>Leves (35-50% estabilidad)</span>
                                 </div>
                             </div>
-                            <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                            <div className="h-[60vh] rounded-xl border border-slate-300 overflow-hidden">
                                 <UnifiedMapComponent
                                     center={[40.5149, -3.7578]}
                                     zoom={12}
@@ -283,7 +283,7 @@ const StabilityMapWithFilters: React.FC<StabilityMapWithFiltersProps> = ({
                                 <h3 className="text-lg font-semibold text-slate-800">Puntos Críticos</h3>
                             </div>
 
-                            <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                            <div className="space-y-3 max-h-[60vh] overflow-y-auto">
                                 {rankedPoints.length === 0 ? (
                                     <div className="text-center text-slate-500 py-8">
                                         <MagnifyingGlassIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />

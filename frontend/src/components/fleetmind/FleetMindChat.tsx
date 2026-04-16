@@ -102,7 +102,7 @@ export function FleetMindChat() {
     }, [input, loading, conversationId]);
 
     return (
-        <div className="flex flex-col h-[600px] bg-gray-50 rounded-lg border border-gray-200">
+        <div className="flex flex-col h-[60vh] bg-gray-50 rounded-lg border border-gray-200">
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b bg-white rounded-t-lg">
                 <div>

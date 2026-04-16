@@ -16,7 +16,7 @@ export function HeatmapView() {
     }, [preset]);
 
     return (
-        <div className="h-[600px] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="h-[60vh] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <MapContainer center={mapCenter} zoom={11} className="h-full w-full">
                 <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                 {points.map((point, index) => (

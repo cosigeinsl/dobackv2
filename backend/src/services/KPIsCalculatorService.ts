@@ -251,7 +251,8 @@ export async function calculateDailySummariesForKPIs(params: {
 
     const where: Prisma.SessionWhereInput = {
         id: { in: sessionIds },
-        organizationId
+        organizationId,
+        type: { not: 'TRAINING' }
     };
 
     if (vehicleIds && vehicleIds.length > 0) {

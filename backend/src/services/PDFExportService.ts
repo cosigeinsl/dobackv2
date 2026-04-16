@@ -1239,6 +1239,7 @@ export class PDFExportService {
             const sessions = await prisma.session.findMany({
                 where: {
                     organizationId: config.organizationId,
+                    type: { not: 'TRAINING' },
                     startTime: { gte: startDate, lte: endDate }
                 },
                 select: { id: true }
@@ -1783,6 +1784,7 @@ export class PDFExportService {
             const sessions = await prisma.session.findMany({
                 where: {
                     organizationId: config.organizationId,
+                    type: { not: 'TRAINING' },
                     startTime: { gte: startDate, lte: endDate }
                 },
                 select: { id: true }

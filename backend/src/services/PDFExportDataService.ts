@@ -44,6 +44,7 @@ export class PDFExportDataService {
         const sessions = await prisma.session.findMany({
             where: {
                 organizationId: params.organizationId,
+                type: { not: 'TRAINING' },
                 ...(params.vehicleIds && params.vehicleIds.length > 0 ? { vehicleId: { in: params.vehicleIds } } : {}),
                 ...((params.from || params.to) ? {
                     startTime: {
