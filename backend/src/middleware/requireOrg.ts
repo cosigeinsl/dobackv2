@@ -70,11 +70,45 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
             if (user.role === 'GLOBAL_ADMIN' || user.role === 'ADMIN') {
                 const explicitOrgId = req.get('x-organization-id') as string | undefined;
                 if (explicitOrgId) {
+                    // T3-01 FIX: auditar acceso cross-org también cuando ADMIN sin orgId usa header
+                    prisma.auditLog.create({
+                        data: {
+                            decision: 'CROSS_ORG_ACCESS',
+                            who: user.id,
+                            what: {
+                                email: user.email,
+                                sourceOrgId: null,
+                                targetOrgId: explicitOrgId,
+                                endpoint: req.method + ' ' + req.originalUrl,
+                                ip: req.ip,
+                                via: 'x-organization-id header (no user org)'
+                            },
+                            why: `${user.role} cross-org access (user has no orgId)`,
+                            organizationId: explicitOrgId
+                        }
+                    }).catch((err: unknown) => {
+                        logger.error('Failed to write cross-org AuditLog (no-orgId path)', { error: err });
+                    });
+
+                    logger.warn(`${user.role} cross-org access (no user orgId)`, {
+                        adminUserId: user.id,
+                        adminEmail: user.email,
+                        targetOrgId: explicitOrgId,
+                        endpoint: req.method + ' ' + req.originalUrl
+                    });
+
                     req.orgId = explicitOrgId;
                     req.org = { id: explicitOrgId, fromToken: false };
                     if (req.user) req.user.organizationId = explicitOrgId;
                     return next();
                 }
+                // T3-01 FIX: auditar también cuando se accede sin orgId (listado global)
+                logger.warn(`${user.role} global access without orgId`, {
+                    adminUserId: user.id,
+                    adminEmail: user.email,
+                    endpoint: req.method + ' ' + req.originalUrl,
+                    ip: req.ip
+                });
                 // Allow access with undefined orgId ONLY for org-listing endpoints
                 req.orgId = undefined;
                 req.org = { id: '', fromToken: true };
