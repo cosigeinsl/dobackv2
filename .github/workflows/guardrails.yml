@@ -24,14 +24,14 @@ jobs:
       - name: 📚 Install dependencies
         run: |
           npm install -g ts-node typescript@latest --legacy-peer-deps
-          npm install glob --legacy-peer-deps
-      
+          npm install glob @types/node --legacy-peer-deps
+
       - name: 🔍 Run Guardrails Scanners
         id: scan
-        # T5-06 FIX: ya no es informativo — CRITICAL violations bloquean el merge.
-        # Se sigue subiendo el artifact en `if: always()` y comentando en el PR aunque falle.
+        # T5-06 FIX: scanner ahora bloquea. Se compila con --compiler-options
+        # module=commonjs/types=node porque el scanner usa require/process.
         run: |
-          npx ts-node scripts/guardrails/run-guardrails.ts scan
+          npx ts-node --compiler-options '{"module":"commonjs","types":["node"],"esModuleInterop":true}' scripts/guardrails/run-guardrails.ts scan
       
       - name: 📊 Upload Scan Reports
         if: always()
