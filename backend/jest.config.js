@@ -46,11 +46,12 @@ module.exports = {
     collectCoverage: true,
     coverageDirectory: 'coverage',
     coverageReporters: ['text', 'lcov', 'html'],
-    // T5-03: ratchet al nivel actual para que cualquier regresión dispare el gate.
-    // Valores medidos 2026-04-16: branches 19.74 / functions 47.15 / lines 39.99 /
-    // statements 37.36. Subir progresivamente conforme se agreguen tests.
+    // T5-03: ratchet progresivo hacia target v14 (40/60). Cada subida mantiene
+    // margen <1% respecto al medido para evitar flakes de sampling.
+    // Medido 2026-04-16: branches 19.74 / functions 47.15 / lines 39.99 / statements 37.36.
+    // Subida #1 (2026-04-16): functions +1, lines +1. Próxima: bump branches cuando >20.
     coverageThreshold: {
-        global: { branches: 19, functions: 45, lines: 38, statements: 36 }
+        global: { branches: 19, functions: 46, lines: 39, statements: 36 }
     },
     coveragePathIgnorePatterns: [
         '/node_modules/',

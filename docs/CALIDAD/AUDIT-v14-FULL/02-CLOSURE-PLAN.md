@@ -35,20 +35,20 @@
 
 | # | Finding | Sev | Action | Esfuerzo |
 |---|---------|-----|--------|----------|
-| 18 | T4-01: processPendingJobs per-org processing | HIGH | FIX | 2h |
-| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | CLOSED 2026-04-16 |
-| 20 | T5-03: Raise coverage thresholds | HIGH | FIX | 30min + coverage |
+| 18 | T4-01: processPendingJobs per-org processing | HIGH | FIX | CLOSED — IngestionService.ts L636 + IngestionProcessor.ts L152 |
+| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | CLOSED 2026-04-16 (ESM shim + Redis service + BullMQ teardown) |
+| 20 | T5-03: Raise coverage thresholds | HIGH | FIX | CLOSED — ratchet bump functions 45→46, lines 38→39 |
 | 21 | T10-03: Speed-check dual path convergence | HIGH | DESIGN | CLOSED 2026-04-16 |
-| 22 | T2-04: Deprecated KPI layers migration | MEDIUM | REFACTOR | 1-2 días |
-| 23 | T4-05: Session dedup createdAt → startTime | MEDIUM | FIX | 30min |
-| 24 | T5-04: WebSocket unsubscribers cleanup | MEDIUM | FIX | 2h |
-| 25 | T6-03: React Query keys standardization | MEDIUM | FIX | 4h |
+| 22 | T2-04: Deprecated KPI layers migration | MEDIUM | REFACTOR | PARTIAL — @deprecated tags present, consumer migration pending |
+| 23 | T4-05: Session dedup createdAt → startTime | MEDIUM | FIX | CLOSED — IngestionProcessor.ts L483 |
+| 24 | T5-04: WebSocket unsubscribers cleanup | MEDIUM | FIX | CLOSED — commandCenterWebSocket.ts L127,569 per-client unsubscribers |
+| 25 | T6-03: React Query keys standardization | MEDIUM | FIX | CLOSED — frontend/src/constants/queryKeys.ts factory |
 | 26 | T6-04: Delete NotificationContext dead code | MEDIUM | FIX | CLOSED — verified not present in codebase 2026-04-16 |
 | 27 | T6-05: Delete FirmwareLabPage dead code | MEDIUM | FIX | CLOSED — verified not present in codebase 2026-04-16 |
-| 28 | T7-03: CostGuard persist in Redis | MEDIUM | FIX | 2h |
-| 29 | T9-03: Pipeline monitoring → admin menu | MEDIUM | FIX | 30min |
-| 30 | T10-05: ExecutiveDashboard Madrid timezone | MEDIUM | FIX | 1h |
-| 31 | T11-07: /data-consistency role guard | MEDIUM | FIX | 15min |
+| 28 | T7-03: CostGuard persist in Redis | MEDIUM | FIX | CLOSED — CostGuard.ts L9 |
+| 29 | T9-03: Pipeline monitoring → admin menu | MEDIUM | FIX | CLOSED — Navigation.tsx L685 |
+| 30 | T10-05: ExecutiveDashboard Madrid timezone | MEDIUM | FIX | CLOSED — ExecutiveDashboardService.ts L53 |
+| 31 | T11-07: /data-consistency role guard | MEDIUM | FIX | CLOSED — frontend/src/routes.tsx L606 allowedRoles ADMIN |
 
 ---
 

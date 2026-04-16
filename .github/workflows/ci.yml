@@ -185,13 +185,10 @@ jobs:
         DATABASE_URL: postgresql://postgres:ci-postgres-pass@localhost:5432/dobacksoft_test
       run: npx prisma db push --schema=../prisma/schema.prisma --skip-generate
 
-    # T5-02 — infra lista (Postgres + Redis services) y ESM fix aplicado (uuid shim).
-    # Sigue informativo: multitenancy.integration.test.ts tiene worker leaks
-    # de BullMQ (sin afterAll/teardown) que causan force-exit de Jest → CI rojo
-    # espurio. Arreglar teardown en su propio PR antes de retirar el flag.
-    - name: 🧪 Tests Backend (integration — informativo hasta fixear BullMQ teardown)
+    # T5-02 CLOSED — infra (Postgres + Redis), ESM (uuid shim), BullMQ teardown
+    # (jest.setup.ts afterAll cierra reportQueue + fleetmindQueue globales).
+    - name: 🧪 Tests Backend (integration)
       id: tests_backend_integration
-      continue-on-error: true
       working-directory: ./backend
       env:
         NODE_ENV: test

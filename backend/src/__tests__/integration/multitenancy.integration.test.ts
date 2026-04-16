@@ -88,8 +88,9 @@ describe('🔒 Multi-tenancy Security Tests', () => {
             expect(mockNext).not.toHaveBeenCalled();
         });
 
-        it('debe permitir acceso cross-org para ADMIN', () => {
-            // Usuario ADMIN de Org A
+        it('debe BLOQUEAR cross-org para ADMIN (solo GLOBAL_ADMIN puede)', () => {
+            // Post-T3-01: ADMIN es admin de su propia org, NO puede cross-org.
+            // Únicamente GLOBAL_ADMIN puede acceder a otras orgs (con audit log).
             mockReq.user = {
                 id: 'admin-1',
                 email: 'admin@orgA.com',
@@ -97,13 +98,12 @@ describe('🔒 Multi-tenancy Security Tests', () => {
                 organizationId: 'org-A'
             };
 
-            // Intenta acceder a Org B (permitido para ADMIN)
             mockReq.query = { organizationId: 'org-B' };
 
             requireOrg(mockReq as Request, mockRes as Response, mockNext);
 
-            expect(mockNext).toHaveBeenCalled();
-            expect(mockReq.orgId).toBe('org-B');
+            expect(mockRes.status).toHaveBeenCalledWith(403);
+            expect(mockNext).not.toHaveBeenCalled();
         });
     });
 

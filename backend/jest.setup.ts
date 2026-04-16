@@ -59,8 +59,27 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
-    // No necesitamos desconectar porque estamos usando un mock
-});
+    // T5-02 — cerrar BullMQ queues globales si fueron cargadas por el test.
+    // reportQueue y fleetmindQueue se instancian al import del módulo y abren
+    // conexión Redis ioredis; sin close() Jest hace force-exit con "import after
+    // environment teardown". Usamos require.cache para no forzar el load.
+    const closables: Array<() => Promise<unknown>> = [];
+    const tryClose = (modulePath: string, exportKey: string) => {
+        try {
+            const resolved = require.resolve(modulePath);
+            const cached = require.cache[resolved];
+            const target = cached?.exports?.[exportKey];
+            if (target && typeof target.close === 'function') {
+                closables.push(() => target.close());
+            }
+        } catch {
+            // módulo nunca cargado por este test; nada que cerrar
+        }
+    };
+    tryClose('./src/services/ReportQueueService', 'reportQueue');
+    tryClose('./src/services/fleetmind/FleetMindQueueService', 'fleetmindQueue');
+    await Promise.allSettled(closables.map((c) => c()));
+}, 10000);
 
 // Configurar matchers personalizados de Jest
 expect.extend({
