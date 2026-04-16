@@ -1,4 +1,7 @@
-// Feature flags configuration
+// @deprecated — Use features.ts for typed feature flags with environment detection.
+// This file is kept only for backward compatibility with tests.
+// The FLEETMIND flag should be moved to features.ts.
+// All other flags are permanently ON and should be removed (dead feature flags).
 export const FEATURE_FLAGS = {
     DASHBOARD_KPIS: true,
     ADVANCED_TELEMETRY: true,
