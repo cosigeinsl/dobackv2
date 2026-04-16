@@ -18,6 +18,7 @@ import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity
 import { triggerIncrementalIndex } from './fleetmind/indexingHooks';
 import { PostGISGeometryService } from './PostGISGeometryService';
 import { upsertDailyKpiFromAdvanced } from './DailyKpiSyncService';
+import { isSpeedExceededForZone, speedExcessForZone } from './speedExceededPolicy';
 
 
 
@@ -353,8 +354,8 @@ export class AdvancedKPICalculationService {
                 }
             }
 
-            const speedExceeded = this.checkSpeedExceeded(realSpeed, zone);
-            const speedExceededBy = speedExceeded ? this.calculateSpeedExceededBy(realSpeed, zone) : undefined;
+            const speedExceeded = isSpeedExceededForZone(realSpeed, zone);
+            const speedExceededBy = speedExceeded ? speedExcessForZone(realSpeed, zone) : undefined;
 
             states.push({
                 timestamp: gps.timestamp,
@@ -439,34 +440,6 @@ export class AdvancedKPICalculationService {
         }
 
         return state;
-    }
-
-    /**
-     * Verifica si se excedió la velocidad
-     */
-    private checkSpeedExceeded(speed: number, zone: string): boolean {
-        const limits = {
-            parque: 20,
-            taller: 10,
-            zona_sensible: 30,
-            fuera: 80
-        };
-
-        return speed > (limits[zone as keyof typeof limits] || 80);
-    }
-
-    /**
-     * Calcula cuánto se excedió la velocidad
-     */
-    private calculateSpeedExceededBy(speed: number, zone: string): number {
-        const limits = {
-            parque: 20,
-            taller: 10,
-            zona_sensible: 30,
-            fuera: 80
-        };
-
-        return speed - (limits[zone as keyof typeof limits] || 80);
     }
 
     /**
