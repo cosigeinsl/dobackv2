@@ -4,7 +4,9 @@ module.exports = {
     testEnvironment: 'node',
     roots: ['<rootDir>/src'],
     moduleNameMapper: {
-        '^@/(.*)$': '<rootDir>/src/$1'
+        '^@/(.*)$': '<rootDir>/src/$1',
+        // T5-02: uuid >=11 ship ESM-only → usar shim CJS en tests (crypto.randomUUID).
+        '^uuid$': '<rootDir>/src/test/utils/uuid-shim.ts'
     },
     setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],

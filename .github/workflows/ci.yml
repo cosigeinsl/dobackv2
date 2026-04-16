@@ -176,14 +176,10 @@ jobs:
         DATABASE_URL: postgresql://postgres:ci-postgres-pass@localhost:5432/dobacksoft_test
       run: npx prisma db push --schema=../prisma/schema.prisma --skip-generate
 
-    # T5-02: infraestructura lista (Postgres service + prisma db push).
-    # Sigue informativo temporalmente: 6 suites pre-existentes fallan con
-    # SyntaxError "Unexpected token 'export'" por módulos ESM que ts-jest
-    # no transforma (requiere transformIgnorePatterns). Fixear y eliminar
-    # continue-on-error en su propio PR.
-    - name: 🧪 Tests Backend (integration — informativo hasta fixear ESM)
+    # T5-02: integration tests bloquean CI (Postgres service + prisma db push).
+    # ESM fix: uuid >=11 es ESM-only, mapeado a shim CJS vía jest moduleNameMapper.
+    - name: 🧪 Tests Backend (integration)
       id: tests_backend_integration
-      continue-on-error: true
       working-directory: ./backend
       env:
         NODE_ENV: test

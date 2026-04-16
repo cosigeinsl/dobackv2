@@ -31,7 +31,7 @@ async function scanConsoleLogs(): Promise<Violation[]> {
     const content = fs.readFileSync(file, 'utf-8');
     const lines = content.split('\n');
     
-    lines.forEach((line, index) => {
+    lines.forEach((line: string, index: number) => {
       const match = line.match(/console\.(log|error|warn|debug|info)/);
       
       if (match && 
@@ -64,7 +64,7 @@ async function scanConsoleLogs(): Promise<Violation[]> {
     const content = fs.readFileSync(file, 'utf-8');
     const lines = content.split('\n');
     
-    lines.forEach((line, index) => {
+    lines.forEach((line: string, index: number) => {
       const match = line.match(/console\.(log|error|warn)/);
       
       if (match && 
