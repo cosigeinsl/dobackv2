@@ -36,7 +36,7 @@
 | # | Finding | Sev | Action | Esfuerzo |
 |---|---------|-----|--------|----------|
 | 18 | T4-01: processPendingJobs per-org processing | HIGH | FIX | CLOSED — IngestionService.ts L636 + IngestionProcessor.ts L152 |
-| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | CLOSED 2026-04-17 — Postgres + Redis services, uuid ESM shim, BullMQ close helpers, puppeteer mock, --forceExit. CI bloqueante (retirado continue-on-error). |
+| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | CLOSED 2026-04-17 — Postgres + Redis services, uuid ESM shim, BullMQ close helpers, puppeteer mock, --forceExit, --coverage=false integration, beforeEach cleanup flaky test. CI bloqueante. |
 | 20 | T5-03: Raise coverage thresholds | HIGH | FIX | CLOSED — ratchet bump functions 45→46, lines 38→39 |
 | 21 | T10-03: Speed-check dual path convergence | HIGH | DESIGN | CLOSED 2026-04-16 |
 | 22 | T2-04: Deprecated KPI layers migration | MEDIUM | REFACTOR | PARTIAL — @deprecated tags present, consumer migration pending |
