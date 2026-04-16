@@ -27,6 +27,15 @@ describe('EventDetectorWithGPS - PLASMA Integration', () => {
         await teardownTestDatabase();
     });
 
+    beforeEach(async () => {
+        // Limpiar mediciones y eventos entre tests para evitar unique constraint
+        // failures por colisión de timestamps (los tests usan new Date() rápido).
+        const prisma = getTestPrisma();
+        await prisma.stability_events.deleteMany({ where: { session_id: testData.sessionId } });
+        await prisma.stabilityMeasurement.deleteMany({ where: { sessionId: testData.sessionId } });
+        await prisma.gpsMeasurement.deleteMany({ where: { sessionId: testData.sessionId } });
+    });
+
     describe('Detección con lente por defecto', () => {
         it('debería detectar eventos usando lente por defecto', async () => {
             // Crear mediciones de estabilidad con SI bajo (debe detectar evento)
