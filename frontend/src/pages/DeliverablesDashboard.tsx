@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { deliverablesApi } from '@/api/deliverables';
+import { logger } from '@/utils/logger';
 
 interface Vehicle {
   id: string;
@@ -79,7 +80,7 @@ export default function DeliverablesDashboard() {
         setData(res.data.data);
       }
     } catch (err) {
-      console.error('Error fetching dashboard:', err);
+      logger.error('Error fetching dashboard', err);
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export default function DeliverablesDashboard() {
         setIncidents(res.data.data);
       }
     } catch (err) {
-      console.error('Error fetching incidents:', err);
+      logger.error('Error fetching incidents', err);
     }
   };
 
@@ -120,7 +121,7 @@ export default function DeliverablesDashboard() {
       fetchDashboard();
       setSelectedVehicle(null);
     } catch (err) {
-      console.error('Error saving review:', err);
+      logger.error('Error saving review', err);
     } finally {
       setSaving(false);
     }

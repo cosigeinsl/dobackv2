@@ -404,7 +404,12 @@ app.use((err: Error, req: express.Request, res: express.Response, _next: express
     }
 
     // Error interno — loguear stack SIEMPRE para diagnóstico, nunca exponer al cliente
-    console.error(`[INTERNAL_ERROR] ${req.method} ${req.path}:`, err.message, '\n', err.stack);
+    logger.error(`[INTERNAL_ERROR] ${req.method} ${req.path}`, {
+        message: err.message,
+        stack: err.stack,
+        path: req.path,
+        method: req.method,
+    });
     const message = config.app.env === 'production' ? 'Error interno del servidor' : err.message;
     sendError(res, message, 500, 'INTERNAL_ERROR', context);
 });

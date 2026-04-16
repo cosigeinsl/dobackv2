@@ -96,10 +96,6 @@ export function sendError(
 
     // Log por severidad: 5xx → error, 4xx → warn (nunca exponer stack al cliente)
     if (statusCode >= 500) {
-        // Console.error para garantizar visibilidad del stack en Docker logs
-        if (error instanceof Error) {
-            console.error(`[API_ERROR_500] ${context?.method} ${context?.path}:`, error.message, '\n', error.stack);
-        }
         logger.error('Error en API', {
             error: errorMessage,
             code: effectiveCode,
