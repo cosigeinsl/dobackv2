@@ -106,7 +106,8 @@ export async function processPendingJobs(
     getOrCreateVehicle: GetOrCreateVehicleFn,
     dataFolder: string,
     limit?: number,
-    concurrency: number = 1
+    concurrency: number = 1,
+    organizationId?: string
 ): Promise<ProcessResult> {
     const hasLimit = limit !== undefined && limit !== null && limit > 0;
     const effectiveConcurrency = Math.min(Math.max(1, Math.floor(concurrency)), 8);
@@ -148,8 +149,14 @@ export async function processPendingJobs(
     };
 
     try {
+        // T4-01 FIX: soportar filtro por organización para aislar memoria y scoping.
+        // Sin filtro mantiene el comportamiento legacy (cross-org). Con filtro solo carga
+        // los jobs de esa org, lo que permite al caller iterar per-org en vez de cargar todo.
         const pendingJobs = await prisma.ingestionJob.findMany({
-            where: { status: 'PENDING' },
+            where: {
+                status: 'PENDING',
+                ...(organizationId ? { organizationId } : {})
+            },
             orderBy: [
                 { priority: 'desc' },
                 { detectedAt: 'asc' }
@@ -473,10 +480,12 @@ export async function processPendingJobs(
                 );
                 if (!vehicle) throw new Error(`No se pudo obtener/crear vehículo para ${parsed.vehicleId}`);
 
+                // T4-05 FIX: usar startTime (cuándo ocurrió) en lugar de createdAt (cuándo se insertó)
+                // Evita que archivos tardíos se considerarán "nuevos" si se ingieren en otro día
                 const existingSessionsAll = await prisma.session.findMany({
                     where: {
                         vehicleId: vehicle.id,
-                        createdAt: {
+                        startTime: {
                             gte: new Date(`${dateFormatted}T00:00:00.000Z`),
                             lt: new Date(`${dateFormatted}T23:59:59.999Z`)
                         }
