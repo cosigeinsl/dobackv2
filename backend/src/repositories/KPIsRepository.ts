@@ -65,9 +65,13 @@ export class KPIsRepository {
     }>> {
         const where: {
             organizationId: string;
+            type: { not: 'TRAINING' };
             vehicleId?: { in: string[] };
             startTime?: { gte: Date; lt: Date };
-        } = { organizationId: filter.organizationId };
+        } = {
+            organizationId: filter.organizationId,
+            type: { not: 'TRAINING' }
+        };
 
         if (filter.vehicleIds && filter.vehicleIds.length > 0) {
             where.vehicleId = { in: filter.vehicleIds };

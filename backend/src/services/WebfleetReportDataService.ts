@@ -60,7 +60,8 @@ export class WebfleetReportDataService {
         return prisma.session.count({
             where: {
                 organizationId: params.organizationId,
-                startTime: { gte: params.start, lte: params.end },
+                type: { not: 'TRAINING' },
+                startTime: { gte: params.start, lt: params.end },
                 ...(params.vehicleIds ? { vehicleId: { in: params.vehicleIds } } : {})
             }
         });
@@ -76,11 +77,11 @@ export class WebfleetReportDataService {
             where: {
                 organizationId: params.organizationId,
                 ...params.vehicleFilter,
-                Session: { some: { startTime: { gte: params.start, lte: params.end } } }
+                Session: { some: { type: { not: 'TRAINING' }, startTime: { gte: params.start, lt: params.end } } }
             },
             select: {
                 id: true, licensePlate: true, model: true,
-                _count: { select: { Session: true } }
+                _count: { select: { Session: { where: { type: { not: 'TRAINING' } } } } }
             }
         });
     }
