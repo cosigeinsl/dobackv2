@@ -28,9 +28,10 @@ jobs:
       
       - name: 🔍 Run Guardrails Scanners
         id: scan
+        # T5-06 FIX: ya no es informativo — CRITICAL violations bloquean el merge.
+        # Se sigue subiendo el artifact en `if: always()` y comentando en el PR aunque falle.
         run: |
           npx ts-node scripts/guardrails/run-guardrails.ts scan
-        continue-on-error: true
       
       - name: 📊 Upload Scan Reports
         if: always()
@@ -97,7 +98,8 @@ jobs:
               body: body
             });
       
-      - name: ⚠️ Report violations (informativo)
+      - name: ❌ Fail job on violations
         if: steps.scan.outcome == 'failure'
         run: |
-          echo "⚠️ Guardrails violations detected - see reports for details"
+          echo "❌ Guardrails violations detected — bloqueando el CI (T5-06)"
+          exit 1

@@ -44,8 +44,10 @@ module.exports = {
     collectCoverage: true,
     coverageDirectory: 'coverage',
     coverageReporters: ['text', 'lcov', 'html'],
+    // T5-03: subidos de 15/30 a 40/60 para que el gate real signifique algo.
+    // Si un cambio baja cobertura, el CI fallará y habrá que agregar tests.
     coverageThreshold: {
-        global: { branches: 15, functions: 30, lines: 30, statements: 30 }
+        global: { branches: 40, functions: 60, lines: 60, statements: 60 }
     },
     coveragePathIgnorePatterns: [
         '/node_modules/',
