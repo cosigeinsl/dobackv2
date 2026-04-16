@@ -5,7 +5,6 @@ import {
     LogEntryDTO,
     MetricDTO,
     ObservabilityFilters,
-    ObservabilitySettings,
     ObservabilityStats,
     PerformanceMetricsDTO,
     SystemHealthDTO,
@@ -404,58 +403,6 @@ export class ObservabilityAPI {
             const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
             const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo estadísticas de observabilidad';
             logger.error('Error obteniendo estadísticas de observabilidad', { error: err, errorMessage, status: err?.response?.status });
-            throw new Error(errorMessage);
-        }
-    }
-
-    // Configuración de observabilidad
-    static async getObservabilitySettings(): Promise<ObservabilitySettings> {
-        try {
-            const response = await apiService.get<ObservabilitySettings>(
-                '/api/observability/settings'
-            );
-
-            if (!response) {
-                throw new Error('Respuesta inválida del servidor');
-            }
-
-            if (!response.success) {
-                throw new Error(response.error || 'Error obteniendo configuración de observabilidad');
-            }
-
-            if (!response.data) {
-                throw new Error('Configuración no encontrada');
-            }
-
-            return response.data;
-        } catch (error: unknown) {
-            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
-            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo configuración de observabilidad';
-            logger.error('Error obteniendo configuración de observabilidad', { error: err, errorMessage, status: err?.response?.status });
-            throw new Error(errorMessage);
-        }
-    }
-
-    static async updateObservabilitySettings(settings: ObservabilitySettings): Promise<ObservabilitySettings> {
-        try {
-            const response = await apiService.put<ObservabilitySettings>(
-                '/api/observability/settings',
-                settings
-            );
-
-            if (!response.success) {
-                throw new Error(response.error || 'Error actualizando configuración de observabilidad');
-            }
-
-            if (!response.data) {
-                throw new Error('Error al actualizar la configuración');
-            }
-
-            return response.data;
-        } catch (error: unknown) {
-            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
-            const errorMessage = err?.response?.data?.error || err?.message || 'Error actualizando configuración de observabilidad';
-            logger.error('Error actualizando configuración de observabilidad', { error: err, settings, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }

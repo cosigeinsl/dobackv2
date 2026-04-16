@@ -36,7 +36,7 @@ const ChartContainer = (props: PaperProps) => (
     <Paper
         sx={{
             padding: 2,
-            height: 'clamp(350px, 55vh, 650px)',
+            height: '600px',
             width: '100%'
         }}
         {...props}

@@ -16,13 +16,6 @@ export interface ExportFilters extends ObservabilityFilters {
     format?: 'json' | 'csv';
 }
 
-export interface SettingsData {
-    logLevel?: string;
-    retentionDays?: number;
-    alertingEnabled?: boolean;
-    [key: string]: unknown;
-}
-
 export const useObservabilityData = () => {
     const queryClient = useQueryClient();
 
@@ -204,29 +197,6 @@ export const useObservabilityData = () => {
         });
     };
 
-    // Configuración de observabilidad
-    const useObservabilitySettings = () => {
-        return useQuery({
-            queryKey: ['observability-settings'],
-            queryFn: () => ObservabilityAPI.getObservabilitySettings(),
-            staleTime: 5 * 60 * 1000, // 5 minutos
-            gcTime: 15 * 60 * 1000, // 15 minutos
-        });
-    };
-
-    const useUpdateObservabilitySettings = () => {
-        return useMutation({
-            mutationFn: (settings: SettingsData) => ObservabilityAPI.updateObservabilitySettings(settings),
-            onSuccess: (data) => {
-                logger.info('Configuración de observabilidad actualizada', { settings: data });
-                queryClient.invalidateQueries({ queryKey: ['observability-settings'] });
-            },
-            onError: (error) => {
-                logger.error('Error actualizando configuración de observabilidad', { error });
-            },
-        });
-    };
-
     // Utilidades
     const useExportLogs = () => {
         return useMutation({
@@ -330,10 +300,8 @@ export const useObservabilityData = () => {
         useRunTestSuite,
         useTestResult,
 
-        // Estadísticas y configuración
+        // Estadísticas
         useObservabilityStats,
-        useObservabilitySettings,
-        useUpdateObservabilitySettings,
 
         // Utilidades
         useExportLogs,

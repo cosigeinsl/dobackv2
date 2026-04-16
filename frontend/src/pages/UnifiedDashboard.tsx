@@ -76,7 +76,7 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedDashboard: React.FC = () => {
-    const { isMobileOrTablet, isMobile } = useResponsive();
+    const { isMobileOrTablet: _isMobileOrTablet } = useResponsive();
     const { user: _user, isAuthenticated } = useAuth();
     const { isAdmin, isManager, hasPermission } = usePermissions();
     const location = useLocation();
@@ -285,7 +285,7 @@ const UnifiedDashboard: React.FC = () => {
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <div className={`w-full min-h-0 bg-slate-50 pt-0 ${isMobile ? 'px-2' : 'px-0'} pb-0 m-0`}>
+                <div className="w-full min-h-0 bg-slate-50 pt-0 px-0 pb-0 m-0">
                     {/* ✅ Pestañas eliminadas: la navegación principal ya gestiona las secciones.
                          Las TabPanel siguen funcionando por rutas (DASHBOARD_ROUTES). */}
 

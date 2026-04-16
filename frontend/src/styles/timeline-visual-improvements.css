@@ -78,13 +78,13 @@
 
 /* Chips y badges */
 .MuiChip-root {
-    font-size: 11px !important;
+    font-size: 9px !important;
     height: 18px !important;
     padding: 2px 3px !important;
 }
 
 .MuiChip-label {
-    font-size: 11px !important;
+    font-size: 9px !important;
     padding: 0 2px !important;
 }
 
@@ -264,7 +264,7 @@
 }
 
 .stabilometre-label {
-    font-size: 11px !important;
+    font-size: 9px !important;
     font-weight: 500 !important;
     color: #6b7280 !important;
     text-transform: uppercase !important;
@@ -285,7 +285,7 @@
 
 @media (max-width: 1200px) {
     .timeline-time-display {
-        font-size: 11px !important;
+        font-size: 9px !important;
     }
     
     .stabilometre-percentage {
@@ -300,11 +300,11 @@
 
 @media (max-width: 768px) {
     .timeline-section-title {
-        font-size: 11px !important;
+        font-size: 9px !important;
     }
     
     .timeline-time-display {
-        font-size: 10px !important;
+        font-size: 8px !important;
     }
     
     .stabilometre-percentage {

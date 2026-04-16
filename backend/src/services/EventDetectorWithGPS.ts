@@ -11,9 +11,24 @@ import { canonicalizeTypes, pickPrimaryType } from '../utils/eventTypeCanonicali
 import { getDefaultLens } from './LensService';
 import { logAudit, AuditDecisionTypes } from './AuditService';
 import * as crypto from 'crypto';
-import type { DetectionResult } from './EventDetectorFactory';
-
 const logger = createLogger('EventDetectorWithGPS');
+
+/**
+ * Resultado estándar de una detección de eventos para una sesión.
+ *
+ * Nota (2026-04-16, ADR-0015): este tipo vivía anteriormente en
+ * `EventDetectorFactory.ts`. Al eliminarse el subsistema experimental
+ * (AdvancedEventDetector, CompoundEventDetector, EventDetectorFactory,
+ * ImprovedStabilityCalculator) se trasladó aquí conforme a la instrucción
+ * documentada en el propio factory antes de su eliminación.
+ */
+export interface DetectionResult {
+    success: boolean;
+    eventsGenerated: number;
+    skipped?: boolean;
+    reason?: string;
+    errors?: string[];
+}
 
 /** Safely coerce nullable number to number (default 0) for sensor comparisons */
 const n = (v: number | null | undefined): number => v ?? 0;

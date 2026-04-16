@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
 export class ObservabilityService {
@@ -86,39 +85,6 @@ export class ObservabilityService {
         return prisma.performance_alerts.update({
             where: { id },
             data: { resolved: true, resolvedAt: new Date() }
-        });
-    }
-
-    async getObservabilitySettings(organizationId: string) {
-        return prisma.observabilitySettings.findUnique({
-            where: { organizationId }
-        });
-    }
-
-    async upsertObservabilitySettings(params: {
-        id: string;
-        organizationId: string;
-        logging: Prisma.InputJsonValue;
-        metrics: Prisma.InputJsonValue;
-        alerts: Prisma.InputJsonValue;
-        retention: Prisma.InputJsonValue;
-    }) {
-        return prisma.observabilitySettings.upsert({
-            where: { organizationId: params.organizationId },
-            create: {
-                id: params.id,
-                organizationId: params.organizationId,
-                logging: params.logging,
-                metrics: params.metrics,
-                alerts: params.alerts,
-                retention: params.retention
-            },
-            update: {
-                logging: params.logging,
-                metrics: params.metrics,
-                alerts: params.alerts,
-                retention: params.retention
-            }
         });
     }
 

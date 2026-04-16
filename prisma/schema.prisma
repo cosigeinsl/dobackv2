@@ -837,7 +837,6 @@ model Organization {
   conductores           conductores[]
   daily_kpi             daily_kpi[]
   evaluations           evaluations[]
-  ObservabilitySettings ObservabilitySettings?
   speed_violations      SpeedViolation[]
   GpsMeasurement        GpsMeasurement[]
   StabilityMeasurement  StabilityMeasurement[]
@@ -846,20 +845,6 @@ model Organization {
   DailyReview           DailyReview[]
   Incident              Incident[]
   WeeklyReport          WeeklyReport[]
-}
-
-model ObservabilitySettings {
-  id             String       @id
-  organizationId String       @unique
-  logging        Json
-  metrics        Json
-  alerts         Json
-  retention      Json
-  updatedAt      DateTime     @updatedAt
-  createdAt      DateTime     @default(now())
-  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@map("observability_settings")
 }
 
 model KnowledgeDocument {
@@ -1585,10 +1570,6 @@ model VehicleConfiguration {
   coeff               Float?
   alpha               Float?
   alphav              Float?
-  k1                  Float?    @default(1.15)
-  k2                  Float?    @default(1.0)
-  k3                  Float?    @default(0.7)
-  k4                  Float?    @default(1.1)
   firmwareVersion     String?
   calibrationDate     DateTime?
   authToken           String?   // Device token para WebSocket (hash bcrypt)

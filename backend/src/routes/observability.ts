@@ -49,10 +49,6 @@ router.get('/stats', observabilityController.getObservabilityStats);
 // Rutas para métricas de caché y BullMQ
 router.get('/cache-queue-metrics', observabilityController.getCacheAndQueueMetrics);
 
-// Rutas para configuración de observabilidad
-router.get('/settings', observabilityController.getObservabilitySettings);
-router.put('/settings', observabilityController.updateObservabilitySettings);
-
 // Ruta para borrar todas las sesiones (⚠️ OPERACIÓN DESTRUCTIVA)
 router.post('/sessions/delete-all', observabilityController.deleteAllSessions);
 

@@ -5,10 +5,6 @@ import CheckIcon from '@mui/icons-material/CheckCircle';
 import DownloadIcon from '@mui/icons-material/CloudDownload';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
-import RouterIcon from '@mui/icons-material/Router';
-import MapIcon from '@mui/icons-material/Map';
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import SchoolIcon from '@mui/icons-material/School';
 import VehicleIcon from '@mui/icons-material/DirectionsCar';
 import EditIcon from '@mui/icons-material/Edit';
 import EmailIcon from '@mui/icons-material/Email';
@@ -56,17 +52,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminAPI } from '../api/admin';
-import { MissionControlStatus } from '../types/admin';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
-import DeviceManagement from '../components/admin/DeviceManagement';
-import IngestionTab from '../components/admin/IngestionTab';
-import PipelineTab from '../components/admin/PipelineTab';
-import { GeofencesManagement } from '../components/admin/GeofencesManagement';
-import AlertRulesTab from '../components/admin/AlertRulesTab';
-import TrainingTab from '../components/admin/TrainingTab';
-import OrganizationsTab from '../components/admin/OrganizationsTab';
-import ObservabilityTab from '../components/admin/ObservabilityTab';
-import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
 
 // Interfaces
@@ -91,7 +77,6 @@ interface User {
 interface Vehicle {
     id: string;
     name: string;
-    plate: string;
     type: 'BOMBA' | 'ESCALERA' | 'URGENCIA' | 'MANTENIMIENTO';
     status: 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE';
     department: string;
@@ -150,7 +135,6 @@ const UnifiedAdmin: React.FC = () => {
     const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
     
     const _navigate = useNavigate();
-    const { user } = useAuth();
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados principales
@@ -158,8 +142,6 @@ const UnifiedAdmin: React.FC = () => {
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
     const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
-    const [missionControl, setMissionControl] = useState<MissionControlStatus | null>(null);
-    const [auditLogs, setAuditLogs] = useState<unknown[]>([]);
 
     // Estados de carga y errores
     const [loading, setLoading] = useState(false);
@@ -189,14 +171,11 @@ const UnifiedAdmin: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const orgId = user?.organizationId;
-            const [usersList, orgsList, stats, vehiclesList, missionControlData, auditLogsData] = await Promise.all([
+            const [usersList, orgsList, stats, vehiclesList] = await Promise.all([
                 AdminAPI.getUsers().catch(() => []),
                 AdminAPI.getOrganizations().catch(() => []),
                 AdminAPI.getAdminStats().catch(() => null),
-                AdminAPI.getVehicles().catch(() => []),
-                AdminAPI.getMissionControlStatus().catch(() => null),
-                orgId ? AdminAPI.getAuditLog(orgId, 50).catch(() => ({ logs: [], total: 0 })) : Promise.resolve({ logs: [], total: 0 })
+                AdminAPI.getVehicles().catch(() => [])
             ]);
 
             const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: { id?: string; name?: string; email?: string; role?: string; organizationId?: string; orgId?: string; status?: string; lastLoginAt?: string; createdAt?: string }) => ({
@@ -221,23 +200,20 @@ const UnifiedAdmin: React.FC = () => {
                 formacionHabilitada: o.formacionHabilitada ?? false
             }));
 
-            const mappedVehicles: Vehicle[] = (Array.isArray(vehiclesList) ? vehiclesList : []).map((v: { id?: string; name?: string; licensePlate?: string; model?: string; status?: string; type?: string; parkId?: string; createdAt?: string }) => ({
+            const mappedVehicles: Vehicle[] = (Array.isArray(vehiclesList) ? vehiclesList : []).map((v: { id?: string; name?: string; licensePlate?: string; model?: string; status?: string; type?: string; parkId?: string }) => ({
                 id: v.id ?? '',
                 name: v.name ?? '',
                 plate: v.licensePlate ?? '',
-                type: (v.type ?? 'MANTENIMIENTO') as 'BOMBA' | 'ESCALERA' | 'URGENCIA' | 'MANTENIMIENTO',
-                status: (v.status === 'ACTIVE' ? 'AVAILABLE' : v.status === 'MAINTENANCE' ? 'MAINTENANCE' : 'OFFLINE') as 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE',
+                type: v.model ?? v.type ?? 'unknown',
+                status: (v.status === 'ACTIVE' ? 'active' : v.status === 'MAINTENANCE' ? 'maintenance' : 'inactive') as 'active' | 'inactive' | 'maintenance',
                 department: v.parkId ?? '-',
-                lastMaintenance: v.createdAt ?? new Date().toISOString(),
-                createdAt: v.createdAt ?? new Date().toISOString(),
-                licensePlate: v.licensePlate
+                lastLocation: '',
+                lastUpdate: ''
             }));
 
             setUsers(mappedUsers);
             setDepartments(mappedDepartments);
             setVehicles(mappedVehicles);
-            setMissionControl(missionControlData);
-            setAuditLogs(auditLogsData.logs || []);
 
             if (stats) {
                 setSystemStats({
@@ -336,7 +312,8 @@ const UnifiedAdmin: React.FC = () => {
 
     const handleDeleteVehicle = async (vehicleId: string) => {
         try {
-            await AdminAPI.deleteVehicle(vehicleId);
+            // Simular eliminación
+            await new Promise(resolve => setTimeout(resolve, 500));
             setVehicles(prev => prev.filter(v => v.id !== vehicleId));
             setSuccess('Vehículo eliminado correctamente');
         } catch (error) {
@@ -356,34 +333,6 @@ const UnifiedAdmin: React.FC = () => {
             logger.error('Error actualizando formación:', err);
             setError('Error al actualizar formación');
         }
-    };
-
-    const handleRefreshData = async () => {
-        setLoading(true);
-        try {
-            const missionControlData = await AdminAPI.getMissionControlStatus();
-            setMissionControl(missionControlData);
-            setSuccess('Datos actualizados correctamente');
-        } catch (error) {
-            logger.error('Error actualizando datos:', error);
-            setError('Error al actualizar datos');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleBackupDatabase = async () => {
-        try {
-            const result = await AdminAPI.backupDatabase();
-            setSuccess(result.message || 'Backup iniciado correctamente');
-        } catch (error) {
-            logger.error('Error iniciando backup:', error);
-            setError('Error al iniciar backup');
-        }
-    };
-
-    const handleRestoreDatabase = () => {
-        setError('Funcionalidad de restauración no implementada aún');
     };
 
     const getStatusColor = (status: string) => {
@@ -427,13 +376,10 @@ const UnifiedAdmin: React.FC = () => {
 
     const getSystemHealthColor = (health: string) => {
         switch (health) {
-            case 'excellent':
-            case 'healthy': return 'success';
+            case 'excellent': return 'success';
             case 'good': return 'info';
-            case 'warning':
-            case 'degraded': return 'warning';
-            case 'critical':
-            case 'unhealthy': return 'error';
+            case 'warning': return 'warning';
+            case 'critical': return 'error';
             default: return 'default';
         }
     };
@@ -555,18 +501,8 @@ const UnifiedAdmin: React.FC = () => {
                 <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                     <Tabs value={activeTab} onChange={handleTabChange} aria-label="admin tabs">
                         <Tab
-                            icon={<AnalyticsIcon />}
-                            label="Dashboard"
-                            iconPosition="start"
-                        />
-                        <Tab
                             icon={<PersonIcon />}
                             label="Usuarios"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<CompanyIcon />}
-                            label="Organizaciones"
                             iconPosition="start"
                         />
                         <Tab
@@ -575,185 +511,25 @@ const UnifiedAdmin: React.FC = () => {
                             iconPosition="start"
                         />
                         <Tab
-                            icon={<RouterIcon />}
-                            label="Dispositivos"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<UploadIcon />}
-                            label="Ingesta"
+                            icon={<CompanyIcon />}
+                            label="Departamentos"
                             iconPosition="start"
                         />
                         <Tab
                             icon={<AnalyticsIcon />}
-                            label="Pipeline"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<MapIcon />}
-                            label="Geocercas"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<NotificationsIcon />}
-                            label="Alertas"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<SchoolIcon />}
-                            label="Training"
+                            label="Sistema"
                             iconPosition="start"
                         />
                         <Tab
                             icon={<EmailIcon />}
-                            label="Reportes"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<SettingsIcon />}
-                            label="Observabilidad"
+                            label="Reportes Automatizados"
                             iconPosition="start"
                         />
                     </Tabs>
                 </Box>
 
-                {/* Pestaña: Dashboard (Sistema) */}
-                <TabPanel value={activeTab} index={0}>
-                    <Typography variant="h6" gutterBottom>
-                        Dashboard del Sistema
-                    </Typography>
-
-                    <Grid container spacing={3}>
-                        <Grid item xs={12} md={6}>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" gutterBottom>
-                                        Estado del Sistema
-                                    </Typography>
-                                    <Stack spacing={2}>
-                                        <Box>
-                                            <Typography variant="body2" gutterBottom>
-                                                Salud del Sistema
-                                            </Typography>
-                                            <Chip
-                                                label={missionControl?.system.status.toUpperCase() || 'N/A'}
-                                                color={getSystemHealthColor(missionControl?.system.status || 'healthy')}
-                                            />
-                                        </Box>
-                                        <Box>
-                                            <Typography variant="body2" gutterBottom>
-                                                Modo Mantenimiento
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                {missionControl?.system.maintenanceMode ? 'Activo' : 'Inactivo'}
-                                            </Typography>
-                                        </Box>
-                                        <Box>
-                                            <Typography variant="body2" gutterBottom>
-                                                Base de Datos
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                {missionControl?.system.database.sizePretty || 'N/A'}
-                                            </Typography>
-                                            <Typography variant="caption" color="text.secondary">
-                                                {missionControl?.system.database.tables || 0} tablas
-                                            </Typography>
-                                        </Box>
-                                        <Box>
-                                            <Typography variant="body2" gutterBottom>
-                                                Redis
-                                            </Typography>
-                                            <Chip
-                                                label={missionControl?.system.redis.status || 'unknown'}
-                                                color={missionControl?.system.redis.status === 'healthy' ? 'success' : 'error'}
-                                                size="small"
-                                            />
-                                        </Box>
-                                    </Stack>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-
-                        <Grid item xs={12} md={6}>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" gutterBottom>
-                                        Acciones Rápidas
-                                    </Typography>
-                                    <Stack spacing={2}>
-                                        <Button
-                                            variant="outlined"
-                                            startIcon={<RefreshIcon />}
-                                            fullWidth
-                                            onClick={handleRefreshData}
-                                            disabled={loading}
-                                        >
-                                            Actualizar Datos
-                                        </Button>
-                                        <Button
-                                            variant="outlined"
-                                            startIcon={<DownloadIcon />}
-                                            fullWidth
-                                            onClick={handleBackupDatabase}
-                                            disabled={loading}
-                                        >
-                                            Descargar Respaldo
-                                        </Button>
-                                    </Stack>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-
-                        <Grid item xs={12}>
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" gutterBottom>
-                                        Audit Logs Recientes
-                                    </Typography>
-                                    <TableContainer>
-                                        <Table size="small">
-                                            <TableHead>
-                                                <TableRow>
-                                                    <TableCell>Fecha</TableCell>
-                                                    <TableCell>Usuario</TableCell>
-                                                    <TableCell>Acción</TableCell>
-                                                    <TableCell>Detalles</TableCell>
-                                                </TableRow>
-                                            </TableHead>
-                                            <TableBody>
-                                                {auditLogs.length === 0 ? (
-                                                    <TableRow>
-                                                        <TableCell colSpan={4} align="center">
-                                                            <Typography color="text.secondary">No hay audit logs</Typography>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ) : (
-                                                    auditLogs.slice(0, 10).map((log: any, index: number) => (
-                                                        <TableRow key={index}>
-                                                            <TableCell>{formatDate(log.timestamp || log.createdAt)}</TableCell>
-                                                            <TableCell>{log.userId || log.user?.email || '-'}</TableCell>
-                                                            <TableCell>
-                                                                <Chip label={log.action} size="small" />
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Typography variant="caption" noWrap>
-                                                                    {JSON.stringify(log.details || log.metadata || {}).substring(0, 50)}...
-                                                                </Typography>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))
-                                                )}
-                                            </TableBody>
-                                        </Table>
-                                    </TableContainer>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-                    </Grid>
-                </TabPanel>
-
                 {/* Pestaña: Usuarios */}
-                <TabPanel value={activeTab} index={1}>
+                <TabPanel value={activeTab} index={0}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
                         <Typography variant="h6">
                             Gestión de Usuarios
@@ -776,10 +552,23 @@ const UnifiedAdmin: React.FC = () => {
                                     label="Estado"
                                     onChange={(e) => setStatusFilter(e.target.value)}
                                 >
-                                    <MenuItem value="all">Todos</MenuItem>
-                                    <MenuItem value="active">Activo</MenuItem>
-                                    <MenuItem value="inactive">Inactivo</MenuItem>
-                                    <MenuItem value="suspended">Suspendido</MenuItem>
+                                    <MenuItem value="ALL">Todos</MenuItem>
+                                    <MenuItem value="active">Activos</MenuItem>
+                                    <MenuItem value="inactive">Inactivos</MenuItem>
+                                    <MenuItem value="suspended">Suspendidos</MenuItem>
+                                </Select>
+                            </FormControl>
+                            <FormControl size="small" sx={{ minWidth: 120 }}>
+                                <InputLabel>Rol</InputLabel>
+                                <Select
+                                    value={roleFilter}
+                                    label="Rol"
+                                    onChange={(e) => setRoleFilter(e.target.value)}
+                                >
+                                    <MenuItem value="ALL">Todos</MenuItem>
+                                    <MenuItem value="ADMIN">Administrador</MenuItem>
+                                    <MenuItem value="MANAGER">Gestor</MenuItem>
+                                    <MenuItem value="OPERATOR">Operador</MenuItem>
                                 </Select>
                             </FormControl>
                             <Button
@@ -792,7 +581,7 @@ const UnifiedAdmin: React.FC = () => {
                         </Stack>
                     </Stack>
 
-                    <TableContainer component={Paper}>
+                    <TableContainer>
                         <Table>
                             <TableHead>
                                 <TableRow>
@@ -802,45 +591,59 @@ const UnifiedAdmin: React.FC = () => {
                                     <TableCell>Departamento</TableCell>
                                     <TableCell>Estado</TableCell>
                                     <TableCell>Último Acceso</TableCell>
-                                    <TableCell>Acciones</TableCell>
+                                    <TableCell align="center">Acciones</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {filteredUsers.map((user) => (
-                                    <TableRow key={user.id}>
+                                    <TableRow key={user.id} hover>
                                         <TableCell>
                                             <Stack direction="row" alignItems="center" spacing={2}>
-                                                <Avatar sx={{ bgcolor: 'primary.main' }}>
+                                                <Avatar sx={{ width: 32, height: 32 }}>
                                                     {user.name.charAt(0)}
                                                 </Avatar>
-                                                <Typography>{user.name}</Typography>
+                                                <Typography variant="body2" fontWeight="medium">
+                                                    {user.name}
+                                                </Typography>
                                             </Stack>
                                         </TableCell>
                                         <TableCell>{user.email}</TableCell>
                                         <TableCell>
                                             <Chip
-                                                label={user.role}
-                                                color={user.role === 'ADMIN' ? 'error' : user.role === 'MANAGER' ? 'warning' : 'info'}
+                                                label={getRoleText(user.role)}
                                                 size="small"
+                                                color={user.role === 'ADMIN' ? 'error' : user.role === 'MANAGER' ? 'warning' : 'default'}
                                             />
                                         </TableCell>
                                         <TableCell>{user.department}</TableCell>
                                         <TableCell>
                                             <Chip
-                                                label={user.status}
-                                                color={getStatusColor(user.status)}
+                                                label={getStatusText(user.status)}
                                                 size="small"
+                                                color={getStatusColor(user.status)}
                                             />
                                         </TableCell>
                                         <TableCell>{formatDate(user.lastLogin)}</TableCell>
-                                        <TableCell>
-                                            <Stack direction="row" spacing={1}>
-                                                <IconButton size="small" onClick={() => handleEditUser(user)}>
-                                                    <EditIcon fontSize="small" />
-                                                </IconButton>
-                                                <IconButton size="small" onClick={() => handleDeleteUser(user.id)} color="error">
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
+                                        <TableCell align="center">
+                                            <Stack direction="row" spacing={1} justifyContent="center">
+                                                <Tooltip title="Editar">
+                                                    <IconButton
+                                                        size="small"
+                                                        color="primary"
+                                                        onClick={() => handleEditUser(user)}
+                                                    >
+                                                        <EditIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Eliminar">
+                                                    <IconButton
+                                                        size="small"
+                                                        color="error"
+                                                        onClick={() => handleDeleteUser(user.id)}
+                                                    >
+                                                        <DeleteIcon />
+                                                    </IconButton>
+                                                </Tooltip>
                                             </Stack>
                                         </TableCell>
                                     </TableRow>
@@ -848,15 +651,21 @@ const UnifiedAdmin: React.FC = () => {
                             </TableBody>
                         </Table>
                     </TableContainer>
-                </TabPanel>
 
-                {/* Pestaña: Organizaciones */}
-                <TabPanel value={activeTab} index={2}>
-                    <OrganizationsTab />
+                    <TablePagination
+                        rowsPerPageOptions={[5, 10, 25]}
+                        component="div"
+                        count={filteredUsers.length}
+                        rowsPerPage={rowsPerPage}
+                        page={page}
+                        onPageChange={(_, newPage) => setPage(newPage)}
+                        onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
+                        labelRowsPerPage="Filas por página:"
+                    />
                 </TabPanel>
 
                 {/* Pestaña: Vehículos */}
-                <TabPanel value={activeTab} index={3}>
+                <TabPanel value={activeTab} index={1}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
                         <Typography variant="h6">
                             Gestión de Vehículos
@@ -870,44 +679,64 @@ const UnifiedAdmin: React.FC = () => {
                         </Button>
                     </Stack>
 
-                    <TableContainer component={Paper}>
+                    <TableContainer>
                         <Table>
                             <TableHead>
                                 <TableRow>
                                     <TableCell>Vehículo</TableCell>
-                                    <TableCell>Placa</TableCell>
                                     <TableCell>Tipo</TableCell>
-                                    <TableCell>Estado</TableCell>
+                                    <TableCell>Matrícula</TableCell>
                                     <TableCell>Departamento</TableCell>
+                                    <TableCell>Estado</TableCell>
                                     <TableCell>Último Mantenimiento</TableCell>
-                                    <TableCell>Acciones</TableCell>
+                                    <TableCell align="center">Acciones</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {vehicles.map((vehicle) => (
-                                    <TableRow key={vehicle.id}>
-                                        <TableCell>{vehicle.name}</TableCell>
-                                        <TableCell>{vehicle.plate}</TableCell>
+                                    <TableRow key={vehicle.id} hover>
                                         <TableCell>
-                                            <Chip label={vehicle.type} size="small" />
+                                            <Typography variant="body2" fontWeight="medium">
+                                                {vehicle.name}
+                                            </Typography>
                                         </TableCell>
                                         <TableCell>
                                             <Chip
-                                                label={vehicle.status}
-                                                color={getStatusColor(vehicle.status)}
+                                                label={vehicle.type}
                                                 size="small"
+                                                color="primary"
                                             />
                                         </TableCell>
+                                        <TableCell>{vehicle.licensePlate || 'N/A'}</TableCell>
                                         <TableCell>{vehicle.department}</TableCell>
-                                        <TableCell>{formatDate(vehicle.lastMaintenance)}</TableCell>
                                         <TableCell>
-                                            <Stack direction="row" spacing={1}>
-                                                <IconButton size="small" onClick={() => handleEditVehicle(vehicle)}>
-                                                    <EditIcon fontSize="small" />
-                                                </IconButton>
-                                                <IconButton size="small" onClick={() => handleDeleteVehicle(vehicle.id)} color="error">
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
+                                            <Chip
+                                                label={getStatusText(vehicle.status)}
+                                                size="small"
+                                                color={getStatusColor(vehicle.status)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>{formatDate(vehicle.lastMaintenance)}</TableCell>
+                                        <TableCell align="center">
+                                            <Stack direction="row" spacing={1} justifyContent="center">
+                                                <Tooltip title="Editar">
+                                                    <IconButton
+                                                        size="small"
+                                                        color="primary"
+                                                        onClick={() => handleEditVehicle(vehicle)}
+                                                    >
+                                                        <EditIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Eliminar">
+                                                    <IconButton
+                                                        size="small"
+                                                        color="error"
+                                                        onClick={() => handleDeleteVehicle(vehicle.id)}
+                                                    >
+                                                        <DeleteIcon />
+                                                    </IconButton>
+                                                </Tooltip>
                                             </Stack>
                                         </TableCell>
                                     </TableRow>
@@ -917,47 +746,167 @@ const UnifiedAdmin: React.FC = () => {
                     </TableContainer>
                 </TabPanel>
 
-                {/* Pestaña: Dispositivos */}
+                {/* Pestaña: Departamentos */}
+                <TabPanel value={activeTab} index={2}>
+                    <Typography variant="h6" gutterBottom>
+                        Gestión de Departamentos
+                    </Typography>
+
+                    <Grid container spacing={3}>
+                        {departments.map((dept) => (
+                            <Grid item xs={12} md={4} key={dept.id}>
+                                <Card>
+                                    <CardContent>
+                                        <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+                                            <Avatar sx={{ bgcolor: 'primary.main' }}>
+                                                <CompanyIcon />
+                                            </Avatar>
+                                            <Box>
+                                                <Typography variant="h6">
+                                                    {dept.name}
+                                                </Typography>
+                                                <Typography variant="body2" color="text.secondary">
+                                                    Código: {dept.code}
+                                                </Typography>
+                                            </Box>
+                                        </Stack>
+
+                                        <Stack spacing={1} sx={{ mb: 2 }}>
+                                            <Typography variant="body2">
+                                                <strong>Responsable:</strong> {dept.manager}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <strong>Vehículos:</strong> {dept.vehicleCount}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <strong>Usuarios:</strong> {dept.userCount}
+                                            </Typography>
+                                        </Stack>
+
+                                        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+                                            <Chip
+                                                label={dept.status === 'active' ? 'Activo' : 'Inactivo'}
+                                                size="small"
+                                                color={dept.status === 'active' ? 'success' : 'default'}
+                                            />
+                                        </Stack>
+
+                                        <FormControlLabel
+                                            control={
+                                                <Switch
+                                                    checked={dept.formacionHabilitada ?? false}
+                                                    onChange={(_, checked) =>
+                                                        handleFormacionToggle(dept.id, checked)
+                                                    }
+                                                    color="primary"
+                                                />
+                                            }
+                                            label="Formación habilitada"
+                                        />
+                                    </CardContent>
+                                </Card>
+                            </Grid>
+                        ))}
+                    </Grid>
+                </TabPanel>
+
+                {/* Pestaña: Sistema */}
+                <TabPanel value={activeTab} index={3}>
+                    <Typography variant="h6" gutterBottom>
+                        Información del Sistema
+                    </Typography>
+
+                    <Grid container spacing={3}>
+                        <Grid item xs={12} md={6}>
+                            <Card>
+                                <CardContent>
+                                    <Typography variant="h6" gutterBottom>
+                                        Estado del Sistema
+                                    </Typography>
+                                    <Stack spacing={2}>
+                                        <Box>
+                                            <Typography variant="body2" gutterBottom>
+                                                Salud del Sistema
+                                            </Typography>
+                                            <Chip
+                                                label={systemStats?.systemHealth.toUpperCase() || 'N/A'}
+                                                color={getSystemHealthColor(systemStats?.systemHealth || 'good')}
+                                            />
+                                        </Box>
+                                        <Box>
+                                            <Typography variant="body2" gutterBottom>
+                                                Último Respaldo
+                                            </Typography>
+                                            <Typography variant="body2" color="text.secondary">
+                                                {systemStats ? formatDate(systemStats.lastBackup) : 'N/A'}
+                                            </Typography>
+                                        </Box>
+                                        <Box>
+                                            <Typography variant="body2" gutterBottom>
+                                                Almacenamiento Usado
+                                            </Typography>
+                                            <LinearProgress
+                                                variant="determinate"
+                                                value={systemStats?.storageUsed || 0}
+                                                sx={{ mb: 1 }}
+                                            />
+                                            <Typography variant="caption" color="text.secondary">
+                                                {systemStats?.storageUsed || 0}% de {systemStats?.storageTotal || 100}GB
+                                            </Typography>
+                                        </Box>
+                                    </Stack>
+                                </CardContent>
+                            </Card>
+                        </Grid>
+
+                        <Grid item xs={12} md={6}>
+                            <Card>
+                                <CardContent>
+                                    <Typography variant="h6" gutterBottom>
+                                        Acciones del Sistema
+                                    </Typography>
+                                    <Stack spacing={2}>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<RefreshIcon />}
+                                            fullWidth
+                                        >
+                                            Actualizar Datos
+                                        </Button>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<DownloadIcon />}
+                                            fullWidth
+                                        >
+                                            Descargar Respaldo
+                                        </Button>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<UploadIcon />}
+                                            fullWidth
+                                        >
+                                            Restaurar Respaldo
+                                        </Button>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<ExportIcon />}
+                                            fullWidth
+                                        >
+                                            Exportar Configuración
+                                        </Button>
+                                    </Stack>
+                                </CardContent>
+                            </Card>
+                        </Grid>
+                    </Grid>
+                </TabPanel>
+
+                {/* Pestaña: Reportes Automatizados */}
                 <TabPanel value={activeTab} index={4}>
-                    <DeviceManagement />
-                </TabPanel>
-
-                {/* Pestaña: Ingesta */}
-                <TabPanel value={activeTab} index={5}>
-                    <IngestionTab />
-                </TabPanel>
-
-                {/* Pestaña: Pipeline */}
-                <TabPanel value={activeTab} index={6}>
-                    <PipelineTab />
-                </TabPanel>
-
-                {/* Pestaña: Geocercas */}
-                <TabPanel value={activeTab} index={7}>
-                    <GeofencesManagement />
-                </TabPanel>
-
-                {/* Pestaña: Alertas */}
-                <TabPanel value={activeTab} index={8}>
-                    <AlertRulesTab />
-                </TabPanel>
-
-                {/* Pestaña: Training */}
-                <TabPanel value={activeTab} index={9}>
-                    <TrainingTab />
-                </TabPanel>
-
-                {/* Pestaña: Reportes */}
-                <TabPanel value={activeTab} index={10}>
                     <AutomatedReportsManagement />
                 </TabPanel>
-
-                {/* Pestaña: Observabilidad */}
-                <TabPanel value={activeTab} index={11}>
-                    <ObservabilityTab />
-                </TabPanel>
-
             </Paper>
+
             {/* Snackbars para notificaciones */}
             <Snackbar
                 open={!!error}

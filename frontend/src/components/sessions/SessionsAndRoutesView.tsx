@@ -3075,7 +3075,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             maxWidth: '100%'
                         }}>
                             {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
-                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflowX: 'auto', width: '100%' }} data-tour="formacion-timeline">
+                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
                                 <DualTimelineViewer
                                     mode="single"
                                     preferMapWidth={true}

@@ -34,12 +34,14 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ results }) => {
     };
 
     const exportToPDF = () => {
-        alert('Exportación PDF en desarrollo. Usa la sección de Reportes para generar PDFs.');
+        // TODO: Implementar exportación a PDF
+        logger.info('Exportando a PDF...', results);
         handleClose();
     };
 
     const exportToExcel = () => {
-        alert('Exportación Excel en desarrollo. Usa la sección de Reportes para exportar datos.');
+        // TODO: Implementar exportación a Excel
+        logger.info('Exportando a Excel...', results);
         handleClose();
     };
 

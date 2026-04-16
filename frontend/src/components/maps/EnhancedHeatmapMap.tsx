@@ -124,7 +124,7 @@ export const EnhancedHeatmapMap: React.FC<EnhancedHeatmapMapProps> = ({
     onPointClick,
     center = [40.4168, -3.7038],
     zoom = 11,
-    height = 'clamp(300px, 50vh, 600px)'
+    height = '500px'
 }) => {
     const mapRef = useRef<L.Map | null>(null);
     const [mapCenter, setMapCenter] = useState<[number, number]>(center);

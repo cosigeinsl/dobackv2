@@ -42,7 +42,7 @@ interface RealTimeGPSMapProps {
 
 export const RealTimeGPSMap: React.FC<RealTimeGPSMapProps> = ({
     vehicles,
-    height = 'clamp(300px, 50vh, 600px)',
+    height = '500px',
     onVehicleClick
 }) => {
     const mapRef = useRef<HTMLDivElement>(null);
