@@ -290,6 +290,10 @@ const UnifiedAdmin: React.FC = () => {
     };
 
     const handleDeleteUser = async (userId: string) => {
+        // T11-06: confirmación obligatoria antes de eliminar
+        if (!window.confirm('¿Seguro que querés eliminar este usuario? Esta acción no se puede deshacer.')) {
+            return;
+        }
         try {
             await AdminAPI.deleteUser(userId);
             setUsers(prev => prev.filter(u => u.id !== userId));
@@ -311,9 +315,12 @@ const UnifiedAdmin: React.FC = () => {
     };
 
     const handleDeleteVehicle = async (vehicleId: string) => {
+        // T11-06: confirmación obligatoria antes de eliminar
+        if (!window.confirm('¿Seguro que querés eliminar este vehículo? Esta acción no se puede deshacer.')) {
+            return;
+        }
         try {
-            // Simular eliminación
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await AdminAPI.deleteVehicle(vehicleId);
             setVehicles(prev => prev.filter(v => v.id !== vehicleId));
             setSuccess('Vehículo eliminado correctamente');
         } catch (error) {

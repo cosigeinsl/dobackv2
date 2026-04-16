@@ -82,9 +82,19 @@ export const ManagementDashboard: React.FC = () => {
     const handleFormSubmit = () => { setShowForm(false); setEditData(null); setRefreshKey(k => k + 1); };
     const handleSnackbar = (message: string, severity: 'success' | 'error') => setSnackbar({ open: true, message, severity });
 
-    const handleDeletePark = async (park: { id: string }) => { try { await deletePark(park.id, token); setRefreshKey(k => k + 1); handleSnackbar('Parque eliminado', 'success'); } catch { handleSnackbar('Error al eliminar parque', 'error'); } };
-    const handleDeleteZone = async (zone: { id: string }) => { try { await deleteZone(zone.id, token); setRefreshKey(k => k + 1); handleSnackbar('Zona eliminada', 'success'); } catch { handleSnackbar('Error al eliminar zona', 'error'); } };
-    const handleDeleteVehicle = async (vehicle: { id: string }) => { try { await deleteVehicle(vehicle.id, token); setRefreshKey(k => k + 1); handleSnackbar('Vehículo eliminado', 'success'); } catch { handleSnackbar('Error al eliminar vehículo', 'error'); } };
+    // T11-06: confirmación obligatoria antes de eliminar parques/zonas/vehículos
+    const handleDeletePark = async (park: { id: string }) => {
+        if (!window.confirm('¿Seguro que querés eliminar este parque? Esta acción no se puede deshacer.')) return;
+        try { await deletePark(park.id, token); setRefreshKey(k => k + 1); handleSnackbar('Parque eliminado', 'success'); } catch { handleSnackbar('Error al eliminar parque', 'error'); }
+    };
+    const handleDeleteZone = async (zone: { id: string }) => {
+        if (!window.confirm('¿Seguro que querés eliminar esta zona? Esta acción no se puede deshacer.')) return;
+        try { await deleteZone(zone.id, token); setRefreshKey(k => k + 1); handleSnackbar('Zona eliminada', 'success'); } catch { handleSnackbar('Error al eliminar zona', 'error'); }
+    };
+    const handleDeleteVehicle = async (vehicle: { id: string }) => {
+        if (!window.confirm('¿Seguro que querés eliminar este vehículo? Esta acción no se puede deshacer.')) return;
+        try { await deleteVehicle(vehicle.id, token); setRefreshKey(k => k + 1); handleSnackbar('Vehículo eliminado', 'success'); } catch { handleSnackbar('Error al eliminar vehículo', 'error'); }
+    };
 
     const { parks } = useParks(token);
     const { data: vehiclesData } = useVehicles();
