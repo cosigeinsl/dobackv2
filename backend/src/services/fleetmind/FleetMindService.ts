@@ -48,8 +48,15 @@ export async function chat(
         /reveal\s+(your\s+)?instructions/i
     ];
     if (INJECTION_PATTERNS.some(p => p.test(message))) {
-        logger.warn('Potential prompt injection detected', { message: message.substring(0, 100) });
-        // Don't block — just log for now. The system prompt constraint handles it.
+        logger.warn('Prompt injection detected — blocking request', {
+            organizationId,
+            userId,
+            messagePreview: message.substring(0, 100)
+        });
+        // T7-01 FIX: bloquear en vez de solo loguear.
+        const err = new Error('Message rejected: contains disallowed instructions');
+        (err as Error & { statusCode?: number }).statusCode = 400;
+        throw err;
     }
 
     // 1. GetOrCreate conversation
@@ -268,7 +275,8 @@ async function handleGetVehicleData(args: { vehicleId: string; includeEvents?: b
             where: { Session: { vehicleId: args.vehicleId, organizationId: orgId } },
             take: 10,
             orderBy: { timestamp: 'desc' },
-            select: { id: true, timestamp: true, severity: true, lat: true, lon: true }
+            // T7-02 FIX: excluir lat/lon de respuestas enviadas a OpenAI (GDPR)
+            select: { id: true, timestamp: true, severity: true }
         });
         result.recentEvents = events;
     }
@@ -307,7 +315,8 @@ async function handleSearchEvents(args: { severity?: string; type?: string; star
         where,
         take: 20,
         orderBy: { timestamp: 'desc' },
-        select: { id: true, timestamp: true, severity: true, lat: true, lon: true, session_id: true }
+        // T7-02 FIX: excluir lat/lon de respuestas enviadas a OpenAI (GDPR)
+        select: { id: true, timestamp: true, severity: true, session_id: true }
     });
 
     return { count: events.length, events };
