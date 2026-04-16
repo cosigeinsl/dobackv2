@@ -152,24 +152,33 @@ services:
       - |
         echo "DB Backup service started — daily at 03:00 UTC, 7-day retention"
         while true; do
-          NEXT=$(date -d "tomorrow 03:00" +%s 2>/dev/null || date -v+1d -v3H -v0M -v0S +%s)
-          NOW=$(date +%s)
-          SLEEP=$((NEXT - NOW))
-          [ $$SLEEP -lt 0 ] && SLEEP=0
-          echo "Next backup in $$SLEEP seconds"
+          # BusyBox-compatible: calculate seconds until next 03:00 UTC
+          H=$$(date -u +%H | sed 's/^0*//' | grep . || echo 0)
+          M=$$(date -u +%M | sed 's/^0*//' | grep . || echo 0)
+          S=$$(date -u +%S | sed 's/^0*//' | grep . || echo 0)
+          NOW_S=$$((H * 3600 + M * 60 + S))
+          TARGET_S=$$((3 * 3600))
+          if [ $$NOW_S -ge $$TARGET_S ]; then
+            SLEEP=$$((86400 - NOW_S + TARGET_S))
+          else
+            SLEEP=$$((TARGET_S - NOW_S))
+          fi
+          # Safety: minimum 1 hour sleep to prevent runaway loops
+          [ $$SLEEP -lt 3600 ] && SLEEP=3600
+          echo "Next backup in $$SLEEP seconds (>=$$(( SLEEP / 3600 ))h)"
           sleep $$SLEEP
-          STAMP=$(date +%Y%m%d_%H%M%S)
+          STAMP=$$(date +%Y%m%d_%H%M%S)
           echo "Starting backup: dobacksoft_$$STAMP.sql.gz"
           pg_dump -Fc --no-owner --no-acl | gzip > /backups/dobacksoft_$$STAMP.sql.gz
           if [ $$? -eq 0 ]; then
-            SIZE=$(du -h /backups/dobacksoft_$$STAMP.sql.gz | cut -f1)
+            SIZE=$$(du -h /backups/dobacksoft_$$STAMP.sql.gz | cut -f1)
             echo "Backup OK: dobacksoft_$$STAMP.sql.gz ($$SIZE)"
           else
             echo "ERROR: Backup failed"
           fi
           # Retain last 7 days
           find /backups -name "dobacksoft_*.sql.gz" -mtime +7 -delete
-          echo "Cleanup done — $(ls /backups/dobacksoft_*.sql.gz 2>/dev/null | wc -l) backups retained"
+          echo "Cleanup done — $$(ls /backups/dobacksoft_*.sql.gz 2>/dev/null | wc -l) backups retained"
         done
     restart: unless-stopped
     mem_limit: 256m
