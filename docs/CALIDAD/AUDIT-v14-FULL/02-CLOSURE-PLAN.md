@@ -36,7 +36,7 @@
 | # | Finding | Sev | Action | Esfuerzo |
 |---|---------|-----|--------|----------|
 | 18 | T4-01: processPendingJobs per-org processing | HIGH | FIX | 2h |
-| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | 1 día |
+| 19 | T5-02: Fix integration tests in CI | HIGH | FIX | CLOSED 2026-04-16 |
 | 20 | T5-03: Raise coverage thresholds | HIGH | FIX | 30min + coverage |
 | 21 | T10-03: Speed-check dual path convergence | HIGH | DESIGN | CLOSED 2026-04-16 |
 | 22 | T2-04: Deprecated KPI layers migration | MEDIUM | REFACTOR | 1-2 días |
@@ -60,7 +60,7 @@
 | 33 | T6-02: SessionsAndRoutesView split | HIGH | REFACTOR | 3-5 días |
 | 34 | T11-04: Nav component consolidation (4→1) | MEDIUM | REFACTOR | 2-3 días |
 | 35 | T11-05: MUI+Tailwind !important cleanup | MEDIUM | REFACTOR | 3-4 días |
-| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | 1 día |
+| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | PARTIAL — type-check blocks; scan still informative (175 critical violations to clean) |
 | 37 | T12-04: API docs top 20 endpoints | MEDIUM | DESIGN | 2-3 días |
 
 ---
