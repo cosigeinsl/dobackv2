@@ -106,6 +106,8 @@ export interface CommandCenterClient {
     subscriptions: Set<string>;
     isAlive: boolean;
     connectedAt: Date;
+    /** T5-04: per-client unsubscribers so disconnects release their own listeners (no leak). */
+    unsubscribers?: Array<() => void>;
 }
 
 /** All message types used over the Command Center WebSocket */
