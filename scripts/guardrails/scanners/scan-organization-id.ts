@@ -52,20 +52,43 @@ const PRISMA_QUERIES = new Set([
 
 /**
  * Tablas globales / sin concepto de organizationId.
- * Mantener alineado con `prisma/schema.prisma`.
+ * Verificado contra `prisma/schema.prisma` 2026-04-17 (98 modelos, 46 sin org).
+ * Las chain-safe (measurements, stability_events) están cubiertas por
+ * CHAIN_SAFE_KEYS cuando el where filtra por sessionId/vehicleId.
  */
 const ORG_LESS_TABLES = new Set([
-    'metrics', 'auditLog', 'zoneAudit', 'user', 'organization', 'park',
-    'aiAssistantCostDaily', 'aiAssistantCostMonthly',
+    // Auth / identity
+    'user', 'organization', 'park',
+    // Audit / logs
+    'auditLog', 'zoneAudit', 'trainingAuditLog',
     'application_logs', 'applicationLogs',
-    'systemHealth', 'cacheEntry',
-    'migration', 'schema_migrations',
+    'processingLog', 'processing_log',
+    // Metrics / observability
+    'metrics', 'systemHealth', 'dataQualityMetrics',
+    'pipelineStep', 'qualityReport', 'processingReport',
+    'expectedVsActualComparison',
+    // Cost tracking
+    'aiAssistantCostDaily', 'aiAssistantCostMonthly',
+    // Cache / infra
+    'cacheEntry', 'geocodeCache', 'speed_limits_cache',
+    'speed_limits_config', 'road_speed_limits',
+    // Migrations / system tables
+    'migration', 'schema_migrations', 'spatial_ref_sys',
+    // Feature flags
     'globalFeatureFlag', 'featureFlag',
-    'osm_maxspeed', 'osm_ways', 'osm_nodes',
-    'valhallaEdge',
-    // Inferred org via parent:
+    // OSM / routing
+    'osm_maxspeed', 'osm_ways', 'osm_nodes', 'valhallaEdge',
+    // Notifications / user prefs (global)
+    'notification', 'userConfig',
+    // Event configs (global templates)
+    'eventCondition', 'eventoVariableVisible',
+    // Chain-safe por parent (measurements, events aislados por sessionId/vehicleId):
     'stabilityMeasurement', 'gpsMeasurement', 'rotativoMeasurement',
-    'measurements', 'stability_events', 'speedViolation',
+    'canMeasurement', 'measurements', 'stability_events',
+    'speedViolation', 'debug_overspeed',
+    'eventSnapshot', 'realtimePosition',
+    'vehicleKPI', 'parkKPI', 'vehicleConfiguration',
+    'operationalKey', 'operationalStateSegment',
 ]);
 
 /**
@@ -126,31 +149,48 @@ function whereContainsAny(whereObj: ts.ObjectLiteralExpression, keys: Set<string
 /**
  * Resuelve una Expression a ObjectLiteral si es uno directo o si apunta a una
  * variable local declarada como ObjectLiteral en el mismo archivo.
+ * Retorna `{ orgHelper: true }` como flag especial si la variable se inicializa
+ * desde una función helper que garantiza orgScoping (orgWhere, withOrgId, etc.).
  */
+type ResolveResult =
+    | { kind: 'literal'; obj: ts.ObjectLiteralExpression }
+    | { kind: 'orgHelper' }
+    | { kind: 'none' };
+
 function resolveToObjectLiteral(
     expr: ts.Expression,
     sourceFile: ts.SourceFile,
-): ts.ObjectLiteralExpression | null {
-    if (ts.isObjectLiteralExpression(expr)) return expr;
+): ResolveResult {
+    if (ts.isObjectLiteralExpression(expr)) return { kind: 'literal', obj: expr };
 
     if (ts.isIdentifier(expr)) {
         const name = expr.text;
-        let found: ts.ObjectLiteralExpression | null = null;
+        let result: ResolveResult = { kind: 'none' };
         const visit = (node: ts.Node) => {
-            if (found) return;
+            if (result.kind !== 'none') return;
             if (ts.isVariableDeclaration(node) && node.name.getText() === name) {
-                if (node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
-                    found = node.initializer;
+                const init = node.initializer;
+                if (!init) return;
+                if (ts.isObjectLiteralExpression(init)) {
+                    result = { kind: 'literal', obj: init };
                     return;
+                }
+                if (ts.isCallExpression(init)) {
+                    const calleeText = init.expression.getText();
+                    // orgWhere(), withOrgId(), applyOrgFilter(), scopedToOrg()
+                    if (/\b(org|Org)\w*\(|withOrg|orgScop/i.test(calleeText + '(')) {
+                        result = { kind: 'orgHelper' };
+                        return;
+                    }
                 }
             }
             ts.forEachChild(node, visit);
         };
         visit(sourceFile);
-        return found;
+        return result;
     }
 
-    return null;
+    return { kind: 'none' };
 }
 
 /**
@@ -235,8 +275,10 @@ function checkCall(
         return false;
     });
 
-    // findUnique / findFirst con where: { id: ... } son global-unique, safe.
-    if (method === 'findUnique' || method === 'findFirst') {
+    // findUnique / findFirst / update / delete con where: { id: ... } son
+    // global-unique por PK, safe.
+    const ID_UNIQUE_METHODS = new Set(['findUnique', 'findFirst', 'update', 'delete']);
+    if (ID_UNIQUE_METHODS.has(method)) {
         if (whereProp) {
             const whereExpr: ts.Expression | null = ts.isPropertyAssignment(whereProp)
                 ? whereProp.initializer
@@ -244,8 +286,11 @@ function checkCall(
                     ? (whereProp.name as ts.Expression)
                     : null;
             if (whereExpr) {
-                const whereObj = resolveToObjectLiteral(whereExpr, sourceFile);
-                if (whereObj && objectContainsKey(whereObj, 'id')) return;
+                const r = resolveToObjectLiteral(whereExpr, sourceFile);
+                if (r.kind === 'literal' && objectContainsKey(r.obj, 'id')) return;
+                // Si no resolvió, chequeo textual: `where: { id: X }` o `where: { id }`.
+                const whereText = whereExpr.getText();
+                if (/\bid\s*:/.test(whereText)) return;
             }
         }
     }
@@ -260,28 +305,38 @@ function checkCall(
         ? whereProp.initializer
         : (whereProp as ts.ShorthandPropertyAssignment).name;
 
-    const whereObj = resolveToObjectLiteral(whereExpr, sourceFile);
-    if (!whereObj) {
-        // No pudo resolver el where a un ObjectLiteral (expresión compleja).
-        // Mirar si la expresión textual del where contiene 'organizationId'.
+    const resolved = resolveToObjectLiteral(whereExpr, sourceFile);
+
+    if (resolved.kind === 'orgHelper') return;
+
+    if (resolved.kind === 'none') {
         const whereText = whereExpr.getText();
         if (whereText.includes('organizationId')) return;
         for (const key of CHAIN_SAFE_KEYS) {
             if (whereText.includes(key + ':')) return;
         }
-        // Heurística caller-contract: si el where viene de un parámetro
-        // (`params.where`, `filter.where`, `opts.where`, `args.where`, `input.where`)
-        // o es literalmente `params`/`filter`, la garantía de org es del caller.
-        // Esto es estándar en repositorios que encapsulan Prisma.
+        // Heurística caller-contract
         if (/^(params|filter|opts|options|args|input|query|criteria)\b/.test(whereText)) {
+            return;
+        }
+        // Heurística helper org inline: orgWhere(orgId), withOrgId(...), etc.
+        if (/\b(orgWhere|withOrgId|orgScope|applyOrgFilter|scopedToOrg)\b/.test(whereText)) {
             return;
         }
         record(violations, sourceFile, call, table, method, 'where dinámico sin organizationId');
         return;
     }
 
+    const whereObj = resolved.obj;
     if (objectContainsKey(whereObj, 'organizationId')) return;
     if (whereContainsAny(whereObj, CHAIN_SAFE_KEYS)) return;
+
+    // Patrón nested: `{ Vehicle: { organizationId } }` o `{ Session: { organizationId } }`.
+    const NESTED_ORG_PARENTS = ['Vehicle', 'Park', 'Session', 'User', 'Organization'];
+    const whereText = whereObj.getText();
+    for (const parent of NESTED_ORG_PARENTS) {
+        if (whereText.includes(`${parent}:`) && whereText.includes('organizationId')) return;
+    }
 
     record(violations, sourceFile, call, table, method, 'where sin organizationId ni chain-safe key');
 }

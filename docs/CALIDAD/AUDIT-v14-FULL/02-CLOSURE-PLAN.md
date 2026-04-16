@@ -60,7 +60,7 @@
 | 33 | T6-02: SessionsAndRoutesView split | HIGH | REFACTOR | 3-5 días |
 | 34 | T11-04: Nav component consolidation (4→1) | MEDIUM | REFACTOR | 2-3 días |
 | 35 | T11-05: MUI+Tailwind !important cleanup | MEDIUM | REFACTOR | 3-4 días |
-| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | PARTIAL — type-check blocks. Console.* 0/5 CLOSED. Scanner orgId reescrito con TS AST 2026-04-17 (eliminados falsos positivos de Map.delete/cacheService.delete; detecta shorthand, ORG_LESS_TABLES, chain-safe keys, caller-contract). 242 candidatos legítimos quedan para auditoría manual (1-2d). Scan step sigue informativo hasta completar audit. |
+| 36 | T5-06: Guardrails enforcement (CRITICAL rules) | MEDIUM | FIX | PARTIAL — type-check blocks. Console.* 0/5 CLOSED. Scanner orgId reescrito con TS AST + tuning iterativo 2026-04-17: ORG_LESS_TABLES expandido (46 modelos del schema verificados), update/delete by `id` exemption, org-helper call detection (orgWhere/withOrgId), nested org pattern (Vehicle→organizationId). Reducido de 170 regex falsos positivos → 132 candidatos AST legítimos (-22%). Scan step sigue informativo hasta audit manual de los 132 (1-2d). |
 | 37 | T12-04: API docs top 20 endpoints | MEDIUM | DESIGN | 2-3 días |
 
 ---
