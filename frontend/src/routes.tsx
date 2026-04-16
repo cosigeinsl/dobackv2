@@ -603,7 +603,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/data-consistency" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DataConsistencyChecker />
                         </Suspense>

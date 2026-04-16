@@ -441,6 +441,9 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <CloudUploadIcon fontSize="small" />,
             items: [
                 { text: 'Ingesta Automática', path: '/admin/ingestion', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                // T9-03: pipeline monitoring ahora accesible desde el menú (antes URL-only)
+                { text: 'Pipeline Status', path: '/admin/pipeline-status', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
+                { text: 'Pipeline Audit', path: '/admin/pipeline-audit', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
             ]
         },
         {
