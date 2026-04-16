@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
+import { getMadridDayBounds } from '../utils/dateFormatters';
 
 const logger = createLogger('ExecutiveDashboardService');
 
@@ -8,19 +9,19 @@ export interface FleetHealthMetrics {
     activeVehicles: number;
     totalVehicles: number;
     availability: number;
-    avgResponseTime: number; // minutos
+    avgResponseTime: number | null; // minutos; null cuando no hay datos reales
   };
   yesterday: {
     activeVehicles: number;
     totalVehicles: number;
     availability: number;
-    avgResponseTime: number;
+    avgResponseTime: number | null;
   };
   lastWeek: {
     activeVehicles: number;
     totalVehicles: number;
     availability: number;
-    avgResponseTime: number;
+    avgResponseTime: number | null;
   };
   target: {
     activeVehicles: number;
@@ -49,14 +50,17 @@ export class ExecutiveDashboardService {
         totalVehicles = 15; // Valor por defecto
       }
 
-      // Fechas de referencia
+      // T10-05 FIX: day boundaries alineados a Europa/Madrid, no a TZ del servidor.
+      // Evita que dashboards difieran según dónde corra el contenedor.
       const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-      const yesterdayStart = new Date(todayStart);
-      yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+      const madridDateStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Madrid',
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(now); // YYYY-MM-DD en hora Madrid
+      const { start: todayStart } = getMadridDayBounds(madridDateStr);
+      const yesterdayStart = new Date(todayStart.getTime() - 86400000);
       const yesterdayEnd = new Date(todayStart);
-      const lastWeekStart = new Date(todayStart);
-      lastWeekStart.setDate(lastWeekStart.getDate() - 7);
+      const lastWeekStart = new Date(todayStart.getTime() - 7 * 86400000);
 
       // Obtener sesiones de HOY
       let sessionsToday: Array<{ vehicleId: string; startTime: Date; endTime: Date | null }> = [];
@@ -200,17 +204,15 @@ export class ExecutiveDashboardService {
       ? (activeVehicles / totalVehicles) * 100 
       : 0;
 
-    // Tiempo promedio de respuesta (mock por ahora - requiere datos de claves)
-    // TODO: Calcular desde tiempo entre alarma y clave 2/5
-    const avgResponseTime = sessions.length > 0 
-      ? 20 + Math.random() * 10 // Mock: entre 20-30 min
-      : 0;
+    // T10-07 FIX: eliminado Math.random(). Devolver null hasta tener cálculo real
+    // (tiempo entre alarma y clave 2/5). Evita datos fabricados en producción.
+    const avgResponseTime: number | null = null;
 
     return {
       activeVehicles,
       totalVehicles,
       availability: Math.round(availability * 10) / 10, // 1 decimal
-      avgResponseTime: Math.round(avgResponseTime)
+      avgResponseTime
     };
   }
 
