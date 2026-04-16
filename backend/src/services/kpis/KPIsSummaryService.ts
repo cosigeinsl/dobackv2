@@ -118,11 +118,10 @@ export class KPIsSummaryService {
             return this.getEmptySummary();
         }
 
-        // Intentar usar KPIs precomputados si está habilitado
-        // ✅ CORRECCIÓN TEMPORAL: Deshabilitar KPIs precomputados para forzar cálculo desde sesiones
-        // Esto asegura que siempre se usen los datos más recientes de la BD
-        // TODO: Investigar por qué los KPIs precomputados tienen datos incorrectos
-        const usePrecomputed = true; // Re-habilitado (audit fix: performance local con 24GB)
+        // ❌ KPIs precomputados DESHABILITADOS: la tabla AdvancedVehicleKPI tiene campos
+        // tiempoFueraParqueConRotativo y tiempoEnParque en 0, lo que produce Clave 1=0 y Clave 3=0.
+        // El cálculo real desde operational_state_segments funciona correctamente.
+        const usePrecomputed = false;
 
         if (usePrecomputed && dateFrom && dateToExclusive) {
             // #region agent log - Precomputed KPIs check

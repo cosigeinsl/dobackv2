@@ -1,149 +1,163 @@
-// @ts-nocheck
 /**
- * Script para reprocesar segmentos operacionales de sesiones existentes
- * Usa la lógica corregida de geocercas (Point, Polygon, Circle)
+ * Script para reprocesar segmentos operacionales de TODAS las sesiones.
+ * Usa generateOperationalSegments del OperationalKeyCalculator actual.
+ *
+ * Motivo: fix del TTL de rotativo (de 5 min hardcodeado a 15 min ON / 12h OFF).
+ * Los segmentos existentes fueron calculados con el TTL incorrecto — Clave 3 no se generaba.
+ *
+ * Uso:
+ *   npx ts-node backend/src/scripts/reprocess-operational-segments.ts              # todas las sesiones
+ *   npx ts-node backend/src/scripts/reprocess-operational-segments.ts <sessionId>  # una sesión específica
  */
 
-import { prisma } from '../lib/prisma';
-import { calcularYGuardarSegmentos } from '../services/keyCalculatorBackup';
+import { PrismaClient } from '@prisma/client';
+import { generateOperationalSegments } from '../services/OperationalKeyCalculator';
 import { createLogger } from '../utils/logger';
 
+const prisma = new PrismaClient();
 const logger = createLogger('ReprocessSegments');
 
-async function reprocesarTodasLasSesiones() {
-    logger.info('🔄 Iniciando reprocesamiento de segmentos operacionales...\n');
+async function main() {
+    const singleSessionId = process.argv[2];
 
-    try {
-        // Conectar Prisma
-        await prisma.$connect();
-        logger.info('✅ Prisma conectado\n');
+    logger.info('Iniciando reprocesamiento de segmentos operacionales...');
+    logger.info(`Modo: ${singleSessionId ? `sesión ${singleSessionId}` : 'TODAS las sesiones'}`);
 
-        // 1. Obtener todas las sesiones
-        const sessions = await prisma.session.findMany({
-            where: {
-                organizationId: 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
-            },
-            select: { id: true, startTime: true, vehicleId: true },
-            orderBy: { startTime: 'asc' }
+    // Snapshot ANTES
+    const antes = await prisma.$queryRaw<Array<{ clave: number; count: bigint; hours: number }>>`
+        SELECT
+            clave,
+            COUNT(*) as count,
+            ROUND(SUM("durationSeconds")::numeric / 3600, 2) as hours
+        FROM operational_state_segments
+        GROUP BY clave
+        ORDER BY clave
+    `;
+
+    logger.info('\nEstado ANTES del reprocesamiento:');
+    printClaveTable(antes);
+
+    // Obtener sesiones a procesar
+    let sessions: Array<{ id: string; vehicleId: string; startTime: Date }>;
+
+    if (singleSessionId) {
+        const session = await prisma.session.findUnique({
+            where: { id: singleSessionId },
+            select: { id: true, vehicleId: true, startTime: true }
         });
-
-        logger.info(`📊 Encontradas ${sessions.length} sesiones\n`);
-
-        // 2. Eliminar segmentos existentes
-        logger.info('🗑️  Eliminando segmentos antiguos...');
-        const sessionIds = sessions.map(s => s.id);
-
-        const deleted = await prisma.$executeRaw`
-            DELETE FROM operational_state_segments
-            WHERE "sessionId"::text = ANY(${sessionIds}::text[])
+        if (!session) {
+            logger.error(`Sesión ${singleSessionId} no encontrada`);
+            process.exit(1);
+        }
+        sessions = [session];
+    } else {
+        // Todas las sesiones que tienen GPS (sin GPS no hay nada que procesar)
+        sessions = await prisma.$queryRaw<Array<{ id: string; vehicleId: string; startTime: Date }>>`
+            SELECT DISTINCT s.id, s."vehicleId", s."startTime"
+            FROM "Session" s
+            INNER JOIN "GpsMeasurement" g ON g."sessionId" = s.id
+            ORDER BY s."startTime" ASC
         `;
+    }
 
-        logger.info(`✅ ${deleted} segmentos eliminados\n`);
+    logger.info(`Sesiones a procesar: ${sessions.length}\n`);
 
-        // 3. Regenerar segmentos
-        logger.info('⚙️ Regenerando segmentos con lógica corregida...\n');
+    let procesados = 0;
+    let conSegmentos = 0;
+    let errors = 0;
+    const errorDetails: string[] = [];
 
-        let procesados = 0;
-        let conSegmentos = 0;
-        let errors = 0;
-        const errorDetails: string[] = [];
+    for (const session of sessions) {
+        try {
+            // generateOperationalSegments ya hace delete + insert internamente
+            const segments = await generateOperationalSegments(session.id);
+            procesados++;
 
-        for (const session of sessions) {
-            try {
-                const numSegmentos = await calcularYGuardarSegmentos(session.id);
-                procesados++;
-
-                if (numSegmentos > 0) {
-                    conSegmentos++;
-                    logger.info(`  ✓ Sesión ${session.id.substring(0, 8)}... → ${numSegmentos} segmentos`);
-                } else {
-                    logger.warn(`  ⚠️  Sesión ${session.id.substring(0, 8)}... → 0 segmentos`);
-                }
-
-                // Progreso cada 10 sesiones
-                if (procesados % 10 === 0) {
-                    logger.info(`\n📊 Progreso: ${procesados}/${sessions.length} (${((procesados / sessions.length) * 100).toFixed(1)}%)\n`);
-                }
-
-            } catch (error: unknown) {
-                errors++;
-                const msg = error instanceof Error ? error.message : String(error);
-                logger.error(`  ✗ Error en ${session.id.substring(0, 8)}...: ${msg}`);
-                errorDetails.push(`${session.id}: ${msg}`);
+            if (segments.length > 0) {
+                conSegmentos++;
             }
-        }
 
-        // 4. Resultados finales
-        logger.info('\n========================================');
-        logger.info('  REPROCESAMIENTO COMPLETADO');
-        logger.info('========================================\n');
-        logger.info(`Total sesiones: ${sessions.length}`);
-        logger.info(`Procesadas: ${procesados}`);
-        logger.info(`Con segmentos: ${conSegmentos}`);
-        logger.info(`Errores: ${errors}\n`);
-
-        if (errors > 0) {
-            logger.warn('⚠️  Errores encontrados:');
-            errorDetails.slice(0, 5).forEach(e => logger.warn(`  - ${e}`));
-            if (errorDetails.length > 5) {
-                logger.warn(`  ... y ${errorDetails.length - 5} más`);
+            // Progreso cada 20 sesiones
+            if (procesados % 20 === 0) {
+                logger.info(`Progreso: ${procesados}/${sessions.length} (${((procesados / sessions.length) * 100).toFixed(1)}%)`);
             }
+        } catch (error: unknown) {
+            errors++;
+            const msg = error instanceof Error ? error.message : String(error);
+            errorDetails.push(`${session.id.substring(0, 8)}: ${msg}`);
         }
+    }
 
-        // 5. Verificar nuevos segmentos
-        const nuevosTotales = await prisma.$queryRaw<Array<{ clave: number; count: bigint; hours: number }>>`
-            SELECT 
-                clave,
-                COUNT(*) as count,
-                ROUND(SUM("durationSeconds")::numeric/3600, 2) as hours
-            FROM operational_state_segments
-            GROUP BY clave
-            ORDER BY clave
-        `;
+    // Resultados
+    logger.info('\n========================================');
+    logger.info('  REPROCESAMIENTO COMPLETADO');
+    logger.info('========================================');
+    logger.info(`Total sesiones: ${sessions.length}`);
+    logger.info(`Procesadas OK: ${procesados}`);
+    logger.info(`Con segmentos: ${conSegmentos}`);
+    logger.info(`Errores: ${errors}`);
 
-        logger.info('\n📊 NUEVOS SEGMENTOS POR CLAVE:\n');
-
-        if (nuevosTotales.length === 0) {
-            logger.error('❌ NO SE GENERARON SEGMENTOS');
-            logger.error('Posibles causas:');
-            logger.error('  1. Sesiones sin datos GPS');
-            logger.error('  2. Geocercas no cargadas');
-            logger.error('  3. Error en lógica de cálculo');
-        } else {
-            nuevosTotales.forEach((s) => {
-                const claveNames: Record<number, string> = {
-                    0: 'Taller',
-                    1: 'Parque',
-                    2: 'Emergencia',
-                    3: 'Siniestro',
-                    4: 'Retirada',
-                    5: 'Regreso'
-                };
-                const claveName = claveNames[s.clave] ?? 'Desconocido';
-
-                logger.info(`  Clave ${s.clave} (${claveName}): ${s.count} segmentos, ${s.hours}h`);
-            });
+    if (errors > 0) {
+        logger.warn('\nErrores:');
+        errorDetails.slice(0, 10).forEach(e => logger.warn(`  - ${e}`));
+        if (errorDetails.length > 10) {
+            logger.warn(`  ... y ${errorDetails.length - 10} más`);
         }
+    }
 
-        logger.info('\n✅ Reprocesamiento finalizado');
+    // Snapshot DESPUÉS
+    const despues = await prisma.$queryRaw<Array<{ clave: number; count: bigint; hours: number }>>`
+        SELECT
+            clave,
+            COUNT(*) as count,
+            ROUND(SUM("durationSeconds")::numeric / 3600, 2) as hours
+        FROM operational_state_segments
+        GROUP BY clave
+        ORDER BY clave
+    `;
 
-    } catch (error: unknown) {
-        logger.error('❌ Error fatal:', error);
-        logger.error(error instanceof Error ? error.stack : String(error));
-        process.exit(1);
-    } finally {
-        await prisma.$disconnect();
+    logger.info('\nEstado DESPUÉS del reprocesamiento:');
+    printClaveTable(despues);
+
+    // Comparación
+    logger.info('\nComparación (ANTES → DESPUÉS):');
+    const claveNames: Record<number, string> = {
+        0: 'Taller', 1: 'Parque', 2: 'Emergencia',
+        3: 'Siniestro', 4: 'Retirada', 5: 'Regreso'
+    };
+    for (const clave of [0, 1, 2, 3, 5]) {
+        const a = antes.find(r => r.clave === clave);
+        const d = despues.find(r => r.clave === clave);
+        const horasAntes = a?.hours ?? 0;
+        const horasDespues = d?.hours ?? 0;
+        const diff = horasDespues - horasAntes;
+        const signo = diff >= 0 ? '+' : '';
+        logger.info(`  Clave ${clave} (${claveNames[clave]}): ${horasAntes}h → ${horasDespues}h (${signo}${diff.toFixed(2)}h)`);
+    }
+
+    await prisma.$disconnect();
+}
+
+function printClaveTable(rows: Array<{ clave: number; count: bigint; hours: number }>) {
+    const claveNames: Record<number, string> = {
+        0: 'Taller', 1: 'Parque', 2: 'Emergencia',
+        3: 'Siniestro', 4: 'Retirada', 5: 'Regreso'
+    };
+    if (rows.length === 0) {
+        logger.info('  (sin segmentos)');
+        return;
+    }
+    for (const r of rows) {
+        logger.info(`  Clave ${r.clave} (${claveNames[r.clave] ?? '?'}): ${r.count} segmentos, ${r.hours}h`);
     }
 }
 
-// Ejecutar
-reprocesarTodasLasSesiones()
+main()
     .then(() => {
-        logger.info('\n✅ Script completado exitosamente');
+        logger.info('\nScript completado.');
         process.exit(0);
     })
     .catch((error) => {
-        logger.error('\n❌ Script falló:', error);
+        logger.error('Error fatal:', error);
         process.exit(1);
     });
-

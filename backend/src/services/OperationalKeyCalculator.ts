@@ -465,17 +465,21 @@ export async function processGPSRotativoArrays(
                 // Antes del primer estado conocido
                 rotativoState = null;
             } else {
-                // Después del último estado conocido, usar con límite temporal
+                // Después del último estado conocido, usar con límite temporal según estado
                 const diffMs = pointTime - lastRotativoState.timestamp.getTime();
-                const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo
+                const maxHoldMs = (lastRotativoState.state === 1 || lastRotativoState.state === 2)
+                    ? ROTATIVO_STATE_HOLD_MS_ON   // 15 min para ON (bomberos en siniestro)
+                    : ROTATIVO_STATE_HOLD_MS_OFF;  // 12h para OFF (estado estable)
                 if (diffMs <= maxHoldMs) {
                     rotativoState = lastRotativoState.state;
                 }
             }
         } else if (lastRotativoState) {
-            // Solo hay estado anterior, usar con límite temporal reducido
+            // Solo hay estado anterior, usar con límite temporal según estado
             const diffMs = gpsPoint.timestamp.getTime() - lastRotativoState.timestamp.getTime();
-            const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo (reducido de 15 min / 12 horas)
+            const maxHoldMs = (lastRotativoState.state === 1 || lastRotativoState.state === 2)
+                ? ROTATIVO_STATE_HOLD_MS_ON   // 15 min para ON
+                : ROTATIVO_STATE_HOLD_MS_OFF;  // 12h para OFF
             if (diffMs <= maxHoldMs && diffMs >= 0) {
                 rotativoState = lastRotativoState.state;
             }
@@ -688,17 +692,21 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                 // Antes del primer estado conocido
                 rotativoState = null;
             } else {
-                // Después del último estado conocido, usar con límite temporal
+                // Después del último estado conocido, usar con límite temporal según estado
                 const diffMs = pointTime - lastRotativoState.timestamp.getTime();
-                const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo
+                const maxHoldMs = (lastRotativoState.state === 1 || lastRotativoState.state === 2)
+                    ? ROTATIVO_STATE_HOLD_MS_ON   // 15 min para ON (bomberos en siniestro)
+                    : ROTATIVO_STATE_HOLD_MS_OFF;  // 12h para OFF (estado estable)
                 if (diffMs <= maxHoldMs) {
                     rotativoState = lastRotativoState.state;
                 }
             }
         } else if (lastRotativoState) {
-            // Solo hay estado anterior, usar con límite temporal reducido
+            // Solo hay estado anterior, usar con límite temporal según estado
             const diffMs = measurement.timestamp.getTime() - lastRotativoState.timestamp.getTime();
-            const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo (reducido de 15 min / 12 horas)
+            const maxHoldMs = (lastRotativoState.state === 1 || lastRotativoState.state === 2)
+                ? ROTATIVO_STATE_HOLD_MS_ON   // 15 min para ON
+                : ROTATIVO_STATE_HOLD_MS_OFF;  // 12h para OFF
             if (diffMs <= maxHoldMs && diffMs >= 0) {
                 rotativoState = lastRotativoState.state;
             }
