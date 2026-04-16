@@ -43,8 +43,8 @@
 | 23 | T4-05: Session dedup createdAt → startTime | MEDIUM | FIX | 30min |
 | 24 | T5-04: WebSocket unsubscribers cleanup | MEDIUM | FIX | 2h |
 | 25 | T6-03: React Query keys standardization | MEDIUM | FIX | 4h |
-| 26 | T6-04: Delete NotificationContext dead code | MEDIUM | FIX | 15min |
-| 27 | T6-05: Delete FirmwareLabPage dead code | MEDIUM | FIX | 15min |
+| 26 | T6-04: Delete NotificationContext dead code | MEDIUM | FIX | CLOSED — verified not present in codebase 2026-04-16 |
+| 27 | T6-05: Delete FirmwareLabPage dead code | MEDIUM | FIX | CLOSED — verified not present in codebase 2026-04-16 |
 | 28 | T7-03: CostGuard persist in Redis | MEDIUM | FIX | 2h |
 | 29 | T9-03: Pipeline monitoring → admin menu | MEDIUM | FIX | 30min |
 | 30 | T10-05: ExecutiveDashboard Madrid timezone | MEDIUM | FIX | 1h |
