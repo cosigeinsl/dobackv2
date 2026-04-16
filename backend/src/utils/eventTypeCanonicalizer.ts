@@ -338,6 +338,12 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
 export function humanizeEventType(raw: string): string {
     const upper = raw.trim().toUpperCase();
     // Legacy format: "MODERADA:DERIVA_PELIGROSA" → extract type after ":"
-    const typePart = upper.includes(':') ? upper.split(':').pop()! : upper;
-    return EVENT_TYPE_LABELS[typePart] ?? typePart.replace(/_/g, ' ');
+    const cleaned = upper.includes(':') ? upper.split(':').pop()! : upper;
+    // Compound types: "VUELCO_LATERAL_IZQUIERDA,DERIVA_PELIGROSA,ZONA_INESTABLE"
+    if (cleaned.includes(',')) {
+        return cleaned.split(',')
+            .map(t => EVENT_TYPE_LABELS[t.trim()] ?? t.trim().replace(/_/g, ' '))
+            .join(', ');
+    }
+    return EVENT_TYPE_LABELS[cleaned] ?? cleaned.replace(/_/g, ' ');
 }
