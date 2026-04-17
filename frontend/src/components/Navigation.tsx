@@ -685,6 +685,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 // T9-03: pipeline monitoring accesible desde el Menú (antes URL-only)
                 { text: 'Pipeline Status', path: '/admin/pipeline-status', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
                 { text: 'Pipeline Audit', path: '/admin/pipeline-audit', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
+                { text: 'Test Checklist', path: '/test-checklist', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER] },
             ]
         },
     ], []);

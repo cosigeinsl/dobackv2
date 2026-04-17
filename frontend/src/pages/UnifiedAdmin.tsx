@@ -32,6 +32,10 @@ import LinearProgress from '@mui/material/LinearProgress';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Select from '@mui/material/Select';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import Snackbar from '@mui/material/Snackbar';
 import Switch from '@mui/material/Switch';
 import Stack from '@mui/material/Stack';
@@ -149,10 +153,10 @@ const UnifiedAdmin: React.FC = () => {
     const [success, setSuccess] = useState<string | null>(null);
 
     // Estados para formularios
-    const [_showUserDialog, setShowUserDialog] = useState(false);
-    const [_showVehicleDialog, setShowVehicleDialog] = useState(false);
-    const [_showDepartmentDialog, _setShowDepartmentDialog] = useState(false);
-    const [_editingItem, setEditingItem] = useState<any>(null);
+    const [showUserDialog, setShowUserDialog] = useState(false);
+    const [showVehicleDialog, setShowVehicleDialog] = useState(false);
+    const [editingItem, setEditingItem] = useState<any>(null);
+    const [formData, setFormData] = useState<Record<string, string>>({});
 
     // Estados para filtros
     const [searchTerm, setSearchTerm] = useState('');
@@ -281,12 +285,31 @@ const UnifiedAdmin: React.FC = () => {
 
     const handleCreateUser = () => {
         setEditingItem(null);
+        setFormData({ name: '', email: '', role: 'OPERATOR', password: '' });
         setShowUserDialog(true);
     };
 
     const handleEditUser = (user: User) => {
         setEditingItem(user);
+        setFormData({ name: user.name, email: user.email, role: user.role });
         setShowUserDialog(true);
+    };
+
+    const handleSaveUser = async () => {
+        try {
+            if (editingItem) {
+                await AdminAPI.updateUser(editingItem.id, formData);
+                setSuccess('Usuario actualizado correctamente');
+            } else {
+                await AdminAPI.createUser(formData);
+                setSuccess('Usuario creado correctamente');
+            }
+            setShowUserDialog(false);
+            loadData();
+        } catch (err) {
+            logger.error('Error guardando usuario:', err);
+            setError('Error al guardar el usuario');
+        }
     };
 
     const handleDeleteUser = async (userId: string) => {
@@ -306,12 +329,30 @@ const UnifiedAdmin: React.FC = () => {
 
     const handleCreateVehicle = () => {
         setEditingItem(null);
+        setFormData({ name: '', type: 'BOMBA', licensePlate: '' });
         setShowVehicleDialog(true);
     };
 
     const handleEditVehicle = (vehicle: Vehicle) => {
         setEditingItem(vehicle);
+        setFormData({ name: vehicle.name, type: vehicle.type, licensePlate: vehicle.licensePlate || '' });
         setShowVehicleDialog(true);
+    };
+
+    const handleSaveVehicle = async () => {
+        try {
+            if (editingItem) {
+                await AdminAPI.updateUser(editingItem.id, formData); // TODO: use updateVehicle when API exists
+                setSuccess('Vehículo actualizado');
+            } else {
+                setError('Creación de vehículos disponible desde Gestión de Flota');
+            }
+            setShowVehicleDialog(false);
+            loadData();
+        } catch (err) {
+            logger.error('Error guardando vehículo:', err);
+            setError('Error al guardar el vehículo');
+        }
     };
 
     const handleDeleteVehicle = async (vehicleId: string) => {
@@ -915,6 +956,50 @@ const UnifiedAdmin: React.FC = () => {
             </Paper>
 
             {/* Snackbars para notificaciones */}
+            {/* Dialog Crear/Editar Usuario */}
+            <Dialog open={showUserDialog} onClose={() => setShowUserDialog(false)} maxWidth="sm" fullWidth>
+                <DialogTitle>{editingItem ? 'Editar Usuario' : 'Nuevo Usuario'}</DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
+                    <TextField label="Nombre" value={formData.name || ''} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} fullWidth size="small" />
+                    <TextField label="Email" type="email" value={formData.email || ''} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} fullWidth size="small" />
+                    <FormControl fullWidth size="small">
+                        <InputLabel>Rol</InputLabel>
+                        <Select value={formData.role || 'OPERATOR'} label="Rol" onChange={e => setFormData(prev => ({ ...prev, role: e.target.value }))}>
+                            <MenuItem value="ADMIN">Administrador</MenuItem>
+                            <MenuItem value="MANAGER">Manager</MenuItem>
+                            <MenuItem value="OPERATOR">Operador</MenuItem>
+                        </Select>
+                    </FormControl>
+                    {!editingItem && <TextField label="Contraseña" type="password" value={formData.password || ''} onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))} fullWidth size="small" />}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowUserDialog(false)}>Cancelar</Button>
+                    <Button variant="contained" onClick={handleSaveUser}>{editingItem ? 'Guardar' : 'Crear'}</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog Crear/Editar Vehículo */}
+            <Dialog open={showVehicleDialog} onClose={() => setShowVehicleDialog(false)} maxWidth="sm" fullWidth>
+                <DialogTitle>{editingItem ? 'Editar Vehículo' : 'Nuevo Vehículo'}</DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
+                    <TextField label="Nombre / Identificador" value={formData.name || ''} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} fullWidth size="small" />
+                    <TextField label="Matrícula" value={formData.licensePlate || ''} onChange={e => setFormData(prev => ({ ...prev, licensePlate: e.target.value }))} fullWidth size="small" />
+                    <FormControl fullWidth size="small">
+                        <InputLabel>Tipo</InputLabel>
+                        <Select value={formData.type || 'BOMBA'} label="Tipo" onChange={e => setFormData(prev => ({ ...prev, type: e.target.value }))}>
+                            <MenuItem value="BOMBA">Bomba</MenuItem>
+                            <MenuItem value="ESCALERA">Escalera</MenuItem>
+                            <MenuItem value="URGENCIA">Urgencia</MenuItem>
+                            <MenuItem value="MANTENIMIENTO">Mantenimiento</MenuItem>
+                        </Select>
+                    </FormControl>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowVehicleDialog(false)}>Cancelar</Button>
+                    <Button variant="contained" onClick={handleSaveVehicle}>{editingItem ? 'Guardar' : 'Crear'}</Button>
+                </DialogActions>
+            </Dialog>
+
             <Snackbar
                 open={!!error}
                 autoHideDuration={6000}

@@ -44,6 +44,7 @@ const PipelineAuditPage = lazy(() => import('./pages/PipelineAuditPage'));
 const MissionControlPage = lazy(() => import('./pages/MissionControl/MissionControlPage'));
 const _UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
+const TestChecklistPage = lazy(() => import('./pages/TestChecklistPage'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
 const _AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
@@ -531,7 +532,7 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/admin" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
                         </Suspense>
@@ -606,6 +607,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DataConsistencyChecker />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/test-checklist" element={
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <TestChecklistPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
