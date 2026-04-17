@@ -342,5 +342,27 @@ jobs:
             fi
           fi
 
+          # v15 T5-06: Post-deploy health check. Antes el job declaraba success tras
+          # `docker compose up -d` aunque el backend estuviera en crash loop. Ahora
+          # esperamos que /api/health devuelva 200 antes de cerrar. Si falla, imprime
+          # logs y rompe el workflow.
+          if echo "$UP_TARGETS" | grep -qw backend; then
+            echo "🔍 Post-deploy health check: esperando /api/health → 200..."
+            MAX_ATTEMPTS=30
+            ATTEMPT=0
+            until curl -sf http://127.0.0.1:9998/api/health >/dev/null 2>&1 || [ $ATTEMPT -ge $MAX_ATTEMPTS ]; do
+              ATTEMPT=$((ATTEMPT + 1))
+              echo "  intento $ATTEMPT/$MAX_ATTEMPTS..."
+              sleep 5
+            done
+            if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
+              echo "❌ Backend no responde después de $((MAX_ATTEMPTS * 5))s — deploy fallido."
+              docker compose logs backend --tail=80 || true
+              docker compose ps
+              exit 1
+            fi
+            echo "✅ Backend responde correctamente"
+          fi
+
           # 8) Limpieza
           docker image prune -af --filter "until=168h"
