@@ -669,8 +669,8 @@ Los 6 mismatches documentados en memoria (`project_training_schema_divergence`) 
 | FINDING-T4-03 | MEDIUM | performance | FIX | IngestionService.scanAndEnqueue | OPEN |
 | FINDING-T4-04 | MEDIUM | data-integrity | FIX | ProcessorDataPersistence training merge path | OPEN |
 | FINDING-T4-05 | MEDIUM | performance | DESIGN | ProcessorDataPersistence 300s tx root cause | OPEN |
-| FINDING-T4-06 | LOW | multi-tenant | FIX | AdvancedKPICalculationService.getStoredKPIs | OPEN |
-| FINDING-T4-07 | LOW | data-integrity | FIX | riskZoneAnalysisService Math.random | OPEN (INFERENCIA) |
+| FINDING-T4-06 | LOW | multi-tenant | FIX | AdvancedKPICalculationService.getStoredKPIs | ✅ CLOSED 2026-04-17 — método ELIMINADO (0 callers en backend; la fragilidad del `this.organizationId` mutable queda sin superficie expuesta). Si en el futuro hace falta leer KPIs persistidos, usar `getMultipleVehiclesKPIs(ids, start, end, orgId)` que ya recibe `organizationId` explícito |
+| FINDING-T4-07 | LOW | data-integrity | FIX | riskZoneAnalysisService Math.random | ✅ CLOSED 2026-04-17 — servicio ELIMINADO (692 líneas dead code, 0 callers en backend ni frontend). Confirma la INFERENCIA original de la auditoría — no estaba montado en ningún router. Mismo patrón que T4-02 |
 
 **T4-01 v14:** CLOSED ✅ | **T4-05 v14:** CLOSED ✅
 
