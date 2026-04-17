@@ -32,11 +32,11 @@ jobs:
 
       - name: 🔍 Run Guardrails Scanners
         id: scan
-        # T5-06 — el scanner compila y corre correctamente (type-check obligatorio arriba).
-        # Sigue informativo porque hoy el repo tiene 175 violaciones críticas pre-existentes
-        # (5 console.* + 170 organizationId). Retirar continue-on-error cuando bajen a 0 —
-        # tracking en Audit v14 T5-06 / Sprint 3.
-        continue-on-error: true
+        # v15 T5-04: gate real mediante ratchet.
+        # El runner compara cada scanner `critical` contra un baseline congelado
+        # en `scripts/guardrails/baseline.json`. El CI falla SOLO si un PR
+        # introduce violaciones NUEVAS sobre el baseline (7 orgId, 0 console.*).
+        # Para bajar el baseline, limpiar violaciones y editar el JSON en el mismo PR.
         run: |
           npx ts-node -P scripts/guardrails/tsconfig.json scripts/guardrails/run-guardrails.ts scan
       
