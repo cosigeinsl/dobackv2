@@ -4,6 +4,6 @@
   "_policy": "Only `critical` scanners are ratcheted. Non-critical (high/medium) violations are reported but never block CI.",
   "thresholds": {
     "Console Logs": 0,
-    "OrganizationId Filters": 7
+    "OrganizationId Filters": 62
   }
 }

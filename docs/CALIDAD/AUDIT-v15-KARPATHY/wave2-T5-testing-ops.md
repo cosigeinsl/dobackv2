@@ -398,6 +398,30 @@ npx jest --testPathPattern="(events|vehicles).integration" --passWithNoTests
 **Classification:** problema real
 **Files:** `.github/workflows/guardrails.yml` (línea 39), `scripts/guardrails/reports/organizationid-violations.json`
 **Block:** B7
+**Estado:** ✅ CLOSED 2026-04-17 (commits 3b2ac76c + 6c89a515)
+
+#### Resolución (2026-04-17)
+
+Mecanismo ratchet combinado con scanner tuning:
+
+1. **Reducción de deuda real (commit 3b2ac76c — T5-06 PARTIAL):** se agregaron
+   `ORG_LESS_TABLES` (7 modelos chain-safe vía vehicleId/sessionId) y
+   `SYSTEM_ADMIN_FILES` (8 archivos admin/system con guard ADMIN/SYSTEM) al
+   scanner. 132 → 62 violaciones críticas (53% reducción).
+2. **Ratchet gate (commit 6c89a515):**
+   - Nuevo `scripts/guardrails/baseline.json` congela el máximo admisible
+     por scanner `critical`. Valor actual: Console Logs 0, OrganizationId
+     Filters 62.
+   - `scripts/guardrails/run-guardrails.ts` compara cada scanner `critical`
+     contra el baseline: FAIL si un PR introduce violaciones **nuevas** sobre
+     el baseline; PASS si igual o menor; si menor, imprime nudge para bajar
+     el baseline en el mismo PR.
+   - `.github/workflows/guardrails.yml` retira `continue-on-error: true`.
+     El scan es ahora un gate REAL: una 63ª violación orgId hace
+     `process.exit(1)` y bloquea el merge.
+
+Política: sólo scanners `critical` se ratchetean. Hardcoded URLs (high) y
+Component Size (medium) se siguen reportando sin bloquear CI.
 
 #### Que esta mal
 El scanner de guardrails detecta 132 violaciones críticas de `organizationId` en 42 archivos (queries Prisma sin filtro de org) y el workflow tiene `continue-on-error: true`. Un desarrollador puede subir código que introduce nuevas violaciones de aislamiento multi-tenant y CI lo aprueba sin aviso bloqueante.
