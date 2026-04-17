@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { config } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { speedLimitCorrectionService } from '../SpeedLimitCorrectionService';
@@ -11,7 +12,8 @@ export interface SpeedLimitResult {
 }
 
 export class TomTomSpeedLimitService {
-    private readonly TOMTOM_API_KEY = process.env.TOMTOM_API_KEY || '';
+    // v15 T7-03: usar config.tomtom.apiKey en vez de process.env directo.
+    private readonly TOMTOM_API_KEY = config.tomtom.apiKey;
     private readonly TOMTOM_BASE_URL = 'https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json';
     private readonly CACHE_TTL = 60 * 60 * 1000; // 1 hora
     private readonly MAX_DISTANCE_FROM_CACHE = 100; // metros
@@ -121,7 +123,11 @@ export class TomTomSpeedLimitService {
                 roadType,
             };
         } catch (error: unknown) {
-            logger.error(`Error en TomTom API: ${error instanceof Error ? error.message : String(error)}`);
+            // v15 T7-04: sanitizar `key=...` antes de loguear — axios mete la URL en el
+            // message del AxiosError y Winston la propaga a stdout/archivos/proxies.
+            const rawMsg = error instanceof Error ? error.message : String(error);
+            const safeMsg = rawMsg.replace(/key=[^&\s"']+/g, 'key=REDACTED');
+            logger.error(`Error en TomTom API: ${safeMsg}`);
             return null;
         }
     }

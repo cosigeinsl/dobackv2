@@ -4,6 +4,7 @@
  */
 
 import fetch from 'node-fetch';
+import { config } from '../config/env';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('TomTomSpeedService');
@@ -21,7 +22,8 @@ export class TomTomSpeedService {
     private cacheTTL = 24 * 60 * 60 * 1000; // 24 horas
 
     constructor() {
-        this.apiKey = process.env.TOMTOM_API_KEY || '';
+        // v15 T7-03: usar config.tomtom.apiKey en vez de process.env directo.
+        this.apiKey = config.tomtom.apiKey;
 
         if (!this.apiKey) {
             logger.warn('TomTom API Key no configurada - usando límites estáticos');

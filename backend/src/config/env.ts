@@ -624,6 +624,11 @@ export const config = {
         debug: env.DEBUG_VALHALLA,
         osmGraphVersion: env.OSM_GRAPH_VERSION ?? '2026-02'
     },
+    // v15 T7-03: TOMTOM_API_KEY ya estaba en el schema Zod pero no se exportaba al objeto
+    // config. Los 3 consumidores la leían vía process.env directo saltándose la validación.
+    tomtom: {
+        apiKey: env.TOMTOM_API_KEY ?? ''
+    },
     pipeline: {
         allowSystemOrgFallback:
             env.NODE_ENV !== 'production' && env.PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK

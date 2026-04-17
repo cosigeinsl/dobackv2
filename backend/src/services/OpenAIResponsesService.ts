@@ -426,7 +426,10 @@ Responde EXCLUSIVAMENTE con base en el contexto organizacional proporcionado.`,
             previous_response_id: previousResponseId,
             reasoning_effort: 'medium',
             verbosity: 'medium',
-            store: true,
+            // v15 T7-02: GDPR/LOPDGDD — datos de flota en organizationContext no deben
+            // almacenarse en los servidores de OpenAI. FleetMindService.ts ya usa store con
+            // lógica correcta (solo multi-turno existente). Los helpers forzaban true.
+            store: false,
             tools: []
         });
     }
@@ -449,7 +452,10 @@ Usa las funciones disponibles cuando necesites datos específicos.`,
             previous_response_id: previousResponseId,
             reasoning_effort: 'medium',
             verbosity: 'medium',
-            store: true,
+            // v15 T7-02: GDPR/LOPDGDD — datos de flota en organizationContext no deben
+            // almacenarse en los servidores de OpenAI. FleetMindService.ts ya usa store con
+            // lógica correcta (solo multi-turno existente). Los helpers forzaban true.
+            store: false,
             tools: [
                 {
                     type: 'function',
