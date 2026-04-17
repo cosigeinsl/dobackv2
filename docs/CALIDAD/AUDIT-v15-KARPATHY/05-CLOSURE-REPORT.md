@@ -1,9 +1,9 @@
 # AUDIT-v15-KARPATHY — Closure Report
 
 **Fecha:** 2026-04-17
-**Rama de remediación:** `audit/v15-karpathy-remediation` (9 commits)
+**Rama de remediación:** `audit/v15-karpathy-remediation` (13 commits)
 **Commit baseline auditoría:** `8c579120`
-**Commit final remediación:** `64d3f023`
+**Commit final remediación:** `f8f2f69b`
 
 ---
 
@@ -45,7 +45,7 @@ Cada finding del Closure Set se auditó con el criterio de verificación declara
 
 ---
 
-## Closure Set — Sprint 2 anticipado (7 findings adicionales)
+## Closure Set — Sprint 2 anticipado (11 findings adicionales)
 
 | Finding ID | Sev | Domain | Commit | Status | Evidencia |
 |------------|-----|--------|--------|--------|-----------|
@@ -56,6 +56,10 @@ Cada finding del Closure Set se auditó con el criterio de verificación declara
 | FINDING-T12-01 (doc drift AGENTS) | MEDIUM | architecture | `64d3f023` | **CLOSED** | `AGENTS.md:18` → "36 archivos / 137 ocurrencias `: any`" con medición real (antes "clean ~1 archivo") |
 | FINDING-T12-02 (doc drift README) | MEDIUM | architecture | `64d3f023` | **CLOSED** | `README.md:47` → "Tailwind CSS 4 + MUI 5 (Ant Design 5 y shadcn/ui removidos en v13)" |
 | FINDING-T12-03 (doc drift CLAUDE) | MEDIUM | architecture | `64d3f023` | **CLOSED** | `CLAUDE.md:28-29` → apunta a `docs/CALIDAD/` real + archivos sueltos en `docs/` raíz (antes `docs/04-auditorias/` inexistente) |
+| FINDING-T6-06 | MEDIUM | multi-tenant | `4af586a3` | **CLOSED** | `config/organization.ts` → `DEFAULT_ORGANIZATION_ID` eliminado, `getOrganizationId` devuelve '' sin fallback Bomberos Madrid. `VelocityMapWithDGTFilters.tsx` → `params.append('organizationId', ...)` retirado — el backend usa `req.orgId` del JWT como única fuente de verdad |
+| FINDING-T6-07 | MEDIUM | security | `4af586a3` | **CLOSED** | `routes.tsx` → 12 rutas `['ADMIN']` → `['ADMIN','GLOBAL_ADMIN']` + 4 rutas `['ADMIN','MANAGER']` → `['ADMIN','MANAGER','GLOBAL_ADMIN']`. GLOBAL_ADMIN ya no se redirige a /dashboard al entrar a /admin |
+| FINDING-T5-06 | MEDIUM | operations | `4af586a3` | **CLOSED** | `.github/workflows/deploy.yml` post `docker compose up -d backend` → loop `curl -sf http://127.0.0.1:9998/api/health` con 30 intentos × 5s. Si falla, muestra logs del backend y `exit 1`. Deploy ya no registra "success" con backend en crash loop |
+| FINDING-T6-08 | LOW | security | `f8f2f69b` | **CLOSED** | `routes.tsx` → `/debug/daily` ahora `ProtectedRoute allowedRoles={['ADMIN','GLOBAL_ADMIN']}`. El componente tenía comentario "Solo visible para ADMIN" pero la ruta estaba abierta a cualquier usuario autenticado |
 
 ---
 
@@ -129,11 +133,10 @@ Requieren decisión o acceso productivo que la skill no tiene:
 
 ## Stats finales
 
-- **Findings cerrados**: 25 (18 Sprint 1 + 7 Sprint 2 anticipados)
-  - 8 HIGH + 15 MEDIUM + 2 LOW
-- **Commits**: 9 en rama `audit/v15-karpathy-remediation`
-- **Archivos tocados**: ~32 archivos (16 src/backend + 6 src/frontend + docker-compose.yml + 3 docs + 1 deleted)
-- **LOC delta**: +202 / -953 (más líneas retiradas que agregadas — cirugía, no inflación)
+- **Findings cerrados**: 29 (18 Sprint 1 + 11 Sprint 2 anticipados)
+  - 8 HIGH + 18 MEDIUM + 3 LOW
+- **Commits**: 13 en rama `audit/v15-karpathy-remediation`
+- **Archivos tocados**: ~38 archivos (17 src/backend + 9 src/frontend + docker-compose.yml + deploy.yml + 3 docs + 1 deleted)
 - **Regresiones esperadas**: 0 (fixes aditivos o retiran código defectuoso; todo validado por grep contra HEAD)
 
 ---
