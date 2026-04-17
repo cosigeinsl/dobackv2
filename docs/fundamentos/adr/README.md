@@ -35,6 +35,7 @@ Basado en [MADR](https://adr.github.io/madr/) simplificado. Ver [`0000-template.
 | [0014](./0014-coeficientes-k-calculo-sif.md) | Destino de los coeficientes `k1..k4` — Opción B (eliminar) | Aceptado — **ejecutado 2026-04-16** |
 | [0015](./0015-subsistema-experimental-detectores.md) | Destino del subsistema experimental — Opción A (eliminar) | Aceptado — ejecutado 2026-04-16 |
 | [0016](./0016-eliminar-observability-settings.md) | Eliminar `ObservabilitySettings` del schema | Aceptado — **ejecutado 2026-04-16** (cadena completa FE+BE) |
+| [0017](./0017-velocidad-promedio-ponderada-tiempo.md) | `velocidadPromedio` como media ponderada por tiempo | Aceptado — **ejecutado 2026-04-17** |
 
 ## Cómo añadir un nuevo ADR
 

@@ -659,7 +659,7 @@ Los siguientes checks NO se pueden completar desde la BD local:
 
 | ID | Severity | Domain | Action | Área | Estado |
 |----|----------|--------|--------|------|--------|
-| FINDING-T10-NEW-01 | MEDIUM | data-integrity | FIX | AdvancedKPICalculationService — EWMA vs aritmético para velocidadPromedio | OPEN (INFERENCIA parcial) |
+| FINDING-T10-NEW-01 | HIGH | data-integrity | FIX | AdvancedKPICalculationService — velocidadPromedio ponderada por tiempo | ✅ CLOSED 2026-04-17 (ADR-0017) — prod P90 326.8 %, mediana 17.9 %; fórmula NO era EWMA sino media aritmética sobre muestreo irregular + reconstrucción `realSpeed` sin documentar |
 | FINDING-T10-NEW-02 | LOW | data-integrity | FIX | AdvancedKPICalculationService — SPEED_EXCESS_NO_EVIDENCE no contado | OPEN |
 | FINDING-T10-NEW-03 | HIGH | data-integrity | FIX | PanelController — Math.random() en /time/stats, /speed/stats, /geofence/stats | OPEN |
 | FINDING-T10-NEW-04 | MEDIUM | data-integrity | FIX | DailySummaryUnifiedService + PanelService sin filtro TRAINING | OPEN |
