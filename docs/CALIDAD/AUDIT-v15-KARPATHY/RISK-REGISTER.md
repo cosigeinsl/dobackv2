@@ -156,15 +156,13 @@
 
 ---
 
-### RISK-18: EWMA `velocidadPromedio` — fórmula no verificada en producción
-**Severity:** MEDIUM | **Domain:** data-integrity
-**Finding:** T10-NEW-01 v15 — `AdvancedKPICalculationService` usa EWMA (running `/2`) para `velocidadPromedio`. En BD local divergencia vs GPS raw entre 8% y 543% (3 de 5 días con >60%).
-**Razón de mantener como riesgo (no FIX inmediato):** No se sabe si la fórmula es intencional (suavizado deliberado sin documentar) o bug. Tocar la fórmula sin verificar en producción puede romper reports operativos actuales si ya hay consumidores calibrados al EWMA.
-**Acción en curso:** Investigación paralela contra VPS con 10 vehículos × 14 días — output esperado: veredicto INTENCIONAL-DOC / INTENCIONAL-SIN-DOC / BUG + acción concreta.
-**Condiciones de cierre:**
-- Si INTENCIONAL → ADR + comentario inline + test unitario de la fórmula
-- Si BUG → migrar a `AVG(speed)` aritmético + test + nota en changelog
-**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+### RISK-18: `velocidadPromedio` divergencia vs raw — **CERRADO**
+**Severity:** MEDIUM → **RESOLVED** | **Domain:** data-integrity
+**Finding origen:** T10-NEW-01 v15.
+**Hallazgo real (investigación forense paralela, commit `701c8e21`):** **NO era EWMA**. La auditoría v15 había inferido EWMA del código (la heurística `running/2` parecía delatarla) pero `git blame` confirma que siempre fue promedio aritmético `sum/N` desde el primer commit. La raíz real está en otro lado: `calculateVehicleStates` reconstruye `gps.speed` como `haversine/Δt` (sin documentar) y el promedio aritmético sobre muestreo irregular pesaba igual un intervalo de 10s y uno de 20min → promedio sesgado por los huecos GPS.
+**Evidencia producción (23 pares vehículo×día, 90 días):** mediana divergencia 17.9%, P90 326.8%, 8/23 pares >100%, pico DOBACK023 2026-03-24 con **6723%**.
+**Estado actual:** **CERRADO en commits `df2c3730` (código) + `701c8e21` (ADR + test + evidencia)**. Media aritmética reemplazada por media ponderada por tiempo. ADR-0017 documenta la reconstrucción `realSpeed` y alternativas descartadas. Unit test con 5 casos cubre ponderación, exclusión >30min, timestamps duplicados.
+**Owner:** Antonio Hermoso | **Cerrado:** 2026-04-17
 
 ---
 
@@ -199,9 +197,9 @@
 | RISK-15 | MEDIUM | architecture | Active | v15 (NEW) |
 | RISK-16 | LOW | operations | Active (ratchet) | v15 (NEW) |
 | RISK-17 | LOW | operations | Active | v15 (NEW) |
-| RISK-18 | MEDIUM | data-integrity | Active (investigación paralela en curso) | v15 (NEW) |
+| RISK-18 | — | — | **CERRADO** (commits `df2c3730` + `701c8e21`) | v15 (NEW) |
 
-**Total activos: 15 riesgos (2 CERRADOS en v15 — RISK-11 + RISK-12, 1 RETRACTADO v14, 4 nuevos en v15)**
+**Total activos: 14 riesgos (3 CERRADOS en v15 — RISK-11 + RISK-12 + RISK-18, 1 RETRACTADO v14, 4 nuevos en v15)**
 
 ---
 

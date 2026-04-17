@@ -1,9 +1,9 @@
 # AUDIT-v15-KARPATHY — Closure Report
 
 **Fecha:** 2026-04-17
-**Rama de remediación:** `audit/v15-karpathy-remediation` (20 commits)
+**Rama de remediación:** `audit/v15-karpathy-remediation` (21 commits)
 **Commit baseline auditoría:** `8c579120`
-**Commit final remediación:** `b7cdfa41`
+**Commit final remediación:** `687329b9` + closures paralelos (`701c8e21` EWMA, `7cecaa19` tests regresión)
 
 ---
 
@@ -141,12 +141,23 @@ Requieren decisión o acceso productivo que la skill no tiene:
 
 ## Stats finales
 
-- **Findings cerrados**: 36 (18 Sprint 1 + 18 Sprint 2 anticipados)
-  - 8 HIGH + 23 MEDIUM + 5 LOW
-- **Commits**: 20 en rama `audit/v15-karpathy-remediation`
-- **Archivos tocados**: ~47 archivos (backend + frontend + docker-compose.yml + deploy.yml + .husky/ + 4 docs + 1 deleted + 2 stores simplificados)
+- **Findings cerrados**: 37 (18 Sprint 1 + 19 Sprint 2 anticipados)
+  - 9 HIGH + 23 MEDIUM + 5 LOW
+- **Commits**: 21 en rama `audit/v15-karpathy-remediation`
+- **Archivos tocados**: ~50 archivos (backend + frontend + docker-compose.yml + deploy.yml + .husky/ + 5 docs + 1 deleted + 2 stores simplificados + ADR-0017 + 2 unit tests nuevos)
 - **Regresiones esperadas**: 0 (fixes aditivos o retiran código defectuoso; todo validado por grep contra HEAD)
-- **Risks cerrados**: RISK-11 (Zustand/Query dead code retirado), RISK-12 (T4-04 aplicado); RISK-09 código CLOSED pendiente validación Playwright
+- **Risks cerrados**: RISK-11 (dead code retirado), RISK-12 (T4-04 aplicado), **RISK-18 (EWMA investigación completada con evidencia de producción)**; RISK-09 código CLOSED pendiente validación Playwright
+
+### Closure de T10-NEW-01 EWMA (`701c8e21`) — investigación forense completada
+
+El finding que quedaba pending cerró con veredicto sorprendente:
+
+- **NO era EWMA**: `git blame` confirmó que el código usaba promedio aritmético desde el primer commit. La auditoría v15 infirió EWMA pero se equivocó.
+- **Raíz real encontrada**: `calculateVehicleStates` reconstruye `gps.speed` como `haversine/Δt` sin documentar. El promedio aritmético sobre muestreo irregular pesaba igual 10s y 20min → sesgo por huecos.
+- **Evidencia producción** (23 pares vehículo×día, 90 días): mediana 17.9%, P90 326.8%, 8/23 pares >100%, pico DOBACK023 2026-03-24 con **6723%**.
+- **Solución aplicada**: media ponderada por tiempo + ADR-0017 documentando reconstrucción `realSpeed` y alternativas descartadas + unit test (5 casos).
+
+Lección: el contrato Karpathy funcionó — la auditoría marcó el finding como INFERENCIA y no toqué el código hasta tener datos reales. El fix final resultó más preciso que si hubiera forzado el "cambio obvio a aritmético".
 
 ### Pendiente crítico — requiere datos de producción
 
