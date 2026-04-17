@@ -108,7 +108,8 @@ interface SystemStats {
     emergencyVehicles: number;
     maintenanceVehicles: number;
     totalDepartments: number;
-    systemHealth: 'excellent' | 'good' | 'warning' | 'critical';
+    // v15 T9-03: 'unknown' agregado para cuando no hay data real de stats del sistema.
+    systemHealth: 'excellent' | 'good' | 'warning' | 'critical' | 'unknown';
     lastBackup: string;
     storageUsed: number;
     storageTotal: number;
@@ -228,7 +229,9 @@ const UnifiedAdmin: React.FC = () => {
                     emergencyVehicles: 0,
                     maintenanceVehicles: 0,
                     totalDepartments: stats.totalOrganizations ?? mappedDepartments.length,
-                    systemHealth: 'good',
+                    // v15 T9-03: antes era 'good' hardcoded aunque getAdminStats devolviera zeros.
+                    // Ahora 'unknown' hasta que el backend exponga /api/admin/stats real.
+                    systemHealth: 'unknown',
                     lastBackup: '',
                     storageUsed: 0,
                     storageTotal: 100
@@ -242,7 +245,9 @@ const UnifiedAdmin: React.FC = () => {
                     emergencyVehicles: 0,
                     maintenanceVehicles: 0,
                     totalDepartments: mappedDepartments.length,
-                    systemHealth: 'good',
+                    // v15 T9-03: antes era 'good' hardcoded aunque getAdminStats devolviera zeros.
+                    // Ahora 'unknown' hasta que el backend exponga /api/admin/stats real.
+                    systemHealth: 'unknown',
                     lastBackup: '',
                     storageUsed: 0,
                     storageTotal: 100

@@ -450,6 +450,11 @@ export async function guardarSesion(
         dbSession = { id: mergeSessionId };
         logger.info(`   ✅ Merge en sesión training existente: ${mergeSessionId}`);
     } else {
+        // v15 T4-05: métrica de duración tx para determinar si el timeout 300s oculta
+        // cardinalidad real (sesiones >200k mediciones legítimas) o N+1 escondido.
+        // Si ms > 60_000 recurrentemente, root cause = cardinalidad → batching.
+        // Si ms << timeout pero spikes ocasionales, root cause = N+1 → query optimization.
+        const mainTxStart = Date.now();
         try {
             dbSession = await prisma.$transaction(async (tx) => {
                 const created = await tx.session.create({
@@ -579,7 +584,9 @@ export async function guardarSesion(
             });
 
             measurementCount = puntosGPS.length + medicionesEstabilidad.length + medicionesRotativo.length;
+            const mainTxMs = Date.now() - mainTxStart;
             logger.info(`   ✅ ${measurementCount} mediciones guardadas en transacción atómica`);
+            logger.info(`[main-tx] session=${dbSession.id} rows=${measurementCount} gps=${puntosGPS.length} est=${medicionesEstabilidad.length} rot=${medicionesRotativo.length} ms=${mainTxMs}`);
         } catch (error) {
             if (error.code === 'P2002') {
                 logger.debug(`   Race condition detectada al crear sesión ${session.sessionNumber}, buscando de nuevo...`);
@@ -619,6 +626,10 @@ export async function guardarSesion(
     }
 
     if (mergeSessionId && puntosGPS.length > 0) {
+        // v15 T4-04: antes los GPS del merge path se insertaban fuera de transacción.
+        // Si el createMany fallaba a mitad (OOM, timeout, crash), la sesión quedaba con
+        // GPS parcial sin cleanup automático. Ahora envueltos en $transaction con el
+        // mismo timeout que el path normal para garantizar atomicidad.
         const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
         const data = firstGps.map((p) => ({
             sessionId: dbSession.id,
@@ -633,19 +644,25 @@ export async function guardarSesion(
             confidence: p.confidence as number | undefined,
             updatedAt: new Date()
         }));
-        await prisma.gpsMeasurement.createMany({ data, skipDuplicates: true });
-        try {
-            await prisma.$executeRaw`
-                UPDATE "GpsMeasurement"
-                SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
-                WHERE "sessionId" = ${dbSession.id}
-                  AND latitude IS NOT NULL AND longitude IS NOT NULL
-                  AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
-                  AND geog IS NULL
-            `;
-        } catch (_) {
-            // geog no crítico
-        }
+        const mergeTxStart = Date.now();
+        await prisma.$transaction(async (tx) => {
+            await tx.gpsMeasurement.createMany({ data, skipDuplicates: true });
+            try {
+                await tx.$executeRaw`
+                    UPDATE "GpsMeasurement"
+                    SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                    WHERE "sessionId" = ${dbSession.id}
+                      AND latitude IS NOT NULL AND longitude IS NOT NULL
+                      AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                      AND geog IS NULL
+                `;
+            } catch (_) {
+                // geog no crítico dentro de la tx; si falla, el rollback mantiene consistencia
+            }
+        }, { timeout: 300_000 });
+        // v15 T4-05: métrica de duración para el merge tx — ayuda a identificar si
+        // el root cause del timeout 300s es cardinalidad real o N+1 escondido.
+        logger.info(`[merge-gps-tx] session=${dbSession.id} rows=${data.length} ms=${Date.now() - mergeTxStart}`);
     }
 
     // NOTE: Estabilidad + Rotativo parsing was here but has been moved BEFORE the transaction

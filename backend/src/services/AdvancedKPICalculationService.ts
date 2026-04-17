@@ -575,7 +575,17 @@ export class AdvancedKPICalculationService {
         // Calcular tiempo total
         kpi.totalTiempo = kpi.tiempoEnParque + kpi.tiempoEnTaller + kpi.tiempoFueraParque + kpi.tiempoEnZonaSensible;
 
-        // Integrar violaciones persistidas
+        // Integrar violaciones persistidas.
+        //
+        // v15 T10-NEW-02: Regla de negocio explícita — los KPIs excesosVelocidad*
+        // cuentan SOLO violaciones con límite OSM confirmado (leve / moderada / grave /
+        // crítica). Los registros con violationType = 'SPEED_EXCESS_NO_EVIDENCE' son
+        // excesos detectados sobre un tramo donde TomTom/Valhalla no devolvieron un
+        // límite — el sistema los persiste para auditoría pero NO los reporta en KPIs
+        // operativos porque no se puede validar la severidad sin el límite real.
+        //
+        // Si hace falta exponerlos, agregar un campo `excesosSinEvidencia` separado.
+        // No mezclarlos con `leves` — contaminaría la categorización objetiva.
         if (speedViolations.length > 0) {
             const leves = speedViolations.filter(v => v.violationType === 'leve').length;
             const moderadas = speedViolations.filter(v => v.violationType === 'moderada').length;

@@ -301,17 +301,14 @@ export class AdminAPI {
         return Promise.resolve([]);
     }
 
-    // Estadísticas de administración (stub: backend no expone /api/admin/stats)
+    // Estadísticas de administración (v15 T9-03).
+    // ANTES: devolvía zeros hardcoded y UnifiedAdmin los interpretaba como systemHealth GOOD.
+    // AHORA: rechaza explícitamente — el backend no expone /api/admin/stats todavía.
+    // El caller (UnifiedAdmin) cae al fallback de conteos reales y systemHealth 'unknown'.
     static async getAdminStats(): Promise<AdminStats> {
-        return Promise.resolve({
-            totalUsers: 0,
-            totalOrganizations: 0,
-            activeSessions: 0,
-            securityEvents: { total: 0, critical: 0, high: 0, medium: 0, low: 0 },
-            apiUsage: { totalRequests: 0, averageResponseTime: 0, errorRate: 0, topEndpoints: [] },
-            systemHealth: { uptime: 0, memoryUsage: 0, cpuUsage: 0, diskUsage: 0, databaseConnections: 0 },
-            recentActivity: { newUsers: 0, newOrganizations: 0, securityEvents: 0, apiCalls: 0 }
-        });
+        return Promise.reject(
+            new Error('getAdminStats not implemented — backend does not expose /api/admin/stats yet')
+        );
     }
 
     // Configuración general (stub: backend no expone /api/admin/settings)
