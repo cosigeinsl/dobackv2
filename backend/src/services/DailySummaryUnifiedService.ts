@@ -104,6 +104,13 @@ export async function getDailySummaryUnified(
         where.id = { in: paramSessionIds };
     }
 
+    // v15 T10-NEW-04: excluir sesiones TRAINING de los resúmenes diarios de flota.
+    // Si el caller especifica type explícitamente (p. ej. el módulo de formación),
+    // se respeta; en caso contrario se aplica el filtro operativo por defecto.
+    if (!('type' in where)) {
+        where.type = { not: 'TRAINING' };
+    }
+
     const sessions = await prisma.session.findMany({
         where: where as object,
         include: {

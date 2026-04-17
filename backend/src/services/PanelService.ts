@@ -1,5 +1,15 @@
 import { prisma } from '../utils/db';
 
+/**
+ * v15 T10-NEW-04: los métodos que leen sesiones excluyen TRAINING por defecto
+ * (flota operativa, no formación). Si el caller necesita incluirlas, debe pasar
+ * `type` explícito en el `where`.
+ */
+function withOperationalSessions(where: Record<string, unknown>): Record<string, unknown> {
+    if ('type' in where) return where;
+    return { ...where, type: { not: 'TRAINING' } };
+}
+
 export class PanelService {
     async countVehicles(where: Record<string, unknown>) {
         return prisma.vehicle.count({ where });
@@ -7,7 +17,7 @@ export class PanelService {
 
     async getSessionsWithGps(where: Record<string, unknown>) {
         return prisma.session.findMany({
-            where,
+            where: withOperationalSessions(where),
             include: { GpsMeasurement: true }
         });
     }
@@ -33,7 +43,7 @@ export class PanelService {
             where: { organizationId: orgId },
             include: {
                 Session: {
-                    where: { startTime: dateFilter },
+                    where: { startTime: dateFilter, type: { not: 'TRAINING' } },
                     include: { GpsMeasurement: true, stability_events: true }
                 }
             }

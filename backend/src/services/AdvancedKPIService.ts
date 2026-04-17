@@ -275,10 +275,12 @@ export class AdvancedKPIService {
         const endOfRange = new Date(endDate);
         endOfRange.setHours(23, 59, 59, 999);
 
+        // v15 T4-01: excluir sesiones TRAINING de los KPIs de flota — no son operativas.
         const sessions = await prisma.session.findMany({
             where: {
                 vehicleId,
                 organizationId,
+                type: { not: 'TRAINING' },
                 startTime: { gte: startOfRange, lte: endOfRange }
             },
             select: { id: true, startTime: true, endTime: true }
@@ -292,8 +294,9 @@ export class AdvancedKPIService {
      * Obtiene todas las sesiones de un vehículo
      */
     private async getAllSessions(vehicleId: string, organizationId: string) {
+        // v15 T4-01: excluir sesiones TRAINING de los KPIs de flota — no son operativas.
         const sessions = await prisma.session.findMany({
-            where: { vehicleId, organizationId },
+            where: { vehicleId, organizationId, type: { not: 'TRAINING' } },
             select: { id: true, startTime: true, endTime: true },
             orderBy: { startTime: 'asc' }
         });
