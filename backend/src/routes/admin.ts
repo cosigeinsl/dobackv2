@@ -21,6 +21,7 @@ import { UserRole } from '../types/domain';
 import { createLogger } from '../utils/logger';
 import { MissionControlService } from '../services/MissionControlService';
 import uploadBatchRoutes from './uploadOps';
+import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 
 const router = Router();
 const logger = createLogger('AdminAPI');
@@ -186,6 +187,21 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, destructiveRate
         } catch (cacheError) {
             logger.error('Error invalidando caché (no crítico):', cacheError);
         }
+
+        // v15 S2-01: AuditLog en BD para acción destructiva (no solo logger.warn).
+        auditBusinessEvent({
+            actionType: BusinessAction.DATA_DELETED_ALL,
+            resourceType: ResourceType.ORGANIZATION,
+            resourceId: orgId,
+            summary: `Borrado total de datos de organización ${orgId}`,
+            metadata: {
+                deletedCounts,
+                requestedBy: userId,
+                requestedAt: new Date().toISOString(),
+                confirmacion,
+                ip: req.ip,
+            },
+        });
 
         res.json({
             success: true,
@@ -372,6 +388,23 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, destructive
         } catch (cacheError) {
             logger.error('Error invalidando caché (no crítico):', cacheError);
         }
+
+        // v15 S2-01: AuditLog en BD para borrado de vehículo.
+        auditBusinessEvent({
+            actionType: BusinessAction.DATA_DELETED_VEHICLE,
+            resourceType: ResourceType.VEHICLE,
+            resourceId: vehicle.id,
+            summary: `Borrado de datos del vehículo ${vehicleIdentifier}`,
+            metadata: {
+                deletedCounts,
+                vehicleIdentifier,
+                organizationId: orgId,
+                requestedBy: req.user?.id,
+                requestedAt: new Date().toISOString(),
+                confirmacion,
+                ip: req.ip,
+            },
+        });
 
         res.json({
             success: true,

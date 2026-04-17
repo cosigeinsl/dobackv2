@@ -1,0 +1,70 @@
+{
+  "from": "2025-10-01",
+  "to": "2026-04-01",
+  "vehicles": [
+    {
+      "vehicleId": "8d4b386b-1a6e-4365-a46b-cb5ba5c90c47",
+      "vehicleName": "11.11",
+      "stability": {
+        "GRAVE": 107,
+        "LEVE": 2985,
+        "MODERADA": 747
+      },
+      "speeding": []
+    },
+    {
+      "vehicleId": "0802d7d3-fc71-445c-8eb9-6832d7af5e69",
+      "vehicleName": "41.11",
+      "stability": {
+        "GRAVE": 26,
+        "LEVE": 358,
+        "MODERADA": 95
+      },
+      "speeding": []
+    },
+    {
+      "vehicleId": "f869eaf9-8c5d-4afb-949a-e1008116778c",
+      "vehicleName": "11.30",
+      "stability": {
+        "GRAVE": 63,
+        "LEVE": 702,
+        "MODERADA": 231
+      },
+      "speeding": []
+    },
+    {
+      "vehicleId": "a97d4d02-c4a9-47cc-9c70-6f7a53703416",
+      "vehicleName": "41.30",
+      "stability": {},
+      "speeding": []
+    },
+    {
+      "vehicleId": "d5cbbb4f-6d88-4eee-a789-6ddc15ff3e32",
+      "vehicleName": "41.21",
+      "stability": {
+        "LEVE": 70,
+        "MODERADA": 15
+      },
+      "speeding": []
+    },
+    {
+      "vehicleId": "4f2ffc3d-5c85-4e10-b0df-ecfceae55b84",
+      "vehicleName": "11.21",
+      "stability": {},
+      "speeding": []
+    },
+    {
+      "vehicleId": "e093e494-0d35-4e96-a3e2-c0ed71a21954",
+      "vehicleName": "Vehículo DOBACK026",
+      "stability": {},
+      "speeding": []
+    },
+    {
+      "vehicleId": "60d123dd-2b35-4de6-a071-732de9980dea",
+      "vehicleName": "Vehículo DOBACK000",
+      "stability": {},
+      "speeding": []
+    }
+  ],
+  "severityFilter": "all"
+}

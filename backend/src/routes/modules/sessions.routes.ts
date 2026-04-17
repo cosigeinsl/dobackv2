@@ -511,6 +511,13 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
                 sessionIds = sessions.map(s => s.id);
             }
         } else {
+            const sessionCheck = await prisma.session.findFirst({
+                where: { id: sessionIdStr, organizationId: orgId },
+                select: { id: true }
+            });
+            if (!sessionCheck) {
+                return res.json({ success: true, data: { clusters: [], totalEvents: 0, stats: { grave: 0, moderada: 0, leve: 0 } } });
+            }
             sessionIds = [sessionIdStr];
         }
 
@@ -519,7 +526,7 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
         }
 
         const stabilityEvents = await prisma.stability_events.findMany({
-            where: { session_id: { in: sessionIds } },
+            where: { session_id: { in: sessionIds }, session: { organizationId: orgId } },
             select: { id: true, session_id: true, timestamp: true, lat: true, lon: true, type: true, severity: true, speed: true, rotativoState: true, details: true },
             orderBy: { timestamp: 'asc' }
         }).catch((): never[] => []);

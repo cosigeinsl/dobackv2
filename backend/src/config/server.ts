@@ -9,7 +9,7 @@ import swaggerUi from 'swagger-ui-express';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/error';
 import { ApiError } from '../utils/ApiError';
-import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders } from '../middleware/security';
+import { apiLimiter, attackDetector, requestSizeLimiter, securityHeaders } from '../middleware/security';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 import pool from './database';
@@ -213,7 +213,8 @@ app.get('/api/docs', (_req, res) => res.redirect(302, '/api-docs/'));
 // Middleware de seguridad (Helmet, detección de ataques, rate limiting)
 app.use(securityHeaders);
 app.use(attackDetector);
-app.use('/api/auth', authLimiter);
+// v15 T3-03: authLimiter granular aplicado en auth.routes.ts (rateLimit.ts). Eliminada la
+// aplicación global de security.ts::authLimiter para evitar duplicación y doble límite inconsistente.
 app.use('/api', apiLimiter);
 app.use(requestSizeLimiter('200MB'));
 

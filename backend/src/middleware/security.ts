@@ -25,8 +25,10 @@ export const securityHeaders = helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
 
-// Rate limiting para autenticación (en desarrollo más permisivo para evitar 429 al probar login)
-const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 10000;
+// Rate limiting para autenticación. v15 T3-03: dev bajado de 10000 a 200 para que el middleware
+// no deshabilite protección brute-force contra staging/VPS si alguien lo vuelve a wire-up.
+// El limiter efectivo está en rateLimit.ts; este existe solo como fallback.
+const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 200;
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: authMaxAttempts,

@@ -66,8 +66,11 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
             orderBy: { timestamp: 'asc' },
         });
 
-        // 5. Event snapshots (pre-regeneration archives) — model not yet in schema
-        const eventSnapshots: never[] = [];
+        // 5. Event snapshots (pre-regeneration archives).
+        // v15 S2-02: el modelo EventSnapshot SÍ existe en schema (prisma/schema.prisma, eventSnapshot).
+        // El comentario anterior ("model not yet in schema") era incorrecto. Ahora consultamos snapshots reales.
+        const { getSnapshotsForSession } = await import('../../services/EventSnapshotService');
+        const eventSnapshots = await getSnapshotsForSession(sessionId);
 
         // 6. All evaluations (append-only chain)
         const trainingSession = await prisma.trainingSession.findUnique({
@@ -157,7 +160,14 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
                     actualSpeed: v.speed,
                 })),
             },
-            eventSnapshots: eventSnapshots.map(() => ({})),
+            eventSnapshots: eventSnapshots.map((snap) => ({
+                id: snap.id,
+                triggerReason: snap.triggerReason,
+                snapshotAt: snap.snapshotAt,
+                eventCount: (snap.eventSummary as { total?: number } | null)?.total ?? 0,
+                eventSummary: snap.eventSummary,
+                lensId: snap.lensId,
+            })),
             evaluations: evaluations.map((ev) => ({
                 id: ev.id,
                 evaluatedAt: ev.evaluatedAt,
