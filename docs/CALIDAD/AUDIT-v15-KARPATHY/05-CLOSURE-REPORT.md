@@ -1,9 +1,9 @@
 # AUDIT-v15-KARPATHY — Closure Report
 
 **Fecha:** 2026-04-17
-**Rama de remediación:** `audit/v15-karpathy-remediation` (13 commits)
+**Rama de remediación:** `audit/v15-karpathy-remediation` (15 commits)
 **Commit baseline auditoría:** `8c579120`
-**Commit final remediación:** `f8f2f69b`
+**Commit final remediación:** `3a01834d`
 
 ---
 
@@ -60,6 +60,10 @@ Cada finding del Closure Set se auditó con el criterio de verificación declara
 | FINDING-T6-07 | MEDIUM | security | `4af586a3` | **CLOSED** | `routes.tsx` → 12 rutas `['ADMIN']` → `['ADMIN','GLOBAL_ADMIN']` + 4 rutas `['ADMIN','MANAGER']` → `['ADMIN','MANAGER','GLOBAL_ADMIN']`. GLOBAL_ADMIN ya no se redirige a /dashboard al entrar a /admin |
 | FINDING-T5-06 | MEDIUM | operations | `4af586a3` | **CLOSED** | `.github/workflows/deploy.yml` post `docker compose up -d backend` → loop `curl -sf http://127.0.0.1:9998/api/health` con 30 intentos × 5s. Si falla, muestra logs del backend y `exit 1`. Deploy ya no registra "success" con backend en crash loop |
 | FINDING-T6-08 | LOW | security | `f8f2f69b` | **CLOSED** | `routes.tsx` → `/debug/daily` ahora `ProtectedRoute allowedRoles={['ADMIN','GLOBAL_ADMIN']}`. El componente tenía comentario "Solo visible para ADMIN" pero la ruta estaba abierta a cualquier usuario autenticado |
+| FINDING-T9-03 | MEDIUM | data-integrity | `3a01834d` | **CLOSED** | `api/admin.ts:getAdminStats` ahora rechaza con 'not implemented' (antes devolvía zeros hardcoded). `UnifiedAdmin.tsx` `systemHealth` asigna `'unknown'` en ambos paths — antes mentía con `'good'` |
+| FINDING-T10-NEW-02 | LOW | data-integrity | `3a01834d` | **CLOSED** | `AdvancedKPICalculationService.ts:578-594` comentario explícito documenta la regla: `SPEED_EXCESS_NO_EVIDENCE` no se cuenta en KPI intencionalmente (sin límite OSM → sin severidad objetiva). Silencio del repo cerrado |
+| FINDING-T4-04 | MEDIUM | data-integrity | `3a01834d` | **CLOSED** | `ProcessorDataPersistence.ts:621-657` — merge path GPS ahora envuelto en `prisma.$transaction` con `timeout: 300_000`. Si `createMany` o el `executeRaw` de geog fallan, rollback atómico. RISK-12 retirable |
+| FINDING-T4-05 | MEDIUM | operations | `3a01834d` | **CLOSED** (observabilidad) | `ProcessorDataPersistence.ts` → logs `[main-tx]` + `[merge-gps-tx]` con `rows/gps/est/rot/ms`. No cierra el root cause del timeout 300s, pero con 2-4d de prod logs permite decidir: cardinalidad real vs N+1 escondido |
 
 ---
 
@@ -133,11 +137,15 @@ Requieren decisión o acceso productivo que la skill no tiene:
 
 ## Stats finales
 
-- **Findings cerrados**: 29 (18 Sprint 1 + 11 Sprint 2 anticipados)
-  - 8 HIGH + 18 MEDIUM + 3 LOW
-- **Commits**: 13 en rama `audit/v15-karpathy-remediation`
-- **Archivos tocados**: ~38 archivos (17 src/backend + 9 src/frontend + docker-compose.yml + deploy.yml + 3 docs + 1 deleted)
+- **Findings cerrados**: 33 (18 Sprint 1 + 15 Sprint 2 anticipados)
+  - 8 HIGH + 21 MEDIUM + 4 LOW
+- **Commits**: 15 en rama `audit/v15-karpathy-remediation`
+- **Archivos tocados**: ~42 archivos (backend + frontend + docker-compose.yml + deploy.yml + 4 docs + 1 deleted)
 - **Regresiones esperadas**: 0 (fixes aditivos o retiran código defectuoso; todo validado por grep contra HEAD)
+
+### Pendiente crítico — requiere datos de producción
+
+- **T10-NEW-01 EWMA `velocidadPromedio`** — investigación lanzada en terminal paralela. Veredicto (INTENCIONAL-DOC / INTENCIONAL-SIN-DOC / BUG) + acción concreta esperando output de esa sesión. No se toca la fórmula hasta que haya datos.
 
 ---
 
