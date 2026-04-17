@@ -89,6 +89,15 @@ const ORG_LESS_TABLES = new Set([
     'eventSnapshot', 'realtimePosition',
     'vehicleKPI', 'parkKPI', 'vehicleConfiguration',
     'operationalKey', 'operationalStateSegment',
+    // v15 T5-06: modelos sin `organizationId` en schema.prisma confirmados contra
+    // prisma/schema.prisma 2026-04-17. Chain-safe vía vehicleId/sessionId o system-global.
+    'sugerenciaIA',         // chain-safe vía vehicleId/sessionId
+    'archivoSubido',        // chain-safe vía vehicleId/sessionId
+    'gestorDeEventoVehicle', // join table — chain-safe vía vehicleId
+    'ejecucionEvento',      // chain-safe por eventoId
+    'maintenanceRecord',    // chain-safe por vehicleId
+    'sessionEvaluation',    // chain-safe por trainingSessionId
+    'trainingRfidCard',     // training-specific, global por kioskCode
 ]);
 
 /**
@@ -99,6 +108,32 @@ const CHAIN_SAFE_KEYS = new Set([
     'sessionId', 'vehicleId', 'parkId', 'reportId', 'uploadId',
     'userId', 'training_route_id', 'trainingRouteId', 'eventId',
 ]);
+
+/**
+ * v15 T5-06: archivos admin/system que operan sobre data GLOBAL por diseño
+ * (no per-org). Protegidos en route-level por requirePermission ADMIN/SYSTEM.
+ * Cada entrada tiene su razón — si querés retirarla, primero justificá por qué
+ * esos handlers deben filtrar por org.
+ */
+const SYSTEM_ADMIN_FILES = new Set([
+    // Admin stats globales (requirePermission SYSTEM_STATUS_VIEW)
+    'backend/src/routes/systemStatus.ts',
+    // Pipeline de ingesta: worker background, sin req.orgId — itera organizations
+    'backend/src/services/IngestionProcessor.ts',
+    // File tracking: GlobalFileStateManager (filesystem watcher, no per-request)
+    'backend/src/services/FileStateManager.ts',
+    // Processing tracking: cron + pipeline metrics globales
+    'backend/src/services/ProcessingTrackingService.ts',
+    // Mission Control: admin dashboard, aggregated status (requireRole ADMIN)
+    'backend/src/services/MissionControlService.ts',
+    // Scan job orchestration (admin-triggered)
+    'backend/src/services/IngestionService.ts',
+    // Error tracking global (todas las orgs visibles por ADMIN)
+    'backend/src/services/ErrorTrackingService.ts',
+    // Performance alert global (system health)
+    'backend/src/services/PerformanceAlertService.ts',
+]);
+
 
 function isGuardrailsSafe(sourceFile: ts.SourceFile, node: ts.Node): boolean {
     const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
@@ -257,6 +292,7 @@ function checkCall(
     violations: Violation[],
 ): void {
     if (ORG_LESS_TABLES.has(table)) return;
+    if (SYSTEM_ADMIN_FILES.has(file)) return;
     if (isGuardrailsSafe(sourceFile, call)) return;
 
     const firstArg = call.arguments[0];
