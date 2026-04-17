@@ -573,8 +573,8 @@ export async function guardarSesion(
 
                 return created;
             }, {
-                timeout: 60000,
-                maxWait: 15000,
+                timeout: 300000,
+                maxWait: 30000,
                 isolationLevel: 'ReadCommitted'
             });
 
