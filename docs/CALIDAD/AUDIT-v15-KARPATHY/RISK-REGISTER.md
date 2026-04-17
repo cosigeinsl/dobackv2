@@ -1,0 +1,210 @@
+# RISK-REGISTER — Audit v15-KARPATHY
+
+**Ciclo:** v15 | **HEAD:** `8c579120` | **Fecha:** 2026-04-17
+
+---
+
+## Riesgos Heredados (v13/v14 — activos en v15)
+
+### RISK-01: TypeScript strict:false
+**Severity:** MEDIUM | **Domain:** architecture
+**Razón:** `strictNullChecks` ON, `noImplicitAny` pendiente. `: any` bajó a 7 en prod (mejora desde ~9 en v14). `as any` ~204 ocurrencias activas — cubiertas por este riesgo hasta que se active `noImplicitAny`.
+**Condiciones de re-apertura:** Si se activa `strict: true` sin plan de migración.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-05 | **Revisado:** 2026-04-17
+
+---
+
+### RISK-02: God files >1,000 LOC
+**Severity:** HIGH | **Domain:** architecture
+**v14:** 56 archivos (27 backend + 29 frontend, threshold ≥1000 LOC). v15: sin re-conteo manual — estimado sin cambios significativos (T2-01 y T6-02/T6-03 son los candidatos top a refactor en Sprint 3).
+**Top conocidos:** `enhancedPDFExportService.ts` (~4.556 LOC), `SessionsAndRoutesView.tsx` (3.275 LOC), `Navigation.tsx` (1.353 LOC).
+**Condiciones de re-apertura:** Si god file necesita cambio significativo → extract first.
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+
+---
+
+### RISK-03: eval() en alarm_processor.py
+**Severity:** MEDIUM (dead code) | **Domain:** security
+**Razón:** Script Python legado fuera del path productivo. No accesible desde ningún endpoint HTTP.
+**Condiciones de re-apertura:** Si script Python importa alarm_processor.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-12
+
+---
+
+### RISK-04: Bundle frontend
+**Severity:** LOW | **Domain:** architecture
+**Razón:** No analizado en v15 (fuera de scope directo). AntD/shadcn removidos en v13 — sprawl reducido.
+**Condiciones de re-apertura:** Si bundle > 5MB.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-13
+
+---
+
+### RISK-05: Legacy /formacion paralelo
+**Severity:** LOW | **Domain:** architecture
+**Razón:** T8 v15 confirma que `/formacion/*` es módulo de instructores operativos (usa auth principal) y `/training/*` es módulo kiosk (JWT separado). No son duplicados de datos — son casos de uso distintos.
+**Condiciones de re-apertura:** Si /formacion duplica data con /training.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-12 | **Revisado:** 2026-04-17
+
+---
+
+### RISK-06: Bus factor 1
+**Severity:** HIGH | **Domain:** operations
+**Mitigación v14:** 16 ADRs + RUNBOOK.md + GOTCHAS.md + AGENTS.md quick-start.
+**Mitigación v15:** SKILL.md con contexto de 15 módulos, audit trail documentado en 15 ciclos.
+**Condiciones de re-apertura:** Si se incorpora segundo developer sin onboarding.
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+
+---
+
+### RISK-07: Dual route system (transicional)
+**Severity:** MEDIUM | **Domain:** architecture
+**Finding:** T1-S01 — 104 flat route files + 17 consolidated modules coexisten.
+**Razón:** Migración en progreso natural. No forzar migración completa.
+**Condiciones de re-apertura:** Si un nuevo developer se confunde sobre cuál archivo es autoritativo.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+
+---
+
+### RISK-08: CAN WebSocket stub
+**Severity:** MEDIUM | **Domain:** architecture
+**Finding:** T1-S03 — CAN processing over WebSocket no implementado.
+**Razón:** Feature no vendida actualmente. Solo file-based CAN processing está activo.
+**Condiciones de re-apertura:** Si CAN live-streaming se convierte en feature requerida.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+
+---
+
+### RISK-09: Zero E2E Playwright tests reales
+**Severity:** LOW (revisado) | **Domain:** operations
+**Finding:** T11-01 v15 — 16/19 Playwright tests fallan por selector incorrecto en login helper.
+**Razón:** La infraestructura E2E existe y los tests están escritos. El bloqueo es un FIX puntual de 1-2h (Login.tsx `type="email"`). Una vez aplicado T11-01, los tests deberían pasar.
+**Condiciones de cierre:** T11-01 aplicado + `npx playwright test` devuelve ≥15 PASS.
+**Condiciones de re-apertura:** Antes de refactorear god components (necesitan regression guard).
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+
+---
+
+### RISK-10: BullMQ sin Dead Letter Queue
+**Severity:** LOW | **Domain:** operations
+**Finding:** T5 v15 — Failed jobs retienen 7 días en Redis; no hay listener ni alarma.
+**Razón:** Report generation no es mission-critical. Pipeline failures son logueadas.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+
+---
+
+### RISK-11: Zustand/Query fetch duplication (INFERENCIA)
+**Severity:** MEDIUM | **Domain:** architecture
+**Finding:** T6-06 v14 — Zustand stores pueden duplicar React Query fetch logic.
+**Razón:** INFERENCIA, needs runtime investigation. No confirmado en v15.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+
+---
+
+### RISK-12: Out-of-transaction measurements (training merge)
+**Severity:** MEDIUM | **Domain:** data-integrity
+**Finding:** T4-04 v15 — GPS del merge training insertado fuera de transacción. Confirmado activo en HEAD.
+**Actualización v15:** Este riesgo fue catalogado como ACCEPTED en v14. En v15 se re-abre como FINDING-T4-04 (Sprint 2). Si se cierra T4-04, este riesgo puede retirarse.
+**Razón de mantener en registro:** Hasta que Sprint 2 ejecute T4-04.
+**Condiciones de cierre:** T4-04 aplicado — GPS merge dentro de `$transaction`.
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+
+---
+
+### RISK-13: ~~RETRACTADO~~
+**Severity:** RETRACTADO | **Domain:** data-integrity
+**Razón:** Error de análisis en 2026-04-17. Identifiers de vehículo en BD son correctos. Situación real: 41.21 usa DOBACK023 (62 fechas raw), doback028/ corresponde a vehículo 41.11.
+**Owner:** Antonio Hermoso | **Retractado:** 2026-04-17
+
+---
+
+### RISK-14: Local y VPS con bases de datos divergentes
+**Severity:** HIGH | **Domain:** data-integrity
+**Finding:** 0 sesiones en común entre local y VPS. Procesamientos completamente independientes.
+**Estado v15:** Reingesta en curso para establecer baseline idéntico.
+**Condiciones de cierre:** Post-reingesta, ambos entornos coincidir (±5% tolerancia en sesiones).
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+
+---
+
+## Riesgos Nuevos v15
+
+### RISK-15: AdminAPI stubs (Feature Flags, API Keys, Security Settings)
+**Severity:** MEDIUM | **Domain:** architecture
+**Finding:** T9-04 v15 — 5 métodos en `frontend/src/api/admin.ts` declarados explícitamente como stubs con `return Promise.resolve([])` o `Promise.resolve({} as Type)`. Los backends correspondientes no existen.
+**Razón:** Deuda técnica declarada con comentarios. No hay UI activa que consuma estos stubs actualmente. Si se construye UI sobre ellos sin saberlo → silenciosamente rota.
+**Mitigación:** Añadir `@deprecated` a los stubs + JSDoc que explica estado.
+**Condiciones de re-apertura:** Si alguien construye una pantalla que consume `getApiKeys()`, `getFeatureFlags()` o `getSecuritySettings()` sin implementar el backend.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+
+---
+
+### RISK-16: Coverage thresholds bajos — ratchet en progreso
+**Severity:** LOW | **Domain:** operations
+**Finding:** T5-07 v15 — `branches: 19%, functions: 46%, lines: 39%`. Thresholds explícitos en `backend/jest.config.js`.
+**Razón:** El ratchet progresivo es la estrategia correcta para un sistema con 820 archivos fuente sin tests desde el inicio. Cierra orgánicamente con T5-02 v15 (upload-to-events) y T5-03 v15 (events/vehicles integration tests).
+**Próximo bump manual sugerido:** `branches: 20` cuando medido > 20%, `lines: 40` cuando medido > 40%.
+**Condiciones de re-apertura:** Si los thresholds no suben en 2 ciclos consecutivos de auditoría.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+
+---
+
+### RISK-17: Pre-commit hook decorativo (siempre exit 0)
+**Severity:** LOW | **Domain:** operations
+**Finding:** T5-05 v15 — `.husky/pre-commit` siempre sale con exit 0. `.husky/pre-push` es `echo "OK"`.
+**Razón:** El CI tiene el gate real (`backend-check` con tsc bloqueante). El hook es feedback tardío pero no riesgo de producción mientras CI bloquee.
+**Condiciones de re-apertura:** Cuando la deuda de TS errors (actualmente ~1907 errores) baje a < 100 → activar `exit 1` en el hook.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+
+---
+
+## Riesgos Retirados en v15
+
+| RISK | Razón de retiro |
+|------|----------------|
+| T8 schema divergence (entry en memory) | T8 v15 verificó 0 divergencias Prisma↔SQL en HEAD. Las 6 divergencias del memory eran pre-v14 y fueron corregidas. |
+| T10-01/02/04/06/07 (TRAINING filters) | Verificados CLOSED en HEAD por T10 v15 con grep directo y queries a BD local. |
+| T9-01 v14 (UnifiedAdmin fake delete) | Verificado CLOSED por T9 v15 — `AdminAPI.deleteUser/Vehicle()` llama API real. |
+
+---
+
+## Inventario Actual del Risk Register
+
+| ID | Sev | Domain | Estado | Ciclo origen |
+|----|-----|--------|--------|-------------|
+| RISK-01 | MEDIUM | architecture | Active | v13 |
+| RISK-02 | HIGH | architecture | Active | v13 (actualizado v14) |
+| RISK-03 | MEDIUM | security (dead) | Active | v13 |
+| RISK-04 | LOW | architecture | Active | v13 |
+| RISK-05 | LOW | architecture | Active | v13 (confirmado v15) |
+| RISK-06 | HIGH | operations | Active | v13 (actualizado v14) |
+| RISK-07 | MEDIUM | architecture | Active | v14 |
+| RISK-08 | MEDIUM | architecture | Active | v14 |
+| RISK-09 | LOW | operations | Active (pendiente T11-01) | v14 (actualizado v15) |
+| RISK-10 | LOW | operations | Active | v14 |
+| RISK-11 | MEDIUM | architecture | Active (INFERENCIA) | v14 |
+| RISK-12 | MEDIUM | data-integrity | Active (pendiente T4-04) | v14 (actualizado v15) |
+| RISK-13 | — | — | **RETRACTADO** | v14 |
+| RISK-14 | HIGH | data-integrity | Active (reingesta en curso) | v14 |
+| RISK-15 | MEDIUM | architecture | Active | v15 (NEW) |
+| RISK-16 | LOW | operations | Active (ratchet) | v15 (NEW) |
+| RISK-17 | LOW | operations | Active | v15 (NEW) |
+
+**Total activos: 16 riesgos (1 RETRACTADO, 3 nuevos en v15)**
+
+---
+
+## Condiciones de Cierre por Risk
+
+| ID | Condición de cierre |
+|----|---------------------|
+| RISK-09 | T11-01 aplicado + `npx playwright test` ≥ 15 PASS |
+| RISK-12 | T4-04 aplicado — GPS merge dentro de `$transaction` |
+| RISK-14 | Reingesta completa ambos entornos + diff < 5% sesiones |
+| RISK-15 | Stubs AdminAPI marcados `@deprecated` + ninguna UI activa los consume |
+| RISK-16 | Thresholds en `jest.config.js`: branches ≥ 30, lines ≥ 50 |
+| RISK-17 | Pre-commit hook con `exit 1` cuando tsc falla (condicionado a TS debt < 100 errors) |
+
+---
+
+*Risk Register v15-KARPATHY — 17 riesgos activos (16 activos + 1 retractado) — 2026-04-17*
+*3 nuevos (RISK-15, RISK-16, RISK-17) · 1 revisado (RISK-09: condiciones de cierre actualizadas) · RISK-12 re-abierto como FINDING-T4-04*
