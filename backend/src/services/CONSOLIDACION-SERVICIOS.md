@@ -105,7 +105,7 @@
 - ⚠️ `reportService.ts` - **REVISAR**
 - ⚠️ `ScheduledReportService.ts` - **REVISAR**
 - ⚠️ `AutomatedReportsService.ts` - **REVISAR**
-- ⚠️ `emergencyReportsService.ts` - **REVISAR**
+- ~~`emergencyReportsService.ts`~~ — **ELIMINADO v15 T4-02** (era Math.random() sobre data fake; router también retirado)
 - ⚠️ `ProfessionalReportService.ts` - **REVISAR**
 - ⚠️ `WebfleetStyleReportService.ts` - **REVISAR**
 
