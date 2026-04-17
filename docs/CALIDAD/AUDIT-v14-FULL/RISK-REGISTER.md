@@ -78,7 +78,22 @@
 **Razón:** Training-only impact. Retry mechanism handles partial state.
 **Owner:** Antonio Hermoso | **Desde:** 2026-04-16
 
+### RISK-13: ~~Archivos raw no ingiridos — pérdida masiva de datos~~ — RETRACTADO
+**Severity:** RETRACTADO | **Domain:** data-integrity
+**Finding:** DATA-08 — RETRACTADO (2026-04-17). Error de análisis: los identifiers de vehículo en BD son correctos. La aparente pérdida de datos se produjo al comparar la carpeta raw equivocada contra el vehículo equivocado. Situación real: 41.21 usa DOBACK023 (62 fechas raw — el dispositivo tiene menos uploads, no hay pérdida de datos). La carpeta `doback028/` (155 fechas) corresponde al vehículo 41.11 (DOBACK028). La reingesta completa desde cero se lanzó igualmente para garantizar un baseline limpio, pero no corrige una pérdida masiva — los datos estaban íntegros.
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16 | **Retractado:** 2026-04-17
+
+### RISK-14: Local y VPS con bases de datos divergentes
+**Severity:** HIGH | **Domain:** data-integrity
+**Finding:** DATA-08 — 0 sesiones en común entre local y VPS. Procesamientos completamente independientes.
+**Razón:** Cada entorno procesó los archivos raw por separado generando UUIDs distintos. Local no tiene archivos raw actualmente (`datosDoback/CMadrid/` vacío).
+**Mitigación:** Sync de archivos raw VPS → Local + reingesta desde cero en ambos. Protocolo de sync periódico.
+**Nota (2026-04-17):** Reingesta desde cero en curso en ambos entornos para establecer un baseline idéntico. Los identifiers de vehículo son correctos — la divergencia es de UUIDs de sesión, no de mapeo de vehículos.
+**Condiciones de cierre:** Post-reingesta, ambos entornos deben coincidir (±5% tolerancia).
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+
 ---
 
-*Risk Register v14 — 12 riesgos aceptados (6 heredados + 6 nuevos)*
+*Risk Register v14 — 14 riesgos (6 heredados + 8 nuevos; RISK-13 retractado por error de análisis)*
+*RISK-14 sigue abierto — reingesta en curso para establecer baseline idéntico en VPS y local.*
 *Revisar al inicio del ciclo v15*
