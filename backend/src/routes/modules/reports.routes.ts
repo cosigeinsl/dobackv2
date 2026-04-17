@@ -1,6 +1,6 @@
 /**
  * 📈 MÓDULO DE REPORTES
- * 
+ *
  * Consolida:
  * - reports.ts
  * - reportRoutes.ts
@@ -8,8 +8,12 @@
  * - professionalReports.ts
  * - automatedReports.ts
  * - scheduledReports.ts
- * - emergencyReports.ts
  * - webfleetReports.ts
+ *
+ * v15 T4-02: `emergencyReports` retirado — el router estaba deshabilitado con
+ * middleware 501 y el servicio subyacente era Math.random() sobre DATA fake.
+ * Frontend (`EmergencyModulesStatus.tsx`) trata 404 como "inactive", que es la
+ * realidad correcta hasta que se reimplemente con datos reales.
  */
 
 import { Router } from 'express';
@@ -29,7 +33,6 @@ import simpleReportsRoutes from '../simple-reports';
 import professionalReportsRoutes from '../professionalReports';
 import automatedReportsRoutes from '../automatedReports';
 import scheduledReportsRoutes from '../scheduledReports';
-import emergencyReportsRoutes from '../emergencyReports';
 import webfleetReportsRoutes from '../webfleetReports';
 
 // Rutas consolidadas
@@ -39,7 +42,6 @@ router.use('/simple', simpleReportsRoutes);
 router.use('/professional', professionalReportsRoutes);
 router.use('/automated', automatedReportsRoutes);
 router.use('/scheduled', scheduledReportsRoutes);
-router.use('/emergency', emergencyReportsRoutes);
 router.use('/webfleet', webfleetReportsRoutes);
 
 export default router;

@@ -664,8 +664,8 @@ Los 6 mismatches documentados en memoria (`project_training_schema_divergence`) 
 
 | ID | Severity | Domain | Action | Área | Estado |
 |----|----------|--------|--------|------|--------|
-| FINDING-T4-01 | HIGH | data-integrity | FIX | AdvancedKPIService.getSessionsInRange/getAllSessions | OPEN |
-| FINDING-T4-02 | HIGH | data-integrity | FIX | emergencyReportsService + routes | OPEN |
+| FINDING-T4-01 | HIGH | data-integrity | FIX | AdvancedKPIService.getSessionsInRange/getAllSessions | ✅ CLOSED 2026-04-17 (commit f4c85db5 + test 10317a27) |
+| FINDING-T4-02 | HIGH | data-integrity | FIX | emergencyReportsService + routes | ✅ CLOSED 2026-04-17 — servicio y router ELIMINADOS (1015 líneas de dead code con Math.random sobre data fake). `reports.routes.ts` limpia el import y el mount. Frontend `EmergencyModulesStatus.tsx` trata 404 como "inactive" (ya lo hacía), así que el indicador UI sigue siendo correcto |
 | FINDING-T4-03 | MEDIUM | performance | FIX | IngestionService.scanAndEnqueue | OPEN |
 | FINDING-T4-04 | MEDIUM | data-integrity | FIX | ProcessorDataPersistence training merge path | OPEN |
 | FINDING-T4-05 | MEDIUM | performance | DESIGN | ProcessorDataPersistence 300s tx root cause | OPEN |
