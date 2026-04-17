@@ -596,8 +596,11 @@ export const AppRoutes: React.FC = () => {
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
+                {/* v15 T6-08: /debug/daily expone diagnóstico del pipeline + estado del
+                    sistema. El comentario del componente decía "Solo visible para ADMIN"
+                    pero la ruta estaba sin allowedRoles. Ahora coincide con la intención. */}
                 <Route path="/debug/daily" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DebugDailyAnalysis />
                         </Suspense>
