@@ -252,51 +252,62 @@ export class AdminAPI {
         }
     }
 
-    // Gestión de API Keys (stub: backend no expone /api/admin/api-keys)
+    // v15 T9-04 / RISK-15: los 5 grupos de stubs siguientes están catalogados como deuda
+    // técnica declarada. Los backends no existen. Marcados @deprecated para que cualquier
+    // consumo futuro encienda warning en IDE/linter. No borrar sin reemplazo — ver Risk
+    // Register RISK-15 condiciones de cierre.
+
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async getApiKeys(_orgId?: string): Promise<ApiKeyDTO[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async createApiKey(_apiKeyData: Partial<ApiKeyDTO>): Promise<ApiKeyDTO> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async updateApiKey(_apiKeyId: string, _apiKeyData: Partial<ApiKeyDTO>): Promise<ApiKeyDTO> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async revokeApiKey(_apiKeyId: string): Promise<void> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
-    // Gestión de Feature Flags (stub: backend no expone /api/admin/feature-flags)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/feature-flags. */
     static async getFeatureFlags(_orgId?: string): Promise<FeatureFlag[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/feature-flags. */
     static async updateFeatureFlag(_flagId: string, _flagData: Partial<FeatureFlag>): Promise<FeatureFlag> {
         return Promise.reject(new Error('Feature flags no disponible en este entorno'));
     }
 
-    // Configuración de seguridad (stub: backend no expone /api/admin/security/*)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/*. */
     static async getSecuritySettings(): Promise<SecuritySettings> {
         return Promise.resolve({} as SecuritySettings);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/*. */
     static async updateSecuritySettings(_settings: SecuritySettings): Promise<SecuritySettings> {
         return Promise.reject(new Error('Configuración de seguridad no disponible en este entorno'));
     }
 
-    // Eventos de seguridad (stub)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/events. */
     static async getSecurityEvents(_filters: Record<string, unknown> = {}): Promise<SecurityEventDTO[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/events. */
     static async resolveSecurityEvent(_eventId: string, _resolution: string): Promise<SecurityEventDTO> {
         return Promise.reject(new Error('Eventos de seguridad no disponible en este entorno'));
     }
 
-    // Logs de auditoría (stub)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/audit-logs (ver auditLog vía /api/admin/operations). */
     static async getAuditLogs(_filters: Record<string, unknown> = {}): Promise<AuditLogDTO[]> {
         return Promise.resolve([]);
     }
@@ -311,11 +322,12 @@ export class AdminAPI {
         );
     }
 
-    // Configuración general (stub: backend no expone /api/admin/settings)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/settings. */
     static async getAdminSettings(): Promise<AdminSettings> {
         return Promise.resolve({} as AdminSettings);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/settings. */
     static async updateAdminSettings(_settings: AdminSettings): Promise<AdminSettings> {
         return Promise.reject(new Error('Configuración de administración no disponible en este entorno'));
     }

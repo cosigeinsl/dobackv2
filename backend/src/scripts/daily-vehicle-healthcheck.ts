@@ -74,7 +74,14 @@ async function generateHealthCheck(organizationId: string, daysBack: number = 30
     const today = now.toISOString().split('T')[0];
     const cutoff = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000);
 
-    const dataFolder = process.env.INGESTION_DATA_FOLDER || process.env.DATA_DIR || '/home/doback/datosDoback';
+    // Auto-detect data folder: try env vars, then common paths
+    const candidates = [
+        process.env.INGESTION_DATA_FOLDER,
+        process.env.DATA_DIR,
+        '/home/doback/datosDoback',
+        path.resolve(process.cwd(), 'data/datosDoback'),
+    ].filter(Boolean) as string[];
+    const dataFolder = candidates.find(p => fs.existsSync(path.join(p, 'CMadrid'))) || candidates[0];
 
     // Get all vehicles for the org
     const vehicles = await prisma.vehicle.findMany({
@@ -299,7 +306,7 @@ const daysBack = daysIdx >= 0 && process.argv[daysIdx + 1] ? parseInt(process.ar
         const date = new Date().toISOString().split('T')[0];
 
         // Save to file
-        const outputDir = path.resolve(__dirname, '../../docs/entregables');
+        const outputDir = path.resolve(__dirname, '../../../docs/entregables');
         if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
         const outputPath = path.join(outputDir, `${date}-revision-diaria-datos.md`);
         fs.writeFileSync(outputPath, markdown);
