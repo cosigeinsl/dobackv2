@@ -119,25 +119,19 @@ export class IngestionService {
                 return result;
             }
 
-            // Obtener todas las organizaciones o la específica
+            // v15 T4-03: antes era N+1 (findMany solo id, luego findUnique por cada org para
+            // obtener name). Ahora una sola query con id+name. Para organizationId específica
+            // seguimos pidiendo la fila para obtener name en lugar de asumirla.
             const organizations = organizationId
-                ? [{ id: organizationId }]
-                : await prisma.organization.findMany({ select: { id: true } });
+                ? await prisma.organization.findMany({
+                    where: { id: organizationId },
+                    select: { id: true, name: true }
+                })
+                : await prisma.organization.findMany({ select: { id: true, name: true } });
 
             for (const org of organizations) {
                 try {
-                    // Obtener nombre de la organización
-                    const orgData = await prisma.organization.findUnique({
-                        where: { id: org.id },
-                        select: { name: true }
-                    });
-
-                    if (!orgData) {
-                        logger.warn(`Organización ${org.id} no encontrada en BD`);
-                        continue;
-                    }
-
-                    const folderName = getFolderNameForOrganization(orgData.name);
+                    const folderName = getFolderNameForOrganization(org.name);
 
                     // Buscar carpeta con el nombre de la carpeta
                     // Estructura: datosDoback/{nombreCarpeta}/vehiculo/archivos
@@ -145,7 +139,7 @@ export class IngestionService {
 
                     if (!fs.existsSync(orgFolder)) {
                         logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
-                            organizationName: orgData.name,
+                            organizationName: org.name,
                             folderName: folderName
                         });
                         continue;
@@ -234,7 +228,7 @@ export class IngestionService {
 
                     if (!fs.existsSync(orgFolder)) {
                         logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
-                            organizationName: orgData.name,
+                            organizationName: org.name,
                             folderName: folderName
                         });
                         continue;

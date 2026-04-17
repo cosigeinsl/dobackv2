@@ -576,6 +576,12 @@ const trainingConfig = {
 
 const trainingAdminPin = env.TRAINING_ADMIN_PIN;
 if (trainingAdminPin && !trainingAdminPin.startsWith('$2b$')) {
+    // v15 T8-02: en dev seguimos avisando; en prod bloqueamos el arranque. Antes solo warn,
+    // el backend arrancaba igual y el PIN quedaba vulnerable en logs, procesos y backups.
+    if (env.NODE_ENV === 'production') {
+        logger.error('[TRAINING] TRAINING_ADMIN_PIN must be bcrypt-hashed in production. Hashear con: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(h => process.stdout.write(h+\'\\n\'))"');
+        process.exit(1);
+    }
     logger.warn('[TRAINING] TRAINING_ADMIN_PIN está en plaintext. Hashear con: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(h => process.stdout.write(h+\'\\n\'))"');
 }
 
