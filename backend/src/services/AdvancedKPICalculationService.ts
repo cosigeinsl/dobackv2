@@ -480,6 +480,14 @@ export class AdvancedKPICalculationService {
             return kpi;
         }
 
+        // v15 T10-NEW-01: `velocidadPromedio` es media PONDERADA POR TIEMPO del intervalo.
+        // Razón: los puntos GPS llegan con cadencia irregular (10 s a minutos según cobertura).
+        // Un promedio aritmético simple pesa igual un intervalo de 10 s que uno de 20 min,
+        // sesgando la métrica hacia tramos con mayor frecuencia de muestreo. Ponderar por
+        // `intervalMinutes` devuelve la media física correcta. Además `current.speed` aquí
+        // es `realSpeed` reconstruida (distancia/tiempo) en `calculateVehicleStates` — ver ADR-0017.
+        let speedTimeWeight = 0;
+
         // Calcular tiempos por estado
         for (let i = 0; i < vehicleStates.length - 1; i++) {
             const current = vehicleStates[i];
@@ -494,7 +502,12 @@ export class AdvancedKPICalculationService {
 
             // Actualizar velocidades
             kpi.maxVelocidadAlcanzada = Math.max(kpi.maxVelocidadAlcanzada, current.speed);
-            kpi.velocidadPromedio += current.speed;
+            // Ponderar por tiempo real del intervalo; excluir intervalos largos por coherencia
+            // con distanciaRecorrida (la reconstrucción haversine pierde validez >30 min).
+            if (!isLongInterval && intervalMinutes > 0) {
+                kpi.velocidadPromedio += current.speed * intervalMinutes;
+                speedTimeWeight += intervalMinutes;
+            }
 
             // Determinar si está en movimiento
             if (current.speed > 5) {
@@ -566,10 +579,10 @@ export class AdvancedKPICalculationService {
             }
         }
 
-        // Calcular velocidad promedio
-        if (vehicleStates.length > 0) {
-            kpi.velocidadPromedio = kpi.velocidadPromedio / vehicleStates.length;
-        }
+        // Velocidad promedio ponderada por tiempo (ver comentario arriba + ADR-0017)
+        kpi.velocidadPromedio = speedTimeWeight > 0
+            ? kpi.velocidadPromedio / speedTimeWeight
+            : 0;
         if (!Number.isFinite(kpi.velocidadPromedio)) kpi.velocidadPromedio = 0;
 
         // Calcular tiempo total
