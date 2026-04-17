@@ -342,7 +342,9 @@ const UnifiedAdmin: React.FC = () => {
     const handleSaveVehicle = async () => {
         try {
             if (editingItem) {
-                await AdminAPI.updateUser(editingItem.id, formData); // TODO: use updateVehicle when API exists
+                // v15 T9-01: antes llamaba a updateUser con los datos del vehículo,
+                // escribiendo silenciosamente en la tabla User. Ahora usa updateVehicle real.
+                await AdminAPI.updateVehicle(editingItem.id, formData);
                 setSuccess('Vehículo actualizado');
             } else {
                 setError('Creación de vehículos disponible desde Gestión de Flota');

@@ -200,7 +200,9 @@ const LoginForm: React.FC = () => {
             <TextField
                 fullWidth
                 label="Correo electrónico"
-                autoComplete="off"
+                type="email"
+                inputProps={{ 'data-testid': 'login-email', inputMode: 'email' }}
+                autoComplete="email"
                 autoFocus
                 value={loginData.email}
                 onChange={handleEmailChange}
@@ -221,6 +223,9 @@ const LoginForm: React.FC = () => {
                 }}
                 sx={{ mb: 2.5 }}
             />
+            {/* v15 T11-01: type="email" agregado + data-testid para desbloquear los 16/19 tests
+                E2E de Playwright que fallaban con selector input[type="email"]. El MUI TextField
+                por defecto generaba type="text" si no se especifaba. */}
 
             <TextField
                 fullWidth

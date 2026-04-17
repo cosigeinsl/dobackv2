@@ -147,6 +147,27 @@ export class AdminAPI {
         }
     }
 
+    // v15 T9-01: UnifiedAdmin.handleSaveVehicle llamaba a updateUser, escribiendo en User
+    // cuando el admin creía estar editando un Vehicle. Bug silencioso en feature nueva.
+    static async updateVehicle(vehicleId: string, vehicleData: Record<string, unknown>): Promise<Record<string, unknown>> {
+        try {
+            const response = await apiService.put<AdminApiResponse<Record<string, unknown>>>(
+                `/api/vehicles/${vehicleId}`,
+                vehicleData
+            );
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error actualizando vehículo');
+            }
+            if (!response.data) {
+                throw new Error('Error al actualizar el vehículo');
+            }
+            return response.data as Record<string, unknown>;
+        } catch (error) {
+            logger.error('Error actualizando vehículo', { error, vehicleId });
+            throw error;
+        }
+    }
+
     // Gestión de organizaciones (backend: /api/organizations)
     static async getOrganizations(): Promise<OrganizationDTO[]> {
         try {

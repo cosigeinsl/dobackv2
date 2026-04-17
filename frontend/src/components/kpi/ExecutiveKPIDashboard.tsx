@@ -66,7 +66,7 @@ import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 import UnifiedMapComponent from '../maps/UnifiedMapComponent';
 import { AdvancedHeatmapView, GeofenceData } from '../panel/AdvancedHeatmapView';
-import { SpeedTab } from '../speed/SpeedTab';
+// v15 T6-05: SpeedTab eliminado (dead code con mock data hardcoded).
 import { Button } from '../ui/Button';
 
 // Funciones de formateo
@@ -954,9 +954,9 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                     </div>
                 </TabPanel>
 
-                {/* Pestaña 2: Velocidad */}
+                {/* v15 T6-05: Pestaña de Velocidad retirada junto con el SpeedTab dead code. */}
                 <TabPanel value={activeTab} index={2}>
-                    <SpeedTab />
+                    <div className="p-6 text-center text-gray-500">Pestaña de velocidad en rediseño (ver UnifiedSpeed).</div>
                 </TabPanel>
 
                 {/* Pestaña 3: Visor Operativo */}
