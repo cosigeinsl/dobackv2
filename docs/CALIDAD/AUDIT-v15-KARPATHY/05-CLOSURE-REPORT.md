@@ -141,10 +141,10 @@ Requieren decisión o acceso productivo que la skill no tiene:
 
 ## Stats finales
 
-- **Findings cerrados**: 37 (18 Sprint 1 + 19 Sprint 2 anticipados)
-  - 9 HIGH + 23 MEDIUM + 5 LOW
-- **Commits**: 21 en rama `audit/v15-karpathy-remediation`
-- **Archivos tocados**: ~50 archivos (backend + frontend + docker-compose.yml + deploy.yml + .husky/ + 5 docs + 1 deleted + 2 stores simplificados + ADR-0017 + 2 unit tests nuevos)
+- **Findings cerrados**: 38 (18 Sprint 1 + 20 Sprint 2 anticipados)
+  - 9 HIGH + 23 MEDIUM + 6 LOW
+- **Commits**: 23 en rama `audit/v15-karpathy-remediation`
+- **Archivos tocados**: ~52 archivos (+ 3 deleted: SpeedTab.tsx, config.ts, config/env.ts)
 - **Regresiones esperadas**: 0 (fixes aditivos o retiran código defectuoso; todo validado por grep contra HEAD)
 - **Risks cerrados**: RISK-11 (dead code retirado), RISK-12 (T4-04 aplicado), **RISK-18 (EWMA investigación completada con evidencia de producción)**; RISK-09 código CLOSED pendiente validación Playwright
 
