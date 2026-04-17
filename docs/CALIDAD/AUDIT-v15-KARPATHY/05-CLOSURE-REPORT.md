@@ -1,9 +1,9 @@
 # AUDIT-v15-KARPATHY — Closure Report
 
 **Fecha:** 2026-04-17
-**Rama de remediación:** `audit/v15-karpathy-remediation` (18 commits)
+**Rama de remediación:** `audit/v15-karpathy-remediation` (20 commits)
 **Commit baseline auditoría:** `8c579120`
-**Commit final remediación:** `c4d7887f`
+**Commit final remediación:** `b7cdfa41`
 
 ---
 
@@ -66,6 +66,8 @@ Cada finding del Closure Set se auditó con el criterio de verificación declara
 | FINDING-T4-05 | MEDIUM | operations | `3a01834d` | **CLOSED** (observabilidad) | `ProcessorDataPersistence.ts` → logs `[main-tx]` + `[merge-gps-tx]` con `rows/gps/est/rot/ms`. No cierra el root cause del timeout 300s, pero con 2-4d de prod logs permite decidir: cardinalidad real vs N+1 escondido |
 | FINDING-T6-01 | MEDIUM | architecture | `c4d7887f` | **CLOSED** | `AuthContext.tsx` → `initialRefreshInFlightRef` (Promise dedup) + `lastInitRefreshAtRef` (60s TTL). Path 2 del useEffect ya no dispara refresh redundante; baja de 2 calls a `/api/auth/refresh-profile` por mount a 0-1 según recencia |
 | FINDING-T5-05 | LOW | operations | `c4d7887f` | **CLOSED** | `.husky/pre-commit` → gate real sobre `console.*` en archivos staged de producción. T12 verificó 0 ocurrencias actuales; el hook previene regresiones silenciosas. TSC informativo hasta RISK-17 |
+| FINDING-T9-04 | MEDIUM | architecture | `b7cdfa41` | **CLOSED** (ACCEPT vía `@deprecated`) | `api/admin.ts` → 12 stubs de AdminAPI con `@deprecated` + referencia a RISK-15 + endpoint faltante. IDE/linter avisan al consumir. Condición formal de cierre de RISK-15 cumplida |
+| RISK-11 (Zustand/Query duplication) | MEDIUM | architecture | `b7cdfa41` | **CLOSED** | `stabilityStore.ts` + `telemetryStore.ts` → retirados `fetchCurrent*`, `fetchHistorical*`, `analyzeStability`, `uploadTelemetry`, `setTelemetryData` (dead code sin consumidores). Preservados setters de push desde WebSocket. Regla inline: usar `useQuery` en vez de fetch en store |
 
 ---
 
@@ -139,12 +141,12 @@ Requieren decisión o acceso productivo que la skill no tiene:
 
 ## Stats finales
 
-- **Findings cerrados**: 35 (18 Sprint 1 + 17 Sprint 2 anticipados)
-  - 8 HIGH + 22 MEDIUM + 5 LOW
-- **Commits**: 18 en rama `audit/v15-karpathy-remediation`
-- **Archivos tocados**: ~45 archivos (backend + frontend + docker-compose.yml + deploy.yml + .husky/ + 4 docs + 1 deleted)
+- **Findings cerrados**: 36 (18 Sprint 1 + 18 Sprint 2 anticipados)
+  - 8 HIGH + 23 MEDIUM + 5 LOW
+- **Commits**: 20 en rama `audit/v15-karpathy-remediation`
+- **Archivos tocados**: ~47 archivos (backend + frontend + docker-compose.yml + deploy.yml + .husky/ + 4 docs + 1 deleted + 2 stores simplificados)
 - **Regresiones esperadas**: 0 (fixes aditivos o retiran código defectuoso; todo validado por grep contra HEAD)
-- **Risks cerrados**: RISK-12 (T4-04 aplicado); RISK-09 código CLOSED pendiente validación Playwright
+- **Risks cerrados**: RISK-11 (Zustand/Query dead code retirado), RISK-12 (T4-04 aplicado); RISK-09 código CLOSED pendiente validación Playwright
 
 ### Pendiente crítico — requiere datos de producción
 

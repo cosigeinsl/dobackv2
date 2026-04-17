@@ -91,11 +91,13 @@
 
 ---
 
-### RISK-11: Zustand/Query fetch duplication (INFERENCIA)
-**Severity:** MEDIUM | **Domain:** architecture
-**Finding:** T6-06 v14 — Zustand stores pueden duplicar React Query fetch logic.
-**Razón:** INFERENCIA, needs runtime investigation. No confirmado en v15.
-**Owner:** Antonio Hermoso | **Desde:** 2026-04-16
+### RISK-11: Zustand/Query fetch duplication — **CERRADO**
+**Severity:** MEDIUM → **RESOLVED** | **Domain:** architecture
+**Finding:** T6-06 v14 — Zustand stores definían fetch HTTP paralelo a React Query.
+**Estado v15:** T6 v15 confirmó que los fetch estaban en definición pero no en runtime (dead code).
+**Estado actual:** **CERRADO en commit `b7cdfa41`** — retirados de `stabilityStore.ts` y `telemetryStore.ts`: `fetchCurrentStability`, `fetchHistoricalStability`, `analyzeStability`, `fetchCurrentTelemetry`, `fetchHistoricalTelemetry`, `uploadTelemetry`, `setTelemetryData`. Los setters de push desde WebSocket (`addStabilityData`, `addTelemetryData`) se preservan.
+**Regla establecida inline:** para fetch de estabilidad/telemetría usar `useQuery` con `queryKeys.*` — no reintroducir fetch dentro del store.
+**Owner:** Antonio Hermoso | **Cerrado:** 2026-04-17
 
 ---
 
@@ -125,13 +127,13 @@
 
 ## Riesgos Nuevos v15
 
-### RISK-15: AdminAPI stubs (Feature Flags, API Keys, Security Settings)
+### RISK-15: AdminAPI stubs (Feature Flags, API Keys, Security Settings, Audit Logs, Settings)
 **Severity:** MEDIUM | **Domain:** architecture
-**Finding:** T9-04 v15 — 5 métodos en `frontend/src/api/admin.ts` declarados explícitamente como stubs con `return Promise.resolve([])` o `Promise.resolve({} as Type)`. Los backends correspondientes no existen.
-**Razón:** Deuda técnica declarada con comentarios. No hay UI activa que consuma estos stubs actualmente. Si se construye UI sobre ellos sin saberlo → silenciosamente rota.
-**Mitigación:** Añadir `@deprecated` a los stubs + JSDoc que explica estado.
-**Condiciones de re-apertura:** Si alguien construye una pantalla que consume `getApiKeys()`, `getFeatureFlags()` o `getSecuritySettings()` sin implementar el backend.
-**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+**Finding:** T9-04 v15 — 12 métodos en `frontend/src/api/admin.ts` declarados como stubs. Los backends correspondientes no existen.
+**Estado v15 (commit `b7cdfa41`):** Mitigación aplicada — los 12 stubs tienen JSDoc `@deprecated` con referencia a RISK-15 y nota del endpoint que falta. IDE/TypeScript muestran warning al consumirlos.
+**Condiciones de cierre total:** Cuando el backend implemente los endpoints O cuando se decida retirar las features del scope del producto — entonces borrar los stubs completamente.
+**Condiciones de re-apertura (severity HIGH):** Si un componente productivo ignora el `@deprecated` y renderiza las respuestas vacías como data real.
+**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
 
 ---
 
@@ -190,7 +192,7 @@
 | RISK-08 | MEDIUM | architecture | Active | v14 |
 | RISK-09 | LOW | operations | Active (pendiente T11-01) | v14 (actualizado v15) |
 | RISK-10 | LOW | operations | Active | v14 |
-| RISK-11 | MEDIUM | architecture | Active (INFERENCIA) | v14 |
+| RISK-11 | — | — | **CERRADO** (commit `b7cdfa41`) | v14 |
 | RISK-12 | — | — | **CERRADO** (commit `3a01834d`) | v14 |
 | RISK-13 | — | — | **RETRACTADO** | v14 |
 | RISK-14 | HIGH | data-integrity | Active (reingesta en curso) | v14 |
@@ -199,7 +201,7 @@
 | RISK-17 | LOW | operations | Active | v15 (NEW) |
 | RISK-18 | MEDIUM | data-integrity | Active (investigación paralela en curso) | v15 (NEW) |
 
-**Total activos: 16 riesgos (1 CERRADO en v15, 1 RETRACTADO v14, 4 nuevos en v15)**
+**Total activos: 15 riesgos (2 CERRADOS en v15 — RISK-11 + RISK-12, 1 RETRACTADO v14, 4 nuevos en v15)**
 
 ---
 
