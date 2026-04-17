@@ -53,10 +53,13 @@ export class PanelController {
             const totalKm = sessions.reduce((sum, session) => sum + (session.matcheddistance ?? 0), 0);
             const totalPoints = sessions.reduce((sum, session) => sum + (session.GpsMeasurement?.length ?? 0), 0);
 
-            // Calcular tiempo por ubicación (mock data por ahora)
-            const timeInYard = Math.floor(Math.random() * 1000) + 500;
-            const timeOutYard = Math.floor(Math.random() * 2000) + 1000;
-            const timeInWorkshop = Math.floor(Math.random() * 200) + 100;
+            // v15 FINDING-V15-MATHRANDOM: mock data retirado.
+            // Los cálculos de tiempo por ubicación (yard / workshop / outside) requieren
+            // lógica de geocerca operativa aún no implementada. Hasta entonces devolvemos
+            // null en vez de Math.random() para no servir datos inventados a las flotas.
+            const timeInYard: number | null = null;
+            const timeOutYard: number | null = null;
+            const timeInWorkshop: number | null = null;
 
             // Obtener eventos (Event no tiene type speed_exceeded en enum; filtrar por displayData en memoria)
             const speedEventsRaw = await panelService.getEvents({
@@ -187,12 +190,14 @@ export class PanelController {
                 timestamp: dateFilter
             });
 
+            // v15 FINDING-V15-MATHRANDOM: intensity ya no es Math.random(). Hasta que se
+            // implemente un cálculo real de densidad, usamos 1 (cada evento pesa igual).
             const points = events.map(event => {
                 const d = (event.displayData || event.data) as { lat?: number; lng?: number; vehicleId?: string } | null;
                 return {
                     lat: d?.lat ?? 0,
                     lng: d?.lng ?? 0,
-                    intensity: Math.random(),
+                    intensity: 1,
                     timestamp: event.timestamp.toISOString(),
                     vehicleId: d?.vehicleId ?? event.id,
                     eventType: event.type
@@ -447,126 +452,45 @@ export class PanelController {
      * Obtiene estadísticas de tiempo
      */
     getTimeStats = async (req: Request, res: Response) => {
-        try {
-            const { from, to, vehicleId } = req.query;
-            const orgId = req.orgId;
-
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID is required'
-                });
-            }
-
-            // Mock data por ahora
-            const timeStats: TimeStats = {
-                inYard: Math.floor(Math.random() * 1000) + 500,
-                outYard: Math.floor(Math.random() * 2000) + 1000,
-                inWorkshop: Math.floor(Math.random() * 200) + 100,
-                total: Math.floor(Math.random() * 3000) + 1500
-            };
-
-            res.json({
-                success: true,
-                data: timeStats
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo estadísticas de tiempo', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        // v15 FINDING-V15-MATHRANDOM: antes servía Math.random() a flotas reales como KPIs
+        // de "tiempo en parque/taller/fuera". La lógica de geocerca operativa necesaria
+        // aún no está implementada. Retornamos 501 Not Implemented hasta que se implemente
+        // sobre OperationalKeyCalculator + geofenceService.
+        return res.status(501).json({
+            success: false,
+            error: 'Not implemented',
+            message: 'Time stats endpoint not yet implemented — served random data before v15 fix.',
+            implemented: false
+        });
     };
 
     /**
      * Obtiene estadísticas de velocidad
      */
     getSpeedStats = async (req: Request, res: Response) => {
-        try {
-            const { from, to, vehicleId } = req.query;
-            const orgId = req.orgId;
-
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID is required'
-                });
-            }
-
-            // Mock data por ahora
-            const speedStats: SpeedStats = {
-                totalViolations: Math.floor(Math.random() * 100) + 50,
-                avgViolationSpeed: Math.floor(Math.random() * 20) + 80,
-                maxViolationSpeed: Math.floor(Math.random() * 30) + 120,
-                topViolationZones: [
-                    {
-                        lat: 40.4168 + (Math.random() - 0.5) * 0.1,
-                        lng: -3.7038 + (Math.random() - 0.5) * 0.1,
-                        count: Math.floor(Math.random() * 20) + 5,
-                        avgSpeed: Math.floor(Math.random() * 20) + 80
-                    }
-                ]
-            };
-
-            res.json({
-                success: true,
-                data: speedStats
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo estadísticas de velocidad', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        // v15 FINDING-V15-MATHRANDOM: antes devolvía Math.random() como violaciones y
+        // coordenadas GPS inventadas de "top violation zones". Ahora 501 hasta migrar a
+        // SpeedViolation real de Prisma + HotspotClusteringService.
+        return res.status(501).json({
+            success: false,
+            error: 'Not implemented',
+            message: 'Speed stats endpoint not yet implemented — served random data before v15 fix.',
+            implemented: false
+        });
     };
 
     /**
      * Obtiene estadísticas de geocercas
      */
     getGeofenceStats = async (req: Request, res: Response) => {
-        try {
-            const { from, to, vehicleId } = req.query;
-            const orgId = req.orgId;
-
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID is required'
-                });
-            }
-
-            // Mock data por ahora
-            const geofenceStats: GeofenceStats = {
-                totalEntries: Math.floor(Math.random() * 200) + 100,
-                totalExits: Math.floor(Math.random() * 200) + 100,
-                totalViolations: Math.floor(Math.random() * 50) + 20,
-                mostActiveGeofences: [
-                    {
-                        geofenceId: '1',
-                        geofenceName: 'Almacén Central',
-                        entries: Math.floor(Math.random() * 50) + 20,
-                        exits: Math.floor(Math.random() * 50) + 20,
-                        violations: Math.floor(Math.random() * 10) + 5
-                    }
-                ]
-            };
-
-            res.json({
-                success: true,
-                data: geofenceStats
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo estadísticas de geocercas', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        // v15 FINDING-V15-MATHRANDOM: antes devolvía Math.random() con "Almacén Central"
+        // hardcodeado como geocerca más activa. Ahora 501 hasta migrar a geofenceService real.
+        return res.status(501).json({
+            success: false,
+            error: 'Not implemented',
+            message: 'Geofence stats endpoint not yet implemented — served random data before v15 fix.',
+            implemented: false
+        });
     };
 
     /**

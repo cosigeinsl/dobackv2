@@ -25,8 +25,8 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 | Inicio del sistema | [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md) |
 | Rutas y páginas frontend vigentes | [docs/FRONTEND-CATALOGO-PAGINAS.md](docs/FRONTEND-CATALOGO-PAGINAS.md) |
 | Índice de documentación viva | [docs/README.md](docs/README.md) |
-| Auditorías recientes | `docs/CALIDAD/` |
-| Informes históricos / BBDD legado | `docs/04-auditorias/` |
+| Auditorías recientes | `docs/CALIDAD/` (AUDIT-v9-CLOSABLE hasta AUDIT-v15-KARPATHY) |
+| Informes históricos sueltos | raíz de `docs/` (p. ej. `AUDIT-2026-04-12-EXPRESS.md`, `AUDITORIA-PIPELINE-DASHBOARD.md`) |
 
 ## Estructura Actual Verificada
 

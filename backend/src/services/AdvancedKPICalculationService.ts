@@ -460,6 +460,14 @@ export class AdvancedKPICalculationService {
             return kpi;
         }
 
+        // v15 T10-NEW-01: `velocidadPromedio` es media PONDERADA POR TIEMPO del intervalo.
+        // Razón: los puntos GPS llegan con cadencia irregular (10 s a minutos según cobertura).
+        // Un promedio aritmético simple pesa igual un intervalo de 10 s que uno de 20 min,
+        // sesgando la métrica hacia tramos con mayor frecuencia de muestreo. Ponderar por
+        // `intervalMinutes` devuelve la media física correcta. Además `current.speed` aquí
+        // es `realSpeed` reconstruida (distancia/tiempo) en `calculateVehicleStates` — ver ADR-0017.
+        let speedTimeWeight = 0;
+
         // Calcular tiempos por estado
         for (let i = 0; i < vehicleStates.length - 1; i++) {
             const current = vehicleStates[i];
@@ -474,7 +482,12 @@ export class AdvancedKPICalculationService {
 
             // Actualizar velocidades
             kpi.maxVelocidadAlcanzada = Math.max(kpi.maxVelocidadAlcanzada, current.speed);
-            kpi.velocidadPromedio += current.speed;
+            // Ponderar por tiempo real del intervalo; excluir intervalos largos por coherencia
+            // con distanciaRecorrida (la reconstrucción haversine pierde validez >30 min).
+            if (!isLongInterval && intervalMinutes > 0) {
+                kpi.velocidadPromedio += current.speed * intervalMinutes;
+                speedTimeWeight += intervalMinutes;
+            }
 
             // Determinar si está en movimiento
             if (current.speed > 5) {
@@ -546,16 +559,26 @@ export class AdvancedKPICalculationService {
             }
         }
 
-        // Calcular velocidad promedio
-        if (vehicleStates.length > 0) {
-            kpi.velocidadPromedio = kpi.velocidadPromedio / vehicleStates.length;
-        }
+        // Velocidad promedio ponderada por tiempo (ver comentario arriba + ADR-0017)
+        kpi.velocidadPromedio = speedTimeWeight > 0
+            ? kpi.velocidadPromedio / speedTimeWeight
+            : 0;
         if (!Number.isFinite(kpi.velocidadPromedio)) kpi.velocidadPromedio = 0;
 
         // Calcular tiempo total
         kpi.totalTiempo = kpi.tiempoEnParque + kpi.tiempoEnTaller + kpi.tiempoFueraParque + kpi.tiempoEnZonaSensible;
 
-        // Integrar violaciones persistidas
+        // Integrar violaciones persistidas.
+        //
+        // v15 T10-NEW-02: Regla de negocio explícita — los KPIs excesosVelocidad*
+        // cuentan SOLO violaciones con límite OSM confirmado (leve / moderada / grave /
+        // crítica). Los registros con violationType = 'SPEED_EXCESS_NO_EVIDENCE' son
+        // excesos detectados sobre un tramo donde TomTom/Valhalla no devolvieron un
+        // límite — el sistema los persiste para auditoría pero NO los reporta en KPIs
+        // operativos porque no se puede validar la severidad sin el límite real.
+        //
+        // Si hace falta exponerlos, agregar un campo `excesosSinEvidencia` separado.
+        // No mezclarlos con `leves` — contaminaría la categorización objetiva.
         if (speedViolations.length > 0) {
             const leves = speedViolations.filter(v => v.violationType === 'leve').length;
             const moderadas = speedViolations.filter(v => v.violationType === 'moderada').length;

@@ -15,7 +15,7 @@ Formato abierto [agents.md](https://agents.md/). README para agentes de código:
 | Inicio único: `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar a mano | **OK** | Misma lógica; puertos 9998/5174 |
 | URLs/API desde `frontend/src/config/api.ts` (nunca hardcodear) | **OK** | API_BASE_URL, endpoints, timeouts centralizados |
 | Logging con `logger` (nunca `console.log` en código de producto) | **OK** | Código limpio (~3 archivos); scripts excluye |
-| TypeScript estricto (no `any` sin justificación) | **OK** | Código limpio (~1 archivo en src/) |
+| TypeScript estricto (no `any` sin justificación) | **PARCIAL** | Deuda real (v15-KARPATHY 2026-04-17): 36 archivos / 137 ocurrencias `: any` en `backend/src` (excluye tests + .d.ts). `strictNullChecks` ON, `noImplicitAny` pendiente. No agregar nuevas sin justificación. |
 | Rutas sin autenticación | **OK** | Vulnerabilidad en notificaciones.ts corregida (2026-03-31) |
 | Puertos fijos: backend 9998, frontend 5174 | **OK** | No cambiar |
 | Menú oficial V3 (módulos fijos; no añadir módulos fuera) | **OK** | Panel, Estabilidad, Telemetría, IA, Geofences, Operaciones, Reportes, Admin, Base Conocimiento, Mi Cuenta |

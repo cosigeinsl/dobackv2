@@ -29,6 +29,16 @@ import { acquireRegenerationLock, releaseRegenerationLock } from '../utils/regen
 
 const router = Router();
 
+/**
+ * v15 T2-07: Sanitiza `unknown` error para respuestas HTTP sin filtrar mensajes internos
+ * de Prisma/Postgres en producción. En desarrollo devuelve el mensaje real para debug.
+ * Bypasea el errorHandler global solo cuando el catch local necesita formar su propio JSON.
+ */
+function sanitizeError(err: unknown): string {
+    const msg = err instanceof Error ? err.message : String(err);
+    return process.env.NODE_ENV === 'production' ? 'Error interno del servidor' : msg;
+}
+
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Todas las rutas requieren autenticación
 router.use(authenticate);
@@ -201,7 +211,7 @@ router.get('/summary', async (req: Request, res: Response) => {
         });
     } catch (error) {
         logger.error('Error obteniendo resumen de ingesta', {
-            error: error.message,
+            error: sanitizeError(error),
             code: error.code,
             stack: error.stack
         });
@@ -232,7 +242,7 @@ router.get('/summary', async (req: Request, res: Response) => {
 
         res.status(500).json({
             success: false,
-            error: error.message,
+            error: sanitizeError(error),
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined
         });
     }
@@ -336,7 +346,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
         });
     } catch (error) {
         logger.error('Error obteniendo jobs', {
-            error: error.message,
+            error: sanitizeError(error),
             code: error.code,
             stack: error.stack
         });
@@ -360,7 +370,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
 
         res.status(500).json({
             success: false,
-            error: error.message,
+            error: sanitizeError(error),
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined
         });
     }
@@ -437,7 +447,7 @@ router.post('/scan', async (req: Request, res: Response) => {
         logger.error('Error ejecutando escaneo manual', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -539,7 +549,7 @@ router.post('/process', validateBody(processIngestionSchema), async (req: Reques
         logger.error('Error ejecutando procesamiento manual', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -627,7 +637,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
         logger.error('Error ejecutando force rescan', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -664,7 +674,7 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
         logger.error('Error limpiando jobs CAN', error);
         return res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -703,7 +713,7 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
         logger.error('Error ejecutando corrección de archivos PENDING', error);
         return res.status(500).json({
             success: false,
-            error: error.message,
+            error: sanitizeError(error),
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined
         });
     }
@@ -796,7 +806,7 @@ async function handleFullRegenerationStart(
         logger.error('Error iniciando regeneración', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 }
@@ -897,7 +907,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
         logger.error('Error iniciando regeneración de eventos', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -951,7 +961,7 @@ router.post('/backup-db', authorize(['ADMIN']), async (req: Request, res: Respon
         logger.error('Error iniciando backup', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -1009,7 +1019,7 @@ router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
         logger.error('Error eliminando datos del vehículo', error);
         return res.status(500).json({
             success: false,
-            error: error.message || 'Error al eliminar datos del vehículo'
+            error: sanitizeError(error) || 'Error al eliminar datos del vehículo'
         });
     }
 });
@@ -1056,7 +1066,7 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
         logger.error('Error iniciando FileWatcher', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -1090,7 +1100,7 @@ router.post('/filewatcher/stop', async (req: Request, res: Response) => {
         logger.error('Error deteniendo FileWatcher', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -1111,7 +1121,7 @@ router.get('/filewatcher/status', async (req: Request, res: Response) => {
         logger.error('Error obteniendo estado de FileWatcher', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: sanitizeError(error)
         });
     }
 });
@@ -1518,7 +1528,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         logger.error('Error obteniendo resumen diario de ingesta', error);
         res.status(500).json({
             success: false,
-            error: error.message,
+            error: sanitizeError(error),
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined
         });
     }

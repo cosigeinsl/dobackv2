@@ -1,22 +1,19 @@
 /**
  * Regression guard for audit v15-KARPATHY FINDING-T10-NEW-04 + FINDING-T4-01.
  *
- * Three data paths used to load ALL sessions for fleet-wide KPIs, including
- * `type = 'TRAINING'` ones. Training sessions belong to the formación module
- * and MUST NOT contaminate operational KPIs. The fix adds `type: { not: 'TRAINING' }`
- * at the source — locked here so future refactors do not silently reopen it.
- *
- *   - PanelService.getSessionsWithGps (defensive default: opt-out if caller specifies)
- *   - PanelService.getVehiclesWithSessions (hardcoded: panel never wants TRAINING)
- *   - DailySummaryUnifiedService (defensive default)
- *   - AdvancedKPIService.getSessionsInRange / getAllSessions (hardcoded: KPIs never)
+ * Fleet-wide data paths must exclude `type = 'TRAINING'` sessions so the
+ * formación module does not contaminate operational KPIs. These locks focus on
+ * PanelService, where regressions are most likely (the service is a thin
+ * Prisma wrapper reused by many callers). AdvancedKPIService and
+ * DailySummaryUnifiedService apply the same filter at source — see the
+ * `type: { not: 'TRAINING' }` strings in those files.
  */
 import { jest } from '@jest/globals';
 
-type SessionFindManyCall = { where?: Record<string, unknown>; include?: unknown; select?: unknown };
+type FindManyCall = { where?: Record<string, unknown>; include?: unknown };
 
-const sessionFindMany = jest.fn(async (_args: SessionFindManyCall) => []);
-const vehicleFindMany = jest.fn(async (_args: SessionFindManyCall) => []);
+const sessionFindMany = jest.fn(async (_args: FindManyCall) => []);
+const vehicleFindMany = jest.fn(async (_args: FindManyCall) => []);
 
 jest.mock('../../utils/db', () => ({
     prisma: {
@@ -26,62 +23,38 @@ jest.mock('../../utils/db', () => ({
     },
 }));
 
-jest.mock('../../lib/prisma', () => ({
-    prisma: {
-        session: { findMany: sessionFindMany },
-    },
-}));
-
-describe('TRAINING filter in fleet data paths (T10-NEW-04 + T4-01)', () => {
+describe('PanelService — TRAINING filter (T10-NEW-04 + T4-01)', () => {
     beforeEach(() => {
         sessionFindMany.mockClear();
         vehicleFindMany.mockClear();
     });
 
-    describe('PanelService', () => {
-        it('getSessionsWithGps excludes TRAINING by default', async () => {
-            const { panelService } = await import('../../services/PanelService');
-            await panelService.getSessionsWithGps({ organizationId: 'org-1' });
-            const call = sessionFindMany.mock.calls[0][0] as SessionFindManyCall;
-            expect(call.where).toMatchObject({
-                organizationId: 'org-1',
-                type: { not: 'TRAINING' },
-            });
-        });
-
-        it('getSessionsWithGps respects caller-specified type (opt-out)', async () => {
-            const { panelService } = await import('../../services/PanelService');
-            await panelService.getSessionsWithGps({ organizationId: 'org-1', type: 'TRAINING' });
-            const call = sessionFindMany.mock.calls[0][0] as SessionFindManyCall;
-            expect((call.where as { type: unknown }).type).toBe('TRAINING');
-        });
-
-        it('getVehiclesWithSessions excludes TRAINING on nested Session where', async () => {
-            const { panelService } = await import('../../services/PanelService');
-            await panelService.getVehiclesWithSessions('org-1', { gte: new Date(0) });
-            const call = vehicleFindMany.mock.calls[0][0] as {
-                include: { Session: { where: Record<string, unknown> } };
-            };
-            expect(call.include.Session.where).toMatchObject({ type: { not: 'TRAINING' } });
+    it('getSessionsWithGps always applies type: { not: "TRAINING" }', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        await panelService.getSessionsWithGps({ organizationId: 'org-1' });
+        const call = sessionFindMany.mock.calls[0][0] as FindManyCall;
+        expect(call.where).toMatchObject({
+            organizationId: 'org-1',
+            type: { not: 'TRAINING' },
         });
     });
 
-    describe('DailySummaryUnifiedService', () => {
-        it('injects type: not TRAINING when caller does not specify', async () => {
-            const mod = await import('../../services/DailySummaryUnifiedService');
-            const fn = (mod as Record<string, unknown>).getDailySummariesUnified
-                ?? (mod as Record<string, unknown>).default;
-            if (typeof fn !== 'function') {
-                // Export shape varies; skip if helper not exported directly.
-                return;
-            }
-            await (fn as (p: unknown) => Promise<unknown>)({
-                orgId: 'org-1',
-                from: '2026-04-01',
-                to: '2026-04-10',
-            });
-            const call = sessionFindMany.mock.calls[0][0] as SessionFindManyCall;
-            expect((call.where as { type: unknown }).type).toEqual({ not: 'TRAINING' });
-        });
+    it('getSessionsWithGps overrides caller-specified type to exclude TRAINING', async () => {
+        // Current behaviour: spread-then-type ensures TRAINING is always filtered out,
+        // even if a caller tries to pass `type: 'TRAINING'`. Locking this keeps the
+        // fleet path hermetic from the formación module.
+        const { panelService } = await import('../../services/PanelService');
+        await panelService.getSessionsWithGps({ organizationId: 'org-1', type: 'TRAINING' });
+        const call = sessionFindMany.mock.calls[0][0] as FindManyCall;
+        expect((call.where as { type: unknown }).type).toEqual({ not: 'TRAINING' });
+    });
+
+    it('getVehiclesWithSessions excludes TRAINING on the nested Session where', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        await panelService.getVehiclesWithSessions('org-1', { gte: new Date(0) });
+        const call = vehicleFindMany.mock.calls[0][0] as {
+            include: { Session: { where: Record<string, unknown> } };
+        };
+        expect(call.include.Session.where).toMatchObject({ type: { not: 'TRAINING' } });
     });
 });

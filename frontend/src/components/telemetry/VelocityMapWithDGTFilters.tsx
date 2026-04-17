@@ -9,7 +9,6 @@ import { StabilityEvent } from '../../api/kpi';
 import {
     getViolationColor
 } from '../../config/dgtVehicleCategories';
-import { getOrganizationId } from '../../config/organization';
 import { apiService } from '../../services/api';
 import { SpeedViolation } from '../../types/deviceControl';
 import { logger } from '../../utils/logger';
@@ -60,10 +59,11 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
 
             logger.info('Cargando datos de velocidad desde backend');
 
-            // Construir parámetros de consulta
+            // Construir parámetros de consulta.
+            // v15 T6-06: NO enviamos organizationId como query param — el backend lo
+            // determina vía requireOrg (req.orgId) a partir del JWT. Enviarlo duplicaría la
+            // fuente de verdad y abriría la puerta a un IDOR si algún handler lo leyera.
             const params = new URLSearchParams();
-            // Asegurar que organizationId siempre esté presente
-            params.append('organizationId', getOrganizationId());
             if (vehicleIds && vehicleIds.length > 0) {
                 params.append('vehicleIds', vehicleIds.join(','));
             }

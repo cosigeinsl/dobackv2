@@ -73,13 +73,24 @@ const worker = new Worker(
                 }
             }
         } catch (error) {
+            const unrecoverable = (error as { unrecoverable?: boolean } | null)?.unrecoverable === true;
             logger.error('[FleetMindWorker] Job processing failed', {
                 jobId: job.id,
                 jobType: data.type,
                 organizationId: data.organizationId,
+                unrecoverable,
                 error: error instanceof Error ? error.message : String(error),
                 stack: error instanceof Error ? error.stack : undefined
             });
+            // v15 T7-05: errores marcados como unrecoverable (401/403 en OpenAI embeddings)
+            // no deben re-intentarse — agotar retries solo genera costos y ruido. Usar la
+            // API UnrecoverableError de BullMQ para que el job termine inmediatamente.
+            if (unrecoverable) {
+                const { UnrecoverableError } = await import('bullmq');
+                throw new UnrecoverableError(
+                    error instanceof Error ? error.message : String(error)
+                );
+            }
             throw error;
         }
     },

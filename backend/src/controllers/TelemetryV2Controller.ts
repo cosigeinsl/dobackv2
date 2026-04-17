@@ -11,6 +11,7 @@ import {
 } from '../types/telemetry';
 import { logger } from '../utils/logger';
 import { telemetryService } from '../services/TelemetryService';
+import { config } from '../config/env';
 
 
 import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
@@ -874,7 +875,8 @@ export class TelemetryV2Controller {
      */
     getTomTomTiles = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
         const { style, z, x, y } = req.params;
-        const apiKey = process.env.TOMTOM_API_KEY;
+        // v15 T7-03: usar config.tomtom.apiKey (valida en Zod) en vez de process.env directo.
+        const apiKey = config.tomtom.apiKey;
 
         if (!apiKey) {
             return res.status(500).json({
@@ -887,7 +889,8 @@ export class TelemetryV2Controller {
 
         const response = await fetch(tileUrl);
         if (!response.ok) {
-            throw new Error(`Error obteniendo tile: ${response.status}`);
+            // v15 T7-04: nunca loguear tileUrl completa — la key queda en logs/proxies.
+            throw new Error(`Error obteniendo tile TomTom: ${response.status}`);
         }
 
         const tileData = await response.arrayBuffer();

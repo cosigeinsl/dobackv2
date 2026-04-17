@@ -78,8 +78,19 @@ async function embedWithRetry(
                 logger.error('[EmbeddingService] Embedding failed after retries', {
                     attempt: attempt + 1,
                     textsCount: texts.length,
+                    status,
                     error: error instanceof Error ? error.message : String(error)
                 });
+                // v15 T7-05: 401/403 = auth error permanente (key revocada/expirada).
+                // BullMQ no debe re-intentar; marcar el error como unrecoverable para que
+                // el worker lo mueva a dead letter sin generar retry storm.
+                if (status === 401 || status === 403) {
+                    const permanentErr = new Error(
+                        `Embedding auth error (${status}) — check OPENAI_API_KEY`
+                    ) as Error & { unrecoverable?: boolean };
+                    permanentErr.unrecoverable = true;
+                    throw permanentErr;
+                }
                 throw error;
             }
 

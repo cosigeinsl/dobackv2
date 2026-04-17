@@ -16,6 +16,8 @@ export class PanelService {
     }
 
     async getSessionsWithGps(where: Record<string, unknown>) {
+        // v15 FINDING-V15-PANEL-TRAINING: excluir sesiones TRAINING del panel operativo.
+        // Antes contaminaban km, GPS points y métricas agregadas del panel.
         return prisma.session.findMany({
             where: withOperationalSessions(where),
             include: { GpsMeasurement: true }
@@ -39,6 +41,7 @@ export class PanelService {
     }
 
     async getVehiclesWithSessions(orgId: string, dateFilter: Record<string, Date>) {
+        // v15 FINDING-V15-PANEL-TRAINING: nested Session tampoco puede incluir TRAINING.
         return prisma.vehicle.findMany({
             where: { organizationId: orgId },
             include: {

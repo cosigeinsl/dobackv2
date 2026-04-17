@@ -147,6 +147,27 @@ export class AdminAPI {
         }
     }
 
+    // v15 T9-01: UnifiedAdmin.handleSaveVehicle llamaba a updateUser, escribiendo en User
+    // cuando el admin creía estar editando un Vehicle. Bug silencioso en feature nueva.
+    static async updateVehicle(vehicleId: string, vehicleData: Record<string, unknown>): Promise<Record<string, unknown>> {
+        try {
+            const response = await apiService.put<AdminApiResponse<Record<string, unknown>>>(
+                `/api/vehicles/${vehicleId}`,
+                vehicleData
+            );
+            if (!response?.success) {
+                throw new Error(response?.error || 'Error actualizando vehículo');
+            }
+            if (!response.data) {
+                throw new Error('Error al actualizar el vehículo');
+            }
+            return response.data as Record<string, unknown>;
+        } catch (error) {
+            logger.error('Error actualizando vehículo', { error, vehicleId });
+            throw error;
+        }
+    }
+
     // Gestión de organizaciones (backend: /api/organizations)
     static async getOrganizations(): Promise<OrganizationDTO[]> {
         try {
@@ -231,73 +252,82 @@ export class AdminAPI {
         }
     }
 
-    // Gestión de API Keys (stub: backend no expone /api/admin/api-keys)
+    // v15 T9-04 / RISK-15: los 5 grupos de stubs siguientes están catalogados como deuda
+    // técnica declarada. Los backends no existen. Marcados @deprecated para que cualquier
+    // consumo futuro encienda warning en IDE/linter. No borrar sin reemplazo — ver Risk
+    // Register RISK-15 condiciones de cierre.
+
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async getApiKeys(_orgId?: string): Promise<ApiKeyDTO[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async createApiKey(_apiKeyData: Partial<ApiKeyDTO>): Promise<ApiKeyDTO> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async updateApiKey(_apiKeyId: string, _apiKeyData: Partial<ApiKeyDTO>): Promise<ApiKeyDTO> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/api-keys. */
     static async revokeApiKey(_apiKeyId: string): Promise<void> {
         return Promise.reject(new Error('API Keys no disponible en este entorno'));
     }
 
-    // Gestión de Feature Flags (stub: backend no expone /api/admin/feature-flags)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/feature-flags. */
     static async getFeatureFlags(_orgId?: string): Promise<FeatureFlag[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/feature-flags. */
     static async updateFeatureFlag(_flagId: string, _flagData: Partial<FeatureFlag>): Promise<FeatureFlag> {
         return Promise.reject(new Error('Feature flags no disponible en este entorno'));
     }
 
-    // Configuración de seguridad (stub: backend no expone /api/admin/security/*)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/*. */
     static async getSecuritySettings(): Promise<SecuritySettings> {
         return Promise.resolve({} as SecuritySettings);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/*. */
     static async updateSecuritySettings(_settings: SecuritySettings): Promise<SecuritySettings> {
         return Promise.reject(new Error('Configuración de seguridad no disponible en este entorno'));
     }
 
-    // Eventos de seguridad (stub)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/events. */
     static async getSecurityEvents(_filters: Record<string, unknown> = {}): Promise<SecurityEventDTO[]> {
         return Promise.resolve([]);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/security/events. */
     static async resolveSecurityEvent(_eventId: string, _resolution: string): Promise<SecurityEventDTO> {
         return Promise.reject(new Error('Eventos de seguridad no disponible en este entorno'));
     }
 
-    // Logs de auditoría (stub)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/audit-logs (ver auditLog vía /api/admin/operations). */
     static async getAuditLogs(_filters: Record<string, unknown> = {}): Promise<AuditLogDTO[]> {
         return Promise.resolve([]);
     }
 
-    // Estadísticas de administración (stub: backend no expone /api/admin/stats)
+    // Estadísticas de administración (v15 T9-03).
+    // ANTES: devolvía zeros hardcoded y UnifiedAdmin los interpretaba como systemHealth GOOD.
+    // AHORA: rechaza explícitamente — el backend no expone /api/admin/stats todavía.
+    // El caller (UnifiedAdmin) cae al fallback de conteos reales y systemHealth 'unknown'.
     static async getAdminStats(): Promise<AdminStats> {
-        return Promise.resolve({
-            totalUsers: 0,
-            totalOrganizations: 0,
-            activeSessions: 0,
-            securityEvents: { total: 0, critical: 0, high: 0, medium: 0, low: 0 },
-            apiUsage: { totalRequests: 0, averageResponseTime: 0, errorRate: 0, topEndpoints: [] },
-            systemHealth: { uptime: 0, memoryUsage: 0, cpuUsage: 0, diskUsage: 0, databaseConnections: 0 },
-            recentActivity: { newUsers: 0, newOrganizations: 0, securityEvents: 0, apiCalls: 0 }
-        });
+        return Promise.reject(
+            new Error('getAdminStats not implemented — backend does not expose /api/admin/stats yet')
+        );
     }
 
-    // Configuración general (stub: backend no expone /api/admin/settings)
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/settings. */
     static async getAdminSettings(): Promise<AdminSettings> {
         return Promise.resolve({} as AdminSettings);
     }
 
+    /** @deprecated v15 T9-04/RISK-15: stub — backend no expone /api/admin/settings. */
     static async updateAdminSettings(_settings: AdminSettings): Promise<AdminSettings> {
         return Promise.reject(new Error('Configuración de administración no disponible en este entorno'));
     }

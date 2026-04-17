@@ -1,9 +1,30 @@
-# Pre-commit: verify TypeScript compiles for staged files only
-# Full strict check blocked by 40+ pre-existing errors (see audit v7.0 T2-1)
-# TODO: Enable full tsc --noEmit when strict migration is complete
+# v15 T5-05: hook con gate real sobre lo que YA está limpio (console.*).
+# - console.log/error/warn en archivos staged de producción → BLOQUEA (T12 verificó 0
+#   ocurrencias; no admitimos regresiones silenciosas del logging).
+# - tsc sigue INFORMATIVO (RISK-17: activar bloqueo cuando TS debt < 100 errors).
+
+STAGED_PROD_TS=$(git diff --cached --name-only --diff-filter=ACM \
+  | grep -E '^(backend|frontend)/src/.*\.(ts|tsx)$' \
+  | grep -v '/__tests__/' \
+  | grep -v '\.test\.ts' \
+  | grep -v '\.spec\.ts' \
+  | grep -v '/utils/logger\.' \
+  || true)
+
+if [ -n "$STAGED_PROD_TS" ]; then
+  CONSOLE_HITS=$(echo "$STAGED_PROD_TS" | xargs grep -n -E '^\s*console\.(log|error|warn|info|debug)' 2>/dev/null || true)
+  if [ -n "$CONSOLE_HITS" ]; then
+    echo "❌ pre-commit: console.* en código de producción (usar logger Winston):"
+    echo "$CONSOLE_HITS"
+    echo ""
+    echo "Si es a propósito, commit con --no-verify y justificá en el mensaje."
+    exit 1
+  fi
+fi
+
+# TS check informativo — no bloquea hasta que la deuda baje (RISK-17).
 cd backend && npx tsc --noEmit 2>&1 | grep -q "error TS" && {
-  echo "TypeScript errors detected. Run 'cd backend && npx tsc --noEmit' for details."
-  echo "Note: Some errors may be pre-existing (T2-1: strict:false with 1907 errors)."
-  echo "If your changes are clean, commit with: git commit --no-verify"
+  echo "ℹ️  TypeScript errors detectados. Correr: cd backend && npx tsc --noEmit"
+  echo "    Muchos son deuda pre-existente (RISK-01/17, ~1907 errores)."
   exit 0
 } || exit 0

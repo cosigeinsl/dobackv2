@@ -532,56 +532,56 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/admin" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/ingestion" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <IngestionDashboard />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/pipeline-status" element={
-                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <IngestionStatusPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/mission-control" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <MissionControlPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/pipeline-audit" element={
-                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <PipelineAuditPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/test" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <AdminTestPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/ideas" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <AdminIdeasPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/admin/operations" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <AdminOperationsPanel />
                         </Suspense>
@@ -596,36 +596,39 @@ export const AppRoutes: React.FC = () => {
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
+                {/* v15 T6-08: /debug/daily expone diagnóstico del pipeline + estado del
+                    sistema. El comentario del componente decía "Solo visible para ADMIN"
+                    pero la ruta estaba sin allowedRoles. Ahora coincide con la intención. */}
                 <Route path="/debug/daily" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DebugDailyAnalysis />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/data-consistency" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <DataConsistencyChecker />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/test-checklist" element={
-                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <TestChecklistPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/administration" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <ManagerAdministration />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/observability" element={
-                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <ObservabilityPage />
                         </Suspense>

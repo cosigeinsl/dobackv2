@@ -9,21 +9,17 @@
 
 import type { GPSPoint, SessionMetrics, OperationalSegment } from '../types';
 import { logger } from '../../utils/logger';
+import { haversineDistance } from '../../utils/geo';
 
 // ────────────────────────────────────────
 // Haversine distance
 // ────────────────────────────────────────
-
-const EARTH_RADIUS_M = 6371000;
-
+// v15 T2-05: el PDF Engine usaba haversineMeters inline con EARTH_RADIUS 6371000 hardcoded
+// en paralelo a utils/geo.ts (que declara ser "única fuente de verdad"). Riesgo latente:
+// si el radio o el algoritmo cambian en geo.ts, el PDF mostraría distancias distintas al
+// dashboard para la misma sesión. Ahora delega al canonical.
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return haversineDistance(lat1, lon1, lat2, lon2);
 }
 
 // ────────────────────────────────────────

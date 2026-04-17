@@ -32,6 +32,10 @@ export const BusinessAction = {
     SESSION_DRIVER_UNASSIGNED: 'SESSION_DRIVER_UNASSIGNED',
     /** Ingesta reprocesada manualmente (admin/manager). */
     INGESTION_REPROCESSED: 'INGESTION_REPROCESSED',
+    /** Borrado masivo: todos los datos de una organización (v15 S2-01). */
+    DATA_DELETED_ALL: 'DATA_DELETED_ALL',
+    /** Borrado masivo: todos los datos de un vehículo (v15 S2-01). */
+    DATA_DELETED_VEHICLE: 'DATA_DELETED_VEHICLE',
 } as const;
 
 export type BusinessActionType = typeof BusinessAction[keyof typeof BusinessAction];
@@ -44,6 +48,7 @@ export const ResourceType = {
     SESSION_EVALUATION: 'SessionEvaluation',
     VEHICLE: 'Vehicle',
     INGESTION_JOB: 'IngestionJob',
+    ORGANIZATION: 'Organization',
 } as const;
 
 export type ResourceTypeValue = typeof ResourceType[keyof typeof ResourceType];

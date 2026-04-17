@@ -167,46 +167,21 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
         }
     };
 
+    // v15 T9-02: antes eran valores mock realistas (CPU 45%, memoria 25%, DB 45ms, etc.)
+    // que se servían como fallback cuando la API estaba lenta o vacía — el admin tomaba
+    // decisiones con datos inventados creyendo que era el estado real del sistema.
+    // Ahora son ceros explícitos: si la UI muestra todo en 0, es señal visible de que
+    // la telemetría no está disponible, no una lectura creíble.
     const mockSystemMetrics: SystemMetricsDTO = {
-        timestamp: '2024-01-15T10:30:00Z',
-        uptime: 86400,
-        memory: {
-            used: 2048,
-            total: 8192,
-            percentage: 25
-        },
-        cpu: {
-            usage: 45,
-            load: [1.2, 1.5, 1.8]
-        },
-        disk: {
-            used: 150,
-            total: 500,
-            percentage: 30
-        },
-        network: {
-            bytesIn: 1024000,
-            bytesOut: 512000,
-            connections: 25
-        },
-        database: {
-            connections: 5,
-            maxConnections: 100,
-            queryTime: 45,
-            slowQueries: 2
-        },
-        cache: {
-            hits: 1250,
-            misses: 150,
-            hitRate: 89.3,
-            size: 50
-        },
-        queue: {
-            pending: 3,
-            processing: 1,
-            completed: 1250,
-            failed: 5
-        }
+        timestamp: '',
+        uptime: 0,
+        memory: { used: 0, total: 0, percentage: 0 },
+        cpu: { usage: 0, load: [0, 0, 0] },
+        disk: { used: 0, total: 0, percentage: 0 },
+        network: { bytesIn: 0, bytesOut: 0, connections: 0 },
+        database: { connections: 0, maxConnections: 0, queryTime: 0, slowQueries: 0 },
+        cache: { hits: 0, misses: 0, hitRate: 0, size: 0 },
+        queue: { pending: 0, processing: 0, completed: 0, failed: 0 }
     };
 
     const _mockLogs: LogEntryDTO[] = [
@@ -1102,7 +1077,8 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                             </Box>
 
                             <Grid container spacing={2}>
-                                {(testSuites.length > 0 ? testSuites : mockTestSuites).map((suite) => (
+                                {/* v15 T9-02: fallback a mockTestSuites retirado — si la API no responde, se muestra lista vacía. */}
+                                {testSuites.map((suite) => (
                                     <Grid item xs={12} sm={6} md={4} key={suite.id}>
                                         <Card className="h-full">
                                             <CardContent className="p-3">

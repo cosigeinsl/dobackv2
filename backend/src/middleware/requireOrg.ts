@@ -66,8 +66,10 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
         const userOrgId = user.organizationId;
 
         if (!userOrgId) {
-            // GLOBAL_ADMIN/ADMIN sin organización: requiere x-organization-id explícito
-            if (user.role === 'GLOBAL_ADMIN' || user.role === 'ADMIN') {
+            // v15 T3-02: Solo GLOBAL_ADMIN (superadmin de plataforma) puede acceder sin orgId.
+            // ADMIN con organizationId null es un error de datos, no un estado legítimo —
+            // permitir x-organization-id desde cualquier ADMIN convierte esa brecha en IDOR universal.
+            if (user.role === 'GLOBAL_ADMIN') {
                 const explicitOrgId = req.get('x-organization-id') as string | undefined;
                 if (explicitOrgId) {
                     // T3-01 FIX: auditar acceso cross-org también cuando ADMIN sin orgId usa header

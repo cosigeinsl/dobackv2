@@ -44,7 +44,7 @@ DobackSoft procesa datos de sensores vehiculares (GPS, CAN bus, estabilidad, rot
 |------------|------------|
 | Framework | React 18 |
 | Build | Vite 6 |
-| Estilos | Tailwind CSS 4 + MUI 5 + Ant Design 5 |
+| Estilos | Tailwind CSS 4 + MUI 5 (Ant Design 5 y shadcn/ui removidos en v13) |
 | Mapas | Leaflet + react-leaflet + TomTom SDK |
 | Estado | Zustand 5 + React Query (TanStack) + Context |
 | Gráficas | Recharts + Chart.js + D3 |
