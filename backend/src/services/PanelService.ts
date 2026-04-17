@@ -31,11 +31,12 @@ export class PanelService {
     }
 
     async getVehiclesWithSessions(orgId: string, dateFilter: Record<string, Date>) {
+        // v15 FINDING-V15-PANEL-TRAINING: nested Session tampoco puede incluir TRAINING.
         return prisma.vehicle.findMany({
             where: { organizationId: orgId },
             include: {
                 Session: {
-                    where: { startTime: dateFilter },
+                    where: { startTime: dateFilter, type: { not: 'TRAINING' } },
                     include: { GpsMeasurement: true, stability_events: true }
                 }
             }

@@ -662,7 +662,7 @@ Los siguientes checks NO se pueden completar desde la BD local:
 | FINDING-T10-NEW-01 | HIGH | data-integrity | FIX | AdvancedKPICalculationService — velocidadPromedio ponderada por tiempo | ✅ CLOSED 2026-04-17 (ADR-0017) — prod P90 326.8 %, mediana 17.9 %; fórmula NO era EWMA sino media aritmética sobre muestreo irregular + reconstrucción `realSpeed` sin documentar |
 | FINDING-T10-NEW-02 | LOW | data-integrity | FIX | AdvancedKPICalculationService — SPEED_EXCESS_NO_EVIDENCE no contado | ✅ CLOSED 2026-04-17 (commit 3a01834d) |
 | FINDING-T10-NEW-03 | HIGH | data-integrity | FIX | PanelController — Math.random() en /time/stats, /speed/stats, /geofence/stats | ✅ CLOSED 2026-04-17 (commit f4c85db5) — 3 endpoints retiran datos random tras 501 Not Implemented; getKPIs usa null; heatmap intensity = 1; test de regresión añadido |
-| FINDING-T10-NEW-04 | MEDIUM | data-integrity | FIX | DailySummaryUnifiedService + PanelService sin filtro TRAINING | OPEN |
+| FINDING-T10-NEW-04 | MEDIUM | data-integrity | FIX | DailySummaryUnifiedService + PanelService sin filtro TRAINING | ✅ CLOSED 2026-04-17 — `type: { not: 'TRAINING' }` aplicado en `PanelService.getSessionsWithGps`, `PanelService.getVehiclesWithSessions` (nested), `DailySummaryUnifiedService.getDailySummaryUnified`; también cerrado T4-01 (AdvancedKPIService.getSessionsInRange/getAllSessions) en el mismo sprint; test de regresión añadido |
 
 **v14 closures re-verificados:**
 
