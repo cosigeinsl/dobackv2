@@ -17,6 +17,12 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AuthState>(initialState);
   const lastExplicitRefreshRef = useRef<number>(0);
+  // v15 T6-01: dedupe del refresh de inicialización. Antes, cada mount del AuthProvider
+  // disparaba un refresh background aunque un refresh reciente (local storage o
+  // refreshProfile() externo) ya hubiera actualizado el user. Con este ref, si ya hay
+  // un refresh-of-init en curso o se completó <60s atrás, saltamos el post redundante.
+  const initialRefreshInFlightRef = useRef<Promise<unknown> | null>(null);
+  const lastInitRefreshAtRef = useRef<number>(0);
 
   useEffect(() => {
     const initialize = async () => {
@@ -74,24 +80,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isInitialized: true,
           }));
 
-          // Refrescar perfil en segundo plano para tener datos actualizados (viewMode, anonymize, etc.)
-          apiService.post('/api/auth/refresh-profile')
-            .then(profileResponse => {
-              if (profileResponse.success && profileResponse.data) {
-                const userData = profileResponse.data as User;
-                const now = Date.now();
-                if (now - lastExplicitRefreshRef.current < 3000) {
-                  return;
+          // v15 T6-01: antes SWR ingenuo — post refresh-profile en cada mount del Provider
+          // aunque un refresh reciente ya hubiera actualizado el user. Ahora:
+          //   (1) si ya hay un refresh de init en curso, reutilizamos el mismo Promise
+          //   (2) si el último init refresh fue <60s atrás, skip (localStorage ya fresco)
+          //   (3) el guard de 3s de refreshProfile() externo sigue cubriendo el race contra
+          //       componentes que llamen refreshProfile en su mount
+          const nowInit = Date.now();
+          const recentInitRefresh = nowInit - lastInitRefreshAtRef.current < 60_000;
+          const recentExplicitRefresh = nowInit - lastExplicitRefreshRef.current < 3_000;
+          if (!initialRefreshInFlightRef.current && !recentInitRefresh && !recentExplicitRefresh) {
+            initialRefreshInFlightRef.current = apiService.post('/api/auth/refresh-profile')
+              .then(profileResponse => {
+                lastInitRefreshAtRef.current = Date.now();
+                if (profileResponse.success && profileResponse.data) {
+                  const userData = profileResponse.data as User;
+                  if (Date.now() - lastExplicitRefreshRef.current < 3000) {
+                    return;
+                  }
+                  authService['currentUser'] = userData;
+                  localStorage.setItem('auth_user', JSON.stringify(userData));
+                  setState((prev) => ({ ...prev, user: userData }));
+                  logger.info('✅ Perfil actualizado desde backend (organizationId, viewMode, anonymize)');
                 }
-                authService['currentUser'] = userData;
-                localStorage.setItem('auth_user', JSON.stringify(userData));
-                setState((prev) => ({ ...prev, user: userData }));
-                logger.info('✅ Perfil actualizado desde backend (organizationId, viewMode, anonymize)');
-              }
-            })
-            .catch(err => {
-              logger.debug('Refresh perfil al arranque falló (token puede haber expirado)', err);
-            });
+              })
+              .catch(err => {
+                logger.debug('Refresh perfil al arranque falló (token puede haber expirado)', err);
+              })
+              .finally(() => {
+                initialRefreshInFlightRef.current = null;
+              });
+          }
 
           return; // Salir temprano con usuario local válido
         }

@@ -74,12 +74,11 @@
 
 ---
 
-### RISK-09: Zero E2E Playwright tests reales
-**Severity:** LOW (revisado) | **Domain:** operations
-**Finding:** T11-01 v15 — 16/19 Playwright tests fallan por selector incorrecto en login helper.
-**Razón:** La infraestructura E2E existe y los tests están escritos. El bloqueo es un FIX puntual de 1-2h (Login.tsx `type="email"`). Una vez aplicado T11-01, los tests deberían pasar.
-**Condiciones de cierre:** T11-01 aplicado + `npx playwright test` devuelve ≥15 PASS.
-**Condiciones de re-apertura:** Antes de refactorear god components (necesitan regression guard).
+### RISK-09: Zero E2E Playwright tests reales — parcialmente mitigado
+**Severity:** LOW | **Domain:** operations
+**Finding:** T11-01 v15 — 16/19 Playwright tests fallaban por selector del login helper.
+**Estado v15:** T11-01 **aplicado** en commit `530a7bd0` — `Login.tsx` tiene `type="email"` + `data-testid="login-email"` + `autoComplete="email"`. El fix de código está hecho; **falta validar con `npx playwright test --config=playwright.audit.config.ts` + `TEST_ADMIN_PASSWORD` configurado en `.env` para declararlo CLOSED**.
+**Condiciones de cierre:** Correr Playwright con el stack levantado y `TEST_ADMIN_PASSWORD` en `.env` — debe devolver ≥15 PASS de 19.
 **Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
 
 ---
@@ -100,13 +99,11 @@
 
 ---
 
-### RISK-12: Out-of-transaction measurements (training merge)
-**Severity:** MEDIUM | **Domain:** data-integrity
-**Finding:** T4-04 v15 — GPS del merge training insertado fuera de transacción. Confirmado activo en HEAD.
-**Actualización v15:** Este riesgo fue catalogado como ACCEPTED en v14. En v15 se re-abre como FINDING-T4-04 (Sprint 2). Si se cierra T4-04, este riesgo puede retirarse.
-**Razón de mantener en registro:** Hasta que Sprint 2 ejecute T4-04.
-**Condiciones de cierre:** T4-04 aplicado — GPS merge dentro de `$transaction`.
-**Owner:** Antonio Hermoso | **Actualizado:** 2026-04-17
+### RISK-12: Out-of-transaction measurements (training merge) — **CERRADO**
+**Severity:** MEDIUM → **RESOLVED** | **Domain:** data-integrity
+**Finding origen:** T4-04 v15 — GPS del merge training insertado fuera de transacción.
+**Estado actual:** **CERRADO en commit `3a01834d`** — `ProcessorDataPersistence.ts:621-657` envuelve el merge path en `prisma.$transaction({ timeout: 300_000 })`. `createMany` + `executeRaw` de geog ahora ejecutan atómicamente. Si cualquiera falla, rollback.
+**Owner:** Antonio Hermoso | **Cerrado:** 2026-04-17
 
 ---
 
@@ -157,6 +154,18 @@
 
 ---
 
+### RISK-18: EWMA `velocidadPromedio` — fórmula no verificada en producción
+**Severity:** MEDIUM | **Domain:** data-integrity
+**Finding:** T10-NEW-01 v15 — `AdvancedKPICalculationService` usa EWMA (running `/2`) para `velocidadPromedio`. En BD local divergencia vs GPS raw entre 8% y 543% (3 de 5 días con >60%).
+**Razón de mantener como riesgo (no FIX inmediato):** No se sabe si la fórmula es intencional (suavizado deliberado sin documentar) o bug. Tocar la fórmula sin verificar en producción puede romper reports operativos actuales si ya hay consumidores calibrados al EWMA.
+**Acción en curso:** Investigación paralela contra VPS con 10 vehículos × 14 días — output esperado: veredicto INTENCIONAL-DOC / INTENCIONAL-SIN-DOC / BUG + acción concreta.
+**Condiciones de cierre:**
+- Si INTENCIONAL → ADR + comentario inline + test unitario de la fórmula
+- Si BUG → migrar a `AVG(speed)` aritmético + test + nota en changelog
+**Owner:** Antonio Hermoso | **Desde:** 2026-04-17
+
+---
+
 ## Riesgos Retirados en v15
 
 | RISK | Razón de retiro |
@@ -182,14 +191,15 @@
 | RISK-09 | LOW | operations | Active (pendiente T11-01) | v14 (actualizado v15) |
 | RISK-10 | LOW | operations | Active | v14 |
 | RISK-11 | MEDIUM | architecture | Active (INFERENCIA) | v14 |
-| RISK-12 | MEDIUM | data-integrity | Active (pendiente T4-04) | v14 (actualizado v15) |
+| RISK-12 | — | — | **CERRADO** (commit `3a01834d`) | v14 |
 | RISK-13 | — | — | **RETRACTADO** | v14 |
 | RISK-14 | HIGH | data-integrity | Active (reingesta en curso) | v14 |
 | RISK-15 | MEDIUM | architecture | Active | v15 (NEW) |
 | RISK-16 | LOW | operations | Active (ratchet) | v15 (NEW) |
 | RISK-17 | LOW | operations | Active | v15 (NEW) |
+| RISK-18 | MEDIUM | data-integrity | Active (investigación paralela en curso) | v15 (NEW) |
 
-**Total activos: 16 riesgos (1 RETRACTADO, 3 nuevos en v15)**
+**Total activos: 16 riesgos (1 CERRADO en v15, 1 RETRACTADO v14, 4 nuevos en v15)**
 
 ---
 
@@ -197,12 +207,13 @@
 
 | ID | Condición de cierre |
 |----|---------------------|
-| RISK-09 | T11-01 aplicado + `npx playwright test` ≥ 15 PASS |
-| RISK-12 | T4-04 aplicado — GPS merge dentro de `$transaction` |
+| RISK-09 | Código CLOSED — falta validar con Playwright + TEST_ADMIN_PASSWORD configurado (≥15 PASS de 19) |
+| RISK-12 | **CERRADO en commit `3a01834d`** — merge GPS dentro de `$transaction` |
 | RISK-14 | Reingesta completa ambos entornos + diff < 5% sesiones |
 | RISK-15 | Stubs AdminAPI marcados `@deprecated` + ninguna UI activa los consume |
 | RISK-16 | Thresholds en `jest.config.js`: branches ≥ 30, lines ≥ 50 |
 | RISK-17 | Pre-commit hook con `exit 1` cuando tsc falla (condicionado a TS debt < 100 errors) |
+| RISK-18 | Veredicto investigación EWMA (INTENCIONAL-DOC / BUG) + acción aplicada según resultado |
 
 ---
 
