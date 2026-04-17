@@ -279,6 +279,8 @@ export class AdvancedKPIService {
             where: {
                 vehicleId,
                 organizationId,
+                // v15 T4-01: excluir TRAINING para no contaminar KPIs operativos.
+                type: { not: 'TRAINING' },
                 startTime: { gte: startOfRange, lte: endOfRange }
             },
             select: { id: true, startTime: true, endTime: true }
@@ -293,7 +295,8 @@ export class AdvancedKPIService {
      */
     private async getAllSessions(vehicleId: string, organizationId: string) {
         const sessions = await prisma.session.findMany({
-            where: { vehicleId, organizationId },
+            // v15 T4-01: excluir TRAINING para no contaminar KPIs operativos all-time.
+            where: { vehicleId, organizationId, type: { not: 'TRAINING' } },
             select: { id: true, startTime: true, endTime: true },
             orderBy: { startTime: 'asc' }
         });

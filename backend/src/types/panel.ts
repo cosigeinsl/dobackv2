@@ -3,9 +3,11 @@
 export interface KPIData {
     vehiclesActive: number;
     km: number;
-    timeInYard: number;
-    timeOutYard: number;
-    timeInWorkshop: number;
+    // v15 FINDING-V15-MATHRANDOM: time* son `null` mientras la lógica de geocerca operativa
+    // no esté implementada. Antes eran Math.random() servido al frontend como si fuera real.
+    timeInYard: number | null;
+    timeOutYard: number | null;
+    timeInWorkshop: number | null;
     speeding: {
         count: number;
         topVehicles: Array<{

@@ -930,40 +930,16 @@ export class StabilityController {
             }, {})
         };
 
-        // Generar PDF mock (en producción se usaría una librería como puppeteer)
-        const pdfContent = `
-            REPORTE DE PUNTOS NEGROS
-            =========================
-            
-            Período: ${timeRange}
-            Vehículo: ${vehicleId || 'Todos'}
-            Tipo de Evento: ${eventType || 'Todos'}
-            
-            ESTADÍSTICAS:
-            - Total de Eventos: ${stats.totalEvents}
-            - Eventos Críticos: ${stats.criticalEvents}
-            - Eventos Graves: ${stats.highEvents}
-            - Eventos Moderados: ${stats.mediumEvents}
-            - Eventos Leves: ${stats.lowEvents}
-            
-            ZONA MÁS CONFLICTIVA:
-            ${heatmapPoints.length > 0 ?
-                `Calle Serrano (Madrid) con ${Math.max(...Object.values(stats.eventsByType) as number[])} incidencias en el período seleccionado` :
-                'No se encontraron eventos en el período seleccionado'
-            }
-            
-            LISTA DE EVENTOS CRÍTICOS POR CATEGORÍA:
-            ${Object.entries(stats.eventsByType).map(([type, count]) => `- ${type}: ${count} eventos`).join('\n')}
-            
-            Generado el: ${new Date().toLocaleString()}
-        `;
-
-        // Simular PDF
-        const pdfBuffer = Buffer.from(pdfContent, 'utf8');
-
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="puntos-negros-${new Date().toISOString().split('T')[0]}.pdf"`);
-        res.send(pdfBuffer);
+        // v15 T2-12: antes devolvía texto plano con Content-Type application/pdf, archivo
+        // corrupto para el usuario. El PDF real de puntos negros debe delegarse al
+        // PDFEngineController (ya existe infraestructura Puppeteer). Hasta entonces 501.
+        return res.status(501).json({
+            success: false,
+            error: 'Not implemented',
+            message: 'Heatmap PDF export not yet wired to PDFEngineController — endpoint retired in v15 to stop serving corrupt files. Use executive KPI PDF endpoint or request implementation.',
+            stats,
+            implemented: false
+        });
 
     });
 

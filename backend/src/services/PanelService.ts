@@ -6,8 +6,10 @@ export class PanelService {
     }
 
     async getSessionsWithGps(where: Record<string, unknown>) {
+        // v15 FINDING-V15-PANEL-TRAINING: excluir sesiones TRAINING del panel operativo.
+        // Antes contaminaban km, GPS points y métricas agregadas del panel.
         return prisma.session.findMany({
-            where,
+            where: { ...where, type: { not: 'TRAINING' } },
             include: { GpsMeasurement: true }
         });
     }

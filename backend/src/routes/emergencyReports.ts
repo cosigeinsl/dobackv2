@@ -16,6 +16,18 @@ const router = Router();
 router.use(authenticate);
 router.use(requireOrg);
 
+// v15 T4-02 / FINDING-V15-MATHRANDOM: el comentario del header decía "todos retornan 501"
+// desde v7.0, pero los handlers seguían sirviendo Math.random() en prod. Este middleware
+// hace efectivo el 501 hasta que el service se reimplemente con Prisma real.
+router.use((_req, res) => {
+    return res.status(501).json({
+        success: false,
+        error: 'Not implemented',
+        message: 'Emergency reports endpoints are disabled — the underlying service returns synthetic data. Reimplementation pending.',
+        implemented: false
+    });
+});
+
 /**
  * GET /api/emergency-reports
  * Obtiene todos los reportes generados

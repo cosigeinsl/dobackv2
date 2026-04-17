@@ -76,8 +76,10 @@ export async function getDailySummaryUnified(
 ): Promise<DailySummaryUnifiedResult> {
     const { orgId, from, to, vehicleId, vehicleIds, sessionIds: paramSessionIds } = params;
 
+    // v15 FINDING-V15-PANEL-TRAINING: excluir TRAINING del panel/visor/daily-summary.
     const where: Record<string, unknown> = {
-        organizationId: orgId
+        organizationId: orgId,
+        type: { not: 'TRAINING' }
     };
 
     if (vehicleId) {
