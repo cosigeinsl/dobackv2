@@ -174,26 +174,6 @@ export class AdvancedKPICalculationService {
     }
 
     /**
-     * Obtiene KPIs almacenados para un vehículo en una fecha
-     */
-    async getStoredKPIs(vehicleId: string, date: Date): Promise<AdvancedKPIData | null> {
-        try {
-            const kpi = await this.prisma.advancedVehicleKPI.findFirst({
-                where: { vehicleId, date, organizationId: this.organizationId }
-            });
-
-            if (!kpi) {
-                return null;
-            }
-
-            return this.mapToKPIData(kpi);
-        } catch (error) {
-            logger.error(`[AdvancedKPI] Error obteniendo KPIs almacenados:`, error);
-            throw error;
-        }
-    }
-
-    /**
      * Obtiene KPIs para múltiples vehículos en un rango de fechas
      */
     async getMultipleVehiclesKPIs(vehicleIds: string[], startDate: Date, endDate: Date, organizationId: string): Promise<AdvancedKPIData[]> {
