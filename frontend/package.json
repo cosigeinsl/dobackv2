@@ -100,7 +100,7 @@
     "autoprefixer": "^10.4.27",
     "baseline-browser-mapping": "^2.10.18",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "i18next-parser": "^9.3.0",
     "jsdom": "^29.0.1",
     "postcss": "^8.5.9",
