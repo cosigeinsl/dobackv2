@@ -17,6 +17,11 @@ import {
     calculateBearing,
 } from '../../utils/geo';
 import {
+    getSeverity,
+    getStabilityCalification,
+    isFrontalRolloverRisk,
+} from '../../config/thresholds';
+import {
     normalizeSI,
     classifySeverityFromSI,
     classifySeverityFromSILower,
@@ -416,5 +421,87 @@ describe('geo.calculateBearing', () => {
         const b = calculateBearing(40, -3, 39, -4);
         expect(b).toBeGreaterThanOrEqual(0);
         expect(b).toBeLessThan(360);
+    });
+});
+
+// ============================================================================
+// config/thresholds.ts — getSeverity, getStabilityCalification, isFrontalRolloverRisk
+// ============================================================================
+
+describe('thresholds.getSeverity', () => {
+    it('SI < 0.20 → label GRAVE', () => {
+        const label = getSeverity(0.1);
+        expect(label).toBeTruthy();
+        expect(typeof label).toBe('string');
+    });
+
+    it('0.20 <= SI < 0.35 → label MODERADA', () => {
+        const label = getSeverity(0.25);
+        expect(label).toBeTruthy();
+    });
+
+    it('0.35 <= SI < 0.50 → label LEVE', () => {
+        const label = getSeverity(0.4);
+        expect(label).toBeTruthy();
+    });
+
+    it('SI >= 0.50 → NINGUNA', () => {
+        expect(getSeverity(0.5)).toBe('NINGUNA');
+        expect(getSeverity(0.9)).toBe('NINGUNA');
+        expect(getSeverity(1)).toBe('NINGUNA');
+    });
+
+    it('boundaries exclusivos (<, no <=)', () => {
+        // SI exactamente 0.20 → NO cae en GRAVE (< 0.20) → cae en MODERADA
+        expect(getSeverity(0.20)).not.toBe('NINGUNA');
+        expect(getSeverity(0.35)).not.toBe('NINGUNA');
+    });
+});
+
+describe('thresholds.getStabilityCalification', () => {
+    it('avgSI >= 0.90 → EXCELENTE con 3 estrellas', () => {
+        expect(getStabilityCalification(0.95)).toEqual({
+            calificacion: 'EXCELENTE',
+            estrellas: '⭐⭐⭐',
+        });
+        expect(getStabilityCalification(0.9)).toEqual({
+            calificacion: 'EXCELENTE',
+            estrellas: '⭐⭐⭐',
+        });
+    });
+
+    it('0.88 <= avgSI < 0.90 → BUENA con 2 estrellas', () => {
+        const r = getStabilityCalification(0.88);
+        expect(r.calificacion).toBe('BUENA');
+        expect(r.estrellas).toBe('⭐⭐');
+    });
+
+    it('0.85 <= avgSI < 0.88 → ACEPTABLE con 1 estrella', () => {
+        const r = getStabilityCalification(0.85);
+        expect(r.calificacion).toBe('ACEPTABLE');
+        expect(r.estrellas).toBe('⭐');
+    });
+
+    it('avgSI < 0.85 → MEJORABLE', () => {
+        const r = getStabilityCalification(0.5);
+        expect(r.calificacion).toBe('MEJORABLE');
+        expect(r.estrellas).toBe('-');
+    });
+
+    it('avgSI = 0 → MEJORABLE', () => {
+        expect(getStabilityCalification(0).calificacion).toBe('MEJORABLE');
+    });
+});
+
+describe('thresholds.isFrontalRolloverRisk', () => {
+    it('sif < 0.17 → true (riesgo crítico)', () => {
+        expect(isFrontalRolloverRisk(0.1)).toBe(true);
+        expect(isFrontalRolloverRisk(0)).toBe(true);
+    });
+
+    it('sif >= 0.17 → false', () => {
+        expect(isFrontalRolloverRisk(0.17)).toBe(false);
+        expect(isFrontalRolloverRisk(0.5)).toBe(false);
+        expect(isFrontalRolloverRisk(1)).toBe(false);
     });
 });

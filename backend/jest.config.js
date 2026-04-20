@@ -61,16 +61,15 @@ module.exports = {
     //   - gpsQuality.ts: 5.55% → 100%
     //   - severity.ts: 19.81% → 94.33%
     //   - geo.ts: 53.65% → 97.56% (+ branches 0% → 75%)
-    //   - Global: branches 17.99 → 21.65, functions 40.42 → 44.02,
-    //     lines 36.47 → 38.74, statements 33.99 → 36.63.
-    //   - Tests: 90 → 157 (+67).
+    //   - thresholds.ts: 46.42% → 100%
+    //   - Global: branches 17.99 → 21.86, functions 40.42 → 44.51,
+    //     lines 36.47 → 39.11, statements 33.99 → 36.96.
+    //   - Tests: 90 → 169 (+79).
     //
     // Thresholds subidos al piso actual (margen ≤1pp). Ratchet activo.
-    // TICKET T-COV-01 sigue abierto: próximos targets thresholds.ts
-    // (46% stmts / 0% branches), servicios de alto impacto sin tests.
-    // Recuperado ~65% del target v14 (40/60).
+    // TICKET T-COV-01 sigue abierto. Recuperado ~65% del target v14 (40/60).
     coverageThreshold: {
-        global: { branches: 21, functions: 43, lines: 38, statements: 36 }
+        global: { branches: 21, functions: 44, lines: 38, statements: 36 }
     },
     coveragePathIgnorePatterns: [
         '/node_modules/',
