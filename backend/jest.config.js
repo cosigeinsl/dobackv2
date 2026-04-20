@@ -56,17 +56,20 @@ module.exports = {
     // exemption sets sin tests paralelos. Medido CI run 24656696269:
     //   branches 18.06 / functions 40.42 / lines 36.47 / statements 33.99
     //
-    // T-COV-01 Sprint 3 progreso parcial (2026-04-20):
-    //   - PanelService.ts: 60% → 100% stmts/branches/funcs/lines
-    //   - Dependabot updates (helmet 8, jest types 30, etc.) bajaron branches
-    //     global 18.06 → 17.99 al instrumentar código nuevo no cubierto.
-    //   - Piso ajustado a 17 (en rango 17-18). Statement/line/function subieron
-    //     por PanelService coverage; mantenemos los thresholds existentes.
+    // T-COV-01 Sprint 3 progreso (2026-04-20):
+    //   - PanelService.ts: 60% → 100%
+    //   - gpsQuality.ts: 5.55% → 100%
+    //   - severity.ts: 19.81% → 94.33%
+    //   - Global branches 17.99 → 21.55, functions 40.42 → 43.37,
+    //     lines 36.47 → 38.32, statements 33.99 → 36.22.
+    //   - Tests: 90 → 141 (+51).
     //
-    // Ratchet activo. TICKET T-COV-01 abierto: seguir subiendo coverage
-    // (severity.ts, geo.ts, kpiCalculator, etc.) hasta recuperar target v14 (40/60).
+    // Thresholds subidos al piso actual (margen ≤1pp). Ratchet activo.
+    // TICKET T-COV-01 sigue abierto: próximos targets geo.ts (0% branches),
+    // thresholds.ts (0% branches), servicios de alto impacto.
+    // Recuperado ~60% del target v14 (40/60).
     coverageThreshold: {
-        global: { branches: 17, functions: 40, lines: 36, statements: 33 }
+        global: { branches: 20, functions: 42, lines: 37, statements: 35 }
     },
     coveragePathIgnorePatterns: [
         '/node_modules/',
