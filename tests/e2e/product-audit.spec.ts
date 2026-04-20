@@ -25,12 +25,25 @@ const ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || '';
 
 // ─── Helper: Login ────────────────────────────────────────────────
 
+/**
+ * Con globalSetup + storageState en playwright.audit.config.ts, la sesión ya
+ * viene autenticada. `login()` se mantiene por compatibilidad: navega al
+ * dashboard y si por alguna razón no hay sesión (auth.json ausente), hace
+ * login inline como fallback.
+ */
 async function login(page: Page) {
-    await page.goto(`${BASE_URL}/login`);
-    await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
-    await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
-    await page.click('button[type="submit"]');
-    await page.waitForURL(/\/(inicio|dashboard|admin)/, { timeout: 15000 });
+    await page.goto(`${BASE_URL}/inicio`);
+    try {
+        await page.waitForURL(/\/(inicio|dashboard|admin)/, { timeout: 5000 });
+        return; // ya autenticado vía storageState
+    } catch {
+        // fallback: login inline
+        await page.goto(`${BASE_URL}/login`);
+        await page.fill('input[type="email"], input[name="email"]', ADMIN_EMAIL);
+        await page.fill('input[type="password"], input[name="password"]', ADMIN_PASSWORD);
+        await page.click('button[type="submit"]');
+        await page.waitForURL(/\/(inicio|dashboard|admin)/, { timeout: 15000 });
+    }
 }
 
 // ─── 1. RESPONSIVE LAYOUT ────────────────────────────────────────

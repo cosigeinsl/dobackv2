@@ -18,8 +18,12 @@ export default defineConfig({
         ['html', { outputFolder: 'tests/e2e/audit-report' }],
         ['list']
     ],
+    // Login una vez en globalSetup → auth.json → tests reusan sesión.
+    // Evita disparar rate limit de /api/* cuando muchos tests corren en serie.
+    globalSetup: require.resolve('./tests/e2e/global-setup'),
     use: {
         baseURL: process.env.FRONTEND_URL || 'http://localhost:5174',
+        storageState: 'tests/e2e/auth.json',
         trace: 'retain-on-failure',
         screenshot: 'on',
         video: 'retain-on-failure',

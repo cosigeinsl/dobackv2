@@ -232,3 +232,4 @@ _SISTEMA_VERIFICACION_COMPLETO.txt
 _TODO_ESTA_LISTO_SOLO_FALTA_INICIAR.md
 CWINDOWSsystem32cmd.exe .txt
 *.pdf
+tests/e2e/auth.json
