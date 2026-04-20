@@ -107,10 +107,60 @@ interface Inconsistency {
     affectedSample: string[];
 }
 
+interface Episode {
+    startTime: string;
+    endTime: string;
+    durationMs: number;
+    sampleCount: number;
+    peak: {
+        timestamp: string;
+        si: number;
+        sif: number | null;
+        severity: string;
+        ax: number; ay: number;
+        gx: number; gy: number; gz: number;
+        roll: number; pitch: number;
+    };
+    tipos: string[];
+    isLikelySensorArtifact: boolean;
+}
+
+interface ImpossibleSpeed {
+    timestamp: string;
+    speed: number;
+    lat: number;
+    lon: number;
+}
+
+interface HealthScore {
+    score: number;
+    grade: 'A' | 'B' | 'C' | 'D' | 'F';
+    reasons: string[];
+}
+
+interface RawHeader {
+    lineNumber: number;
+    raw: string;
+    datetime: string | null;
+    device: string | null;
+    sessionNum: number | null;
+}
+
+interface HeadersResponse {
+    success: boolean;
+    vehicle: { id: string; identifier: string; name: string };
+    date: string;
+    headers: Record<FileType, {
+        files: Array<{ name: string; headers: RawHeader[] }>;
+        totalHeaders: number;
+    }>;
+}
+
 interface AnalyzeResponse {
     success: boolean;
     vehicle: { id: string; identifier: string; name: string };
     date: string;
+    healthScore: HealthScore;
     raw: {
         stability: Record<string, unknown>;
         gps: Record<string, unknown>;
@@ -118,10 +168,15 @@ interface AnalyzeResponse {
     };
     processed: {
         sessions: Array<{ id: string; startTime: string; endTime: string | null; durationSec: number | null }>;
-        events: BDEvent[];
+        events: Array<BDEvent & { typesList?: string[] }>;
         eventsTotal: number;
+        emptyCompletedJobs: Array<{ file: string; completedAt: string | null }>;
     };
     suspectPoints: SuspectPoint[];
+    episodios: Episode[];
+    episodiosTotal: number;
+    sensorArtifacts: Episode[];
+    impossibleSpeeds: { count: number; sample: ImpossibleSpeed[] };
     diff: {
         rawSuspectPointsCount: number;
         bdEventsCount: number;
@@ -165,6 +220,7 @@ const ForensicValidator: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [listData, setListData] = useState<ListResponse | null>(null);
     const [analyzeData, setAnalyzeData] = useState<AnalyzeResponse | null>(null);
+    const [headersData, setHeadersData] = useState<HeadersResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const [rawTab, setRawTab] = useState<FileType>('ESTABILIDAD');
@@ -182,15 +238,18 @@ const ForensicValidator: React.FC = () => {
         setError(null);
         setListData(null);
         setAnalyzeData(null);
+        setHeadersData(null);
         setRawData(null);
         setRawOffset(0);
         try {
-            const [listRes, analyzeRes] = await Promise.all([
+            const [listRes, analyzeRes, headersRes] = await Promise.all([
                 apiService.get(`${FORENSICS_ENDPOINTS.LIST}?vehicleId=${vehicleId}&date=${date}`),
                 apiService.get(`${FORENSICS_ENDPOINTS.ANALYZE}?vehicleId=${vehicleId}&date=${date}&topSuspects=50`),
+                apiService.get(`${FORENSICS_ENDPOINTS.HEADERS}?vehicleId=${vehicleId}&date=${date}`),
             ]);
             setListData(listRes as ListResponse);
             setAnalyzeData(analyzeRes as AnalyzeResponse);
+            setHeadersData(headersRes as HeadersResponse);
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'Error analizando';
             setError(msg);
@@ -309,46 +368,101 @@ const ForensicValidator: React.FC = () => {
 
             {analyzeData && (
                 <>
-                    {/* Summary bar */}
+                    {/* Health score + summary */}
                     <Paper sx={{ p: 2, mb: 2 }}>
-                        <Grid container spacing={2} alignItems="center">
-                            <Grid size={{ xs: 12, md: 8 }}>
-                                <Typography variant="subtitle1">
+                        <Grid container spacing={2} alignItems="stretch">
+                            <Grid size={{ xs: 12, md: 3 }}>
+                                <Box sx={{
+                                    textAlign: 'center',
+                                    p: 2,
+                                    borderRadius: 2,
+                                    bgcolor: analyzeData.healthScore.score >= 75 ? 'success.lighter'
+                                        : analyzeData.healthScore.score >= 50 ? 'warning.lighter'
+                                        : 'error.lighter',
+                                    height: '100%',
+                                }}>
+                                    <Typography variant="overline" color="text.secondary">Health score</Typography>
+                                    <Typography variant="h2" sx={{ fontWeight: 'bold', lineHeight: 1 }}>
+                                        {analyzeData.healthScore.score}
+                                    </Typography>
+                                    <Chip
+                                        label={`Grade ${analyzeData.healthScore.grade}`}
+                                        color={analyzeData.healthScore.grade === 'A' ? 'success' : analyzeData.healthScore.grade === 'B' ? 'success' : analyzeData.healthScore.grade === 'C' ? 'warning' : 'error'}
+                                        sx={{ mt: 1, fontWeight: 'bold' }}
+                                    />
+                                </Box>
+                            </Grid>
+                            <Grid size={{ xs: 12, md: 9 }}>
+                                <Typography variant="h6">
                                     <FolderIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
                                     {analyzeData.vehicle.name} <small>({analyzeData.vehicle.identifier})</small> — {analyzeData.date}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
                                     Organización en disco: {listData?.orgFolder ?? '—'}
                                 </Typography>
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 4 }} sx={{ textAlign: 'right' }}>
-                                <Button startIcon={<DownloadIcon />} onClick={downloadReport} size="small" variant="outlined">
-                                    Descargar JSON
-                                </Button>
+                                {analyzeData.healthScore.reasons.length > 0 ? (
+                                    <Alert severity={analyzeData.healthScore.score >= 60 ? 'warning' : 'error'} sx={{ mt: 1 }}>
+                                        <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Síntomas detectados</Typography>
+                                        <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                                            {analyzeData.healthScore.reasons.map((r, i) => (
+                                                <li key={i}><Typography variant="body2">{r}</Typography></li>
+                                            ))}
+                                        </Box>
+                                    </Alert>
+                                ) : (
+                                    <Alert severity="success" sx={{ mt: 1 }}>
+                                        Sin síntomas: el cruce raw vs BD no detectó anomalías para este día.
+                                    </Alert>
+                                )}
+                                <Box sx={{ mt: 1, textAlign: 'right' }}>
+                                    <Button startIcon={<DownloadIcon />} onClick={downloadReport} size="small" variant="outlined">
+                                        Descargar JSON
+                                    </Button>
+                                </Box>
                             </Grid>
                         </Grid>
                     </Paper>
 
-                    {/* Files + stats cards */}
+                    {/* Files + headers cards */}
                     <Grid container spacing={2} sx={{ mb: 2 }}>
                         {listData && (['GPS', 'ESTABILIDAD', 'ROTATIVO', 'CAN'] as FileType[]).map(t => {
                             const f = listData.files[t];
+                            const h = headersData?.headers[t];
                             return (
                                 <Grid size={{ xs: 12, sm: 6, md: 3 }} key={t}>
-                                    <Card variant="outlined">
+                                    <Card variant="outlined" sx={{ height: '100%' }}>
                                         <CardContent>
                                             <Typography variant="overline">{t}</Typography>
                                             {f.exists ? (
                                                 <>
                                                     <Typography variant="h5">{f.totalLines.toLocaleString()}</Typography>
-                                                    <Typography variant="caption" color="text.secondary">líneas · {bytesToHuman(f.totalBytes)}</Typography>
-                                                    <Box sx={{ mt: 1 }}>
-                                                        {f.files.map(fi => (
-                                                            <Typography key={fi.name} variant="caption" display="block" sx={{ fontFamily: 'monospace' }}>
-                                                                {fi.name}
-                                                            </Typography>
-                                                        ))}
-                                                    </Box>
+                                                    <Typography variant="caption" color="text.secondary" display="block">líneas · {bytesToHuman(f.totalBytes)}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" display="block">
+                                                        Cabeceras raw: <b>{h?.totalHeaders ?? '?'}</b>
+                                                        {typeof h?.totalHeaders === 'number' && h.totalHeaders > 0 && (
+                                                            <Chip label={`${h.totalHeaders} sesión(es) raw`} size="small" color="info" sx={{ ml: 0.5 }} />
+                                                        )}
+                                                    </Typography>
+                                                    <Divider sx={{ my: 1 }} />
+                                                    {f.files.map(fi => {
+                                                        const fh = h?.files.find(x => x.name === fi.name);
+                                                        return (
+                                                            <Box key={fi.name} sx={{ mb: 1 }}>
+                                                                <Typography variant="caption" display="block" sx={{ fontFamily: 'monospace', fontWeight: 'bold' }}>
+                                                                    {fi.name}
+                                                                </Typography>
+                                                                {fh && fh.headers.length > 0 ? (
+                                                                    fh.headers.map((hd, i) => (
+                                                                        <Typography key={i} variant="caption" display="block" sx={{ fontFamily: 'monospace', fontSize: 10, color: 'text.secondary', pl: 1 }}>
+                                                                            L{hd.lineNumber}: {hd.datetime ? hd.datetime.substring(0, 19).replace('T', ' ') : '?'} {hd.device ? `· ${hd.device}` : ''} {typeof hd.sessionNum === 'number' ? `· Sesión ${hd.sessionNum}` : ''}
+                                                                        </Typography>
+                                                                    ))
+                                                                ) : (
+                                                                    <Typography variant="caption" color="text.secondary" sx={{ pl: 1, fontSize: 10 }}>sin cabeceras detectables</Typography>
+                                                                )}
+                                                            </Box>
+                                                        );
+                                                    })}
                                                 </>
                                             ) : (
                                                 <Typography color="text.secondary">— sin archivo —</Typography>
@@ -359,6 +473,63 @@ const ForensicValidator: React.FC = () => {
                             );
                         })}
                     </Grid>
+
+                    {/* Síntomas de pipeline y datos */}
+                    {(analyzeData.processed.emptyCompletedJobs.length > 0 ||
+                      analyzeData.sensorArtifacts.length > 0 ||
+                      analyzeData.impossibleSpeeds.count > 0) && (
+                        <Grid container spacing={2} sx={{ mb: 2 }}>
+                            {analyzeData.processed.emptyCompletedJobs.length > 0 && (
+                                <Grid size={{ xs: 12, md: 4 }}>
+                                    <Alert severity="error" icon={<ErrorOutlineIcon />}>
+                                        <Typography variant="subtitle2">
+                                            {analyzeData.processed.emptyCompletedJobs.length} archivo(s) completaron sin crear sesiones
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">El pipeline los aceptó pero SessionDetector no produjo sesiones. Indicador de bug adicional.</Typography>
+                                        <Box sx={{ mt: 1 }}>
+                                            {analyzeData.processed.emptyCompletedJobs.slice(0, 5).map((j, i) => (
+                                                <Typography key={i} variant="caption" display="block" sx={{ fontFamily: 'monospace', fontSize: 10 }}>{j.file}</Typography>
+                                            ))}
+                                        </Box>
+                                    </Alert>
+                                </Grid>
+                            )}
+                            {analyzeData.sensorArtifacts.length > 0 && (
+                                <Grid size={{ xs: 12, md: 4 }}>
+                                    <Alert severity="warning" icon={<WarningIcon />}>
+                                        <Typography variant="subtitle2">
+                                            {analyzeData.sensorArtifacts.length} episodio(s) compatibles con artefacto de sensor (INCONS-08)
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">Clusters &lt;1s con extremos físicos — probable arranque/golpe del dispositivo, no evento real.</Typography>
+                                        <Box sx={{ mt: 1 }}>
+                                            {analyzeData.sensorArtifacts.slice(0, 3).map((a, i) => (
+                                                <Typography key={i} variant="caption" display="block" sx={{ fontFamily: 'monospace', fontSize: 10 }}>
+                                                    {a.peak.timestamp.substring(11, 19)} · {a.durationMs}ms · {a.sampleCount} muestras · roll {a.peak.roll}° pitch {a.peak.pitch}°
+                                                </Typography>
+                                            ))}
+                                        </Box>
+                                    </Alert>
+                                </Grid>
+                            )}
+                            {analyzeData.impossibleSpeeds.count > 0 && (
+                                <Grid size={{ xs: 12, md: 4 }}>
+                                    <Alert severity="error" icon={<WarningIcon />}>
+                                        <Typography variant="subtitle2">
+                                            {analyzeData.impossibleSpeeds.count} lectura(s) GPS &gt; 150 km/h (INCONS-09)
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">Velocidad imposible en camión de bomberos — dato corrupto del GPS.</Typography>
+                                        <Box sx={{ mt: 1 }}>
+                                            {analyzeData.impossibleSpeeds.sample.slice(0, 3).map((s, i) => (
+                                                <Typography key={i} variant="caption" display="block" sx={{ fontFamily: 'monospace', fontSize: 10 }}>
+                                                    {s.timestamp.substring(11, 19)} · <b>{s.speed} km/h</b>
+                                                </Typography>
+                                            ))}
+                                        </Box>
+                                    </Alert>
+                                </Grid>
+                            )}
+                        </Grid>
+                    )}
 
                     {/* Counts by severity (raw) + BD sessions/events */}
                     <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -533,13 +704,13 @@ const ForensicValidator: React.FC = () => {
                         </Grid>
                         <Grid size={{ xs: 12, md: 6 }}>
                             <Paper sx={{ p: 2 }}>
-                                <Typography variant="h6" gutterBottom>Eventos BD</Typography>
+                                <Typography variant="h6" gutterBottom>Eventos BD ({analyzeData.processed.eventsTotal} totales)</Typography>
                                 <TableContainer sx={{ maxHeight: 400 }}>
                                     <Table size="small" stickyHeader>
                                         <TableHead>
                                             <TableRow>
                                                 <TableCell>timestamp</TableCell>
-                                                <TableCell>type</TableCell>
+                                                <TableCell>tipos</TableCell>
                                                 <TableCell>sev</TableCell>
                                                 <TableCell align="right">SI</TableCell>
                                                 <TableCell align="right">SIF</TableCell>
@@ -549,10 +720,16 @@ const ForensicValidator: React.FC = () => {
                                             {analyzeData.processed.events.map(e => (
                                                 <TableRow key={e.id}>
                                                     <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{e.timestamp.substring(11, 19)}</TableCell>
-                                                    <TableCell sx={{ fontSize: 11 }}>{e.type}</TableCell>
+                                                    <TableCell>
+                                                        <Box sx={{ display: 'flex', gap: 0.3, flexWrap: 'wrap' }}>
+                                                            {(e.typesList && e.typesList.length > 0 ? e.typesList : [e.type]).map((t, i) => (
+                                                                <Chip key={i} label={t} size="small" sx={{ fontSize: 9, height: 18 }} />
+                                                            ))}
+                                                        </Box>
+                                                    </TableCell>
                                                     <TableCell><Chip label={e.severity ?? '—'} size="small" color={severityColor(e.severity)} /></TableCell>
                                                     <TableCell align="right">{e.si ?? '—'}</TableCell>
-                                                    <TableCell align="right">{e.sif ?? '—'}</TableCell>
+                                                    <TableCell align="right">{typeof e.sif === 'number' ? e.sif.toFixed(3) : '—'}</TableCell>
                                                 </TableRow>
                                             ))}
                                             {analyzeData.processed.events.length === 0 && (
@@ -564,6 +741,59 @@ const ForensicValidator: React.FC = () => {
                             </Paper>
                         </Grid>
                     </Grid>
+
+                    {/* Episodios agrupados */}
+                    <Paper sx={{ p: 2, mb: 2 }}>
+                        <Typography variant="h6" gutterBottom>
+                            Episodios del raw ({analyzeData.episodiosTotal} detectados)
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                            Agrupaciones consecutivas de muestras con SI&lt;0.50. Cada episodio representa una maniobra continua,
+                            clasificada con los mismos umbrales del EventDetector real. Los marcados en ámbar son probables
+                            artefactos del sensor (INCONS-08).
+                        </Typography>
+                        <TableContainer sx={{ maxHeight: 400 }}>
+                            <Table size="small" stickyHeader>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell>inicio</TableCell>
+                                        <TableCell align="right">ms</TableCell>
+                                        <TableCell align="right">n</TableCell>
+                                        <TableCell align="right">SI pico</TableCell>
+                                        <TableCell align="right">SIF</TableCell>
+                                        <TableCell>tipos reconstruidos</TableCell>
+                                        <TableCell align="right">roll°</TableCell>
+                                        <TableCell align="right">pitch°</TableCell>
+                                        <TableCell>flag</TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {analyzeData.episodios.map((ep, i) => (
+                                        <TableRow key={i} sx={ep.isLikelySensorArtifact ? { bgcolor: 'warning.lighter' } : undefined}>
+                                            <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{ep.startTime.substring(11, 23)}</TableCell>
+                                            <TableCell align="right">{ep.durationMs}</TableCell>
+                                            <TableCell align="right">{ep.sampleCount}</TableCell>
+                                            <TableCell align="right"><Chip label={ep.peak.si} size="small" color={severityColor(ep.peak.severity)} /></TableCell>
+                                            <TableCell align="right">{ep.peak.sif ?? '—'}</TableCell>
+                                            <TableCell>
+                                                <Box sx={{ display: 'flex', gap: 0.3, flexWrap: 'wrap' }}>
+                                                    {ep.tipos.map((t, j) => (
+                                                        <Chip key={j} label={t} size="small" sx={{ fontSize: 9, height: 18 }} />
+                                                    ))}
+                                                </Box>
+                                            </TableCell>
+                                            <TableCell align="right">{ep.peak.roll}</TableCell>
+                                            <TableCell align="right">{ep.peak.pitch}</TableCell>
+                                            <TableCell>{ep.isLikelySensorArtifact && <Chip label="sensor?" size="small" color="warning" />}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {analyzeData.episodios.length === 0 && (
+                                        <TableRow><TableCell colSpan={9}>Sin episodios — todas las muestras con SI ≥ 0.50</TableCell></TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
+                    </Paper>
 
                     {/* Raw viewer */}
                     <Paper sx={{ p: 2, mb: 2 }}>
