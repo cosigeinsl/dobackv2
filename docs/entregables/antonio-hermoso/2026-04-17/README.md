@@ -31,5 +31,5 @@ No exigidos por la norma; se incluyen por trazabilidad del trabajo de la semana:
 ## Gestión según norma (§3)
 
 - [x] Organizado y accesible — ruta del trabajador creada en el repo.
-- [ ] Registrado y actualizado en Trello — pendiente sincronizar tarjetas **Entregables Diarios** y **Entregables Semanales**.
-- [ ] Subido a carpeta compartida externa (si existe además del repo) — pendiente confirmar con dirección si hay Drive/Dropbox además de Git.
+- [x] Registrado y actualizado en Trello — tarjetas **Entregables Diarios (E1)** y **Entregables Semanales (E2)** creadas 2026-04-20 en lista "En curso"; el E2 W16 queda registrado como comentario fechado 2026-04-17 con enlace al informe semanal.
+- [N/A] Carpeta compartida externa — confirmado con dirección: no existe Drive/Dropbox asignado; el repositorio es la fuente de verdad única.

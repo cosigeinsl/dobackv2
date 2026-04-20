@@ -12,8 +12,8 @@ Paquete generado con la skill `dobacksoft-entregables` siguiendo la
 ## Gestión según norma (§3)
 
 - [x] Organizado y accesible — ruta del trabajador creada en el repo.
-- [ ] Registrado y actualizado en Trello — pendiente sincronizar tarjeta **Entregables Diarios**.
-- [ ] Subido a carpeta compartida externa (si existe además del repo) — pendiente confirmar con dirección si hay Drive/Dropbox además de Git.
+- [x] Registrado y actualizado en Trello — tarjeta **Entregables Diarios (E1) - Antonio Hermoso** en lista "En curso" con comentario fechado 2026-04-20 que enlaza al archivo y resume el estado de flota.
+- [N/A] Carpeta compartida externa — confirmado con dirección: no existe Drive/Dropbox asignado; el repositorio es la fuente de verdad única.
 
 ## Evidencia recopilada hoy (para trazabilidad §6)
 
