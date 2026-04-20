@@ -10,6 +10,13 @@ import {
     GpsQualityLevel,
 } from '../../utils/gpsQuality';
 import {
+    haversineDistance,
+    calculateDistance,
+    haversineDistanceKm,
+    calculateSpeed,
+    calculateBearing,
+} from '../../utils/geo';
+import {
     normalizeSI,
     classifySeverityFromSI,
     classifySeverityFromSILower,
@@ -302,5 +309,112 @@ describe('severity.normalizeSeverityToEnum', () => {
 
     it('desconocido → LEVE (con warn logueado)', () => {
         expect(normalizeSeverityToEnum('unknown')).toBe(Severity.LEVE);
+    });
+});
+
+// ============================================================================
+// geo.ts — Haversine, bearing, speed (puras, sin deps externas)
+// ============================================================================
+
+describe('geo.haversineDistance', () => {
+    it('mismo punto → 0 metros', () => {
+        expect(haversineDistance(40.4168, -3.7038, 40.4168, -3.7038)).toBe(0);
+    });
+
+    it('Madrid centro a ~30m (Sol a Mayor)', () => {
+        // Puerta del Sol → Plaza Mayor (~300m)
+        const d = haversineDistance(40.4168, -3.7038, 40.4154, -3.7074);
+        expect(d).toBeGreaterThan(200);
+        expect(d).toBeLessThan(500);
+    });
+
+    it('Madrid a Barcelona (~500km)', () => {
+        const d = haversineDistance(40.4168, -3.7038, 41.3851, 2.1734);
+        expect(d).toBeGreaterThan(490_000);
+        expect(d).toBeLessThan(520_000);
+    });
+
+    it('antípodas → ~medio perímetro terrestre', () => {
+        const d = haversineDistance(0, 0, 0, 180);
+        expect(d).toBeGreaterThan(19_000_000);
+        expect(d).toBeLessThan(21_000_000);
+    });
+});
+
+describe('geo.calculateDistance', () => {
+    it('default es metros', () => {
+        const d = calculateDistance(40.4168, -3.7038, 40.4170, -3.7038);
+        expect(d).toBeGreaterThan(10); // ~22m
+        expect(d).toBeLessThan(50);
+    });
+
+    it('unit=km retorna kilómetros', () => {
+        const dKm = calculateDistance(40.4168, -3.7038, 41.3851, 2.1734, 'km');
+        expect(dKm).toBeGreaterThan(490);
+        expect(dKm).toBeLessThan(520);
+    });
+
+    it('unit=m retorna metros', () => {
+        const dM = calculateDistance(40.4168, -3.7038, 41.3851, 2.1734, 'm');
+        expect(dM).toBeGreaterThan(490_000);
+    });
+});
+
+describe('geo.haversineDistanceKm', () => {
+    it('alias de calculateDistance con unit=km', () => {
+        const kmA = haversineDistanceKm(40.4168, -3.7038, 41.3851, 2.1734);
+        const kmB = calculateDistance(40.4168, -3.7038, 41.3851, 2.1734, 'km');
+        expect(kmA).toBeCloseTo(kmB, 6);
+    });
+});
+
+describe('geo.calculateSpeed', () => {
+    it('timeMs <= 0 → 0', () => {
+        expect(calculateSpeed(40, -3, 40.001, -3, 0)).toBe(0);
+        expect(calculateSpeed(40, -3, 40.001, -3, -500)).toBe(0);
+    });
+
+    it('distancia 100m en 10s → 36 km/h', () => {
+        // 100m en 10000ms = 10 m/s = 36 km/h
+        // 100m ≈ 0.0009° de lat
+        const speed = calculateSpeed(40, -3, 40.0009, -3, 10_000);
+        expect(speed).toBeGreaterThan(30);
+        expect(speed).toBeLessThan(42);
+    });
+
+    it('mismo punto → 0 km/h aunque timeMs > 0', () => {
+        expect(calculateSpeed(40, -3, 40, -3, 1000)).toBe(0);
+    });
+});
+
+describe('geo.calculateBearing', () => {
+    it('Norte (misma lon, mayor lat) → ~0°', () => {
+        const b = calculateBearing(40, -3, 41, -3);
+        expect(b).toBeGreaterThanOrEqual(0);
+        expect(b).toBeLessThan(1);
+    });
+
+    it('Este (misma lat, mayor lon) → ~90°', () => {
+        const b = calculateBearing(40, -3, 40, -2);
+        expect(b).toBeGreaterThan(89);
+        expect(b).toBeLessThan(91);
+    });
+
+    it('Sur (misma lon, menor lat) → ~180°', () => {
+        const b = calculateBearing(40, -3, 39, -3);
+        expect(b).toBeGreaterThan(179);
+        expect(b).toBeLessThan(181);
+    });
+
+    it('Oeste (misma lat, menor lon) → ~270°', () => {
+        const b = calculateBearing(40, -3, 40, -4);
+        expect(b).toBeGreaterThan(269);
+        expect(b).toBeLessThan(271);
+    });
+
+    it('siempre retorna 0-360', () => {
+        const b = calculateBearing(40, -3, 39, -4);
+        expect(b).toBeGreaterThanOrEqual(0);
+        expect(b).toBeLessThan(360);
     });
 });
