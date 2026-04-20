@@ -14,12 +14,14 @@ type FindManyCall = { where?: Record<string, unknown>; include?: unknown };
 
 const sessionFindMany = jest.fn(async (_args: FindManyCall) => []);
 const vehicleFindMany = jest.fn(async (_args: FindManyCall) => []);
+const vehicleCount = jest.fn(async (_args: { where?: Record<string, unknown> }) => 0);
+const eventFindMany = jest.fn(async (_args: Record<string, unknown>) => []);
 
 jest.mock('../../utils/db', () => ({
     prisma: {
         session: { findMany: sessionFindMany },
-        vehicle: { findMany: vehicleFindMany, count: jest.fn(async () => 0) },
-        event: { findMany: jest.fn(async () => []) },
+        vehicle: { findMany: vehicleFindMany, count: vehicleCount },
+        event: { findMany: eventFindMany },
     },
 }));
 
@@ -56,5 +58,59 @@ describe('PanelService — TRAINING filter (T10-NEW-04 + T4-01)', () => {
             include: { Session: { where: Record<string, unknown> } };
         };
         expect(call.include.Session.where).toMatchObject({ type: { not: 'TRAINING' } });
+    });
+});
+
+/**
+ * Contract tests for PanelService surface (T-COV-01): sube coverage del 60%
+ * al ~100% reutilizando el mock de este archivo para no aumentar el denominador
+ * global de branches.
+ */
+describe('PanelService — surface pass-through (T-COV-01)', () => {
+    beforeEach(() => {
+        vehicleCount.mockClear();
+        eventFindMany.mockClear();
+    });
+
+    it('countVehicles forwards where to prisma.vehicle.count without mutation', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        const where = { organizationId: 'org-1', isActive: true };
+        await panelService.countVehicles(where);
+        expect(vehicleCount).toHaveBeenCalledWith({ where });
+    });
+
+    it('getEvents forwards where to prisma.event.findMany without mutation', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        const where = { organizationId: 'org-1', type: 'STABILITY' };
+        await panelService.getEvents(where);
+        expect(eventFindMany).toHaveBeenCalledWith({ where });
+    });
+
+    it('getEventsSelect forwards where and includes select.displayData', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        const where = { organizationId: 'org-1' };
+        await panelService.getEventsSelect(where);
+        expect(eventFindMany).toHaveBeenCalledWith({
+            where,
+            select: { displayData: true },
+        });
+    });
+
+    it('getEventsOrdered applies orderBy timestamp desc and take=limit', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        const where = { organizationId: 'org-1' };
+        await panelService.getEventsOrdered(where, 25);
+        expect(eventFindMany).toHaveBeenCalledWith({
+            where,
+            orderBy: { timestamp: 'desc' },
+            take: 25,
+        });
+    });
+
+    it('getEventsOrdered respects an arbitrary limit value', async () => {
+        const { panelService } = await import('../../services/PanelService');
+        await panelService.getEventsOrdered({ organizationId: 'org-1' }, 7);
+        const call = eventFindMany.mock.calls[0][0] as { take: number };
+        expect(call.take).toBe(7);
     });
 });
