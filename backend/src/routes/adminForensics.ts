@@ -14,6 +14,10 @@ import { prisma } from '../lib/prisma';
 import { getDatosDobackPath } from '../config/paths';
 import { getFolderNameForOrganization } from '../services/IngestionFileUtils';
 import { logger } from '../utils/logger';
+import { parseEstabilidadRobust } from '../services/parsers/RobustStabilityParser';
+import { parseGPSRobust } from '../services/parsers/RobustGPSParser';
+import { parseRotativoRobust } from '../services/parsers/RobustRotativoParser';
+import { SEVERITY_THRESHOLDS, SIF_THRESHOLDS, getSeverity } from '../config/thresholds';
 
 const router: Router = Router();
 
@@ -42,6 +46,70 @@ const readQuerySchema = listQuerySchema.extend({
     offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(MAX_LINES_PER_REQUEST).default(DEFAULT_LINES_PER_REQUEST),
 });
+
+const analyzeQuerySchema = listQuerySchema.extend({
+    topSuspects: z.coerce.number().int().min(0).max(500).default(50),
+    diffWindowSec: z.coerce.number().int().min(1).max(60).default(10),
+});
+
+/**
+ * Inconsistencias lógicas detectadas en la taxonomía del detector de eventos.
+ * Listado estático — cada entrada describe una combinación de tipos de evento
+ * que es físicamente imposible en un camión de bomberos.
+ */
+const LOGICAL_INCONSISTENCIES: Array<{
+    id: string;
+    title: string;
+    explanation: string;
+    triggeringTypes: string[][];
+    reference: string;
+}> = [
+    {
+        id: 'INCONS-01',
+        title: 'CURVA_RAPIDA + VUELCO_FRONTAL pueden coexistir',
+        explanation: 'Una curva produce aceleración lateral → riesgo de vuelco LATERAL (roll). Vuelco frontal implica pitch por frenada/aceleración longitudinal, no curva. La combinación es físicamente imposible.',
+        triggeringTypes: [
+            ['CURVA_RAPIDA_DERECHA', 'VUELCO_FRONTAL'],
+            ['CURVA_RAPIDA_DERECHA', 'VUELCO_FRONTAL_CRITICO'],
+            ['CURVA_RAPIDA_IZQUIERDA', 'VUELCO_FRONTAL'],
+            ['CURVA_RAPIDA_IZQUIERDA', 'VUELCO_FRONTAL_CRITICO'],
+        ],
+        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:114-126 — falta en CONTRADICTION_GROUPS',
+    },
+    {
+        id: 'INCONS-02',
+        title: 'FRENADA_SEVERA + VUELCO_LATERAL pueden coexistir',
+        explanation: 'Frenada fuerte produce pitch (cabeceo hacia adelante) → riesgo FRONTAL, no lateral. El vuelco lateral requiere roll por curva, no frenada.',
+        triggeringTypes: [
+            ['FRENADA_SEVERA', 'VUELCO_LATERAL_DERECHA'],
+            ['FRENADA_SEVERA', 'VUELCO_LATERAL_IZQUIERDA'],
+            ['FRENADA_BRUSCA', 'VUELCO_LATERAL_DERECHA'],
+            ['FRENADA_BRUSCA', 'VUELCO_LATERAL_IZQUIERDA'],
+        ],
+        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:41-59',
+    },
+    {
+        id: 'INCONS-03',
+        title: 'MANIOBRA_BRUSCA sin eje definido',
+        explanation: 'Es un fallback sin especificar si la maniobra es longitudinal o lateral. Ambiguo para diagnóstico forense.',
+        triggeringTypes: [['MANIOBRA_BRUSCA']],
+        reference: 'backend/src/services/EventDetectorWithGPS.ts:485-488',
+    },
+    {
+        id: 'INCONS-04',
+        title: 'Umbral SIF=0.17 diseñado para turismos, no camiones de bomberos',
+        explanation: 'El umbral crítico SIF=0.17 fue calibrado para vehículos livianos. Un camión de bomberos nunca alcanza valores tan bajos en operación normal, lo que hace que el umbral sea inútil o falso positivo.',
+        triggeringTypes: [],
+        reference: 'backend/src/config/thresholds.ts:13-14',
+    },
+    {
+        id: 'INCONS-05',
+        title: 'Etiqueta VUELCO_FRONTAL en camión de bomberos',
+        explanation: 'Un camión de bomberos no vuelca frontalmente (físicamente improbable dada su geometría). La métrica SIF detecta PITCH crítico por frenada, no riesgo de vuelco frontal real. La etiqueta induce a error al operario.',
+        triggeringTypes: [['VUELCO_FRONTAL'], ['VUELCO_FRONTAL_CRITICO']],
+        reference: 'backend/src/services/EventDetectorWithGPS.ts:1260-1272, sifCalculator.ts:17,89',
+    },
+];
 
 /**
  * Solo ADMIN o GLOBAL_ADMIN pueden acceder.
@@ -271,6 +339,287 @@ async function readSliceFromFiles(
     }
 
     return { lines, totalLines: absoluteIndex, sources };
+}
+
+/**
+ * Lee el archivo raw completo del día para un tipo dado (concatenado).
+ * Usa readFile directo porque los parsers esperan un Buffer en memoria.
+ */
+async function readFullDayBuffer(
+    baseDir: string, orgFolder: string, vehicleIdentifier: string, date: string, type: RawFileType
+): Promise<{ buffer: Buffer; sources: string[] } | null> {
+    const dir = resolveTypeDir(baseDir, orgFolder, vehicleIdentifier, type);
+    if (!dir) return null;
+    const files = await findFilesForDay(dir, type, vehicleIdentifier, date);
+    if (files.length === 0) return null;
+    const parts: Buffer[] = [];
+    for (const file of files) {
+        parts.push(await fs.readFile(file));
+        // Asegurar newline entre archivos concatenados.
+        if (parts[parts.length - 1]!.length > 0 && parts[parts.length - 1]![parts[parts.length - 1]!.length - 1] !== 0x0a) {
+            parts.push(Buffer.from('\n'));
+        }
+    }
+    return { buffer: Buffer.concat(parts), sources: files.map(f => path.basename(f)) };
+}
+
+/**
+ * GET /api/admin/forensics/analyze?vehicleId=UUID&date=YYYY-MM-DD[&topSuspects=50][&diffWindowSec=10]
+ *
+ * Corre los parsers robustos sobre los archivos raw del día, calcula resumen,
+ * cruza con eventos/sesiones de BD y devuelve el informe forense.
+ */
+router.get('/analyze', async (req, res) => {
+    const parsed = analyzeQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+    }
+    const { vehicleId, date, topSuspects, diffWindowSec } = parsed.data;
+
+    try {
+        const ctx = await resolveVehicleRawContext(vehicleId, req.orgId!, req.user!.role);
+        if (!ctx) return res.status(404).json({ success: false, error: 'Vehículo no encontrado en la organización' });
+
+        const baseDate = new Date(`${date}T00:00:00.000Z`);
+
+        // --- Parse raw ---
+        const [stabRead, gpsRead, rotRead] = await Promise.all([
+            readFullDayBuffer(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, date, 'ESTABILIDAD'),
+            readFullDayBuffer(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, date, 'GPS'),
+            readFullDayBuffer(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, date, 'ROTATIVO'),
+        ]);
+
+        const stabResult = stabRead ? parseEstabilidadRobust(stabRead.buffer, baseDate) : null;
+        const gpsResult = gpsRead ? parseGPSRobust(gpsRead.buffer, baseDate) : null;
+        const rotResult = rotRead ? parseRotativoRobust(rotRead.buffer, baseDate) : null;
+
+        // --- Resumen raw ESTABILIDAD ---
+        let stabSummary: Record<string, unknown> = { exists: false };
+        let suspectPoints: Array<Record<string, unknown>> = [];
+        if (stabResult) {
+            const meds = stabResult.mediciones;
+            const sis = meds.map(m => m.si).filter(v => Number.isFinite(v));
+            const sifs = meds.map(m => m.sif).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+            stabSummary = {
+                exists: true,
+                sources: stabRead!.sources,
+                totalSamples: stabResult.estadisticas.total,
+                validSamples: stabResult.estadisticas.validas,
+                timeRange: meds.length > 0 ? { start: meds[0]!.timestamp.toISOString(), end: meds[meds.length - 1]!.timestamp.toISOString() } : null,
+                si: statsOf(sis),
+                sif: statsOf(sifs),
+                problemas: stabResult.problemas.slice(0, 20),
+                problemasTotal: stabResult.problemas.length,
+                countsBySeverity: {
+                    GRAVE: meds.filter(m => m.si < SEVERITY_THRESHOLDS.GRAVE.max).length,
+                    MODERADA: meds.filter(m => m.si >= SEVERITY_THRESHOLDS.GRAVE.max && m.si < SEVERITY_THRESHOLDS.MODERADA.max).length,
+                    LEVE: meds.filter(m => m.si >= SEVERITY_THRESHOLDS.MODERADA.max && m.si < SEVERITY_THRESHOLDS.LEVE.max).length,
+                    sifCritical: meds.filter(m => typeof m.sif === 'number' && m.sif < SIF_THRESHOLDS.CRITICAL).length,
+                },
+            };
+            // Top-N suspects: menores SI (más graves).
+            suspectPoints = [...meds]
+                .filter(m => m.si < SEVERITY_THRESHOLDS.LEVE.max)
+                .sort((a, b) => a.si - b.si)
+                .slice(0, topSuspects)
+                .map(m => ({
+                    timestamp: m.timestamp.toISOString(),
+                    si: round(m.si, 4),
+                    sif: typeof m.sif === 'number' ? round(m.sif, 4) : null,
+                    severity: getSeverity(m.si),
+                    ax: round(m.ax, 2), ay: round(m.ay, 2), az: round(m.az, 2),
+                    gx: round(m.gx, 2), gy: round(m.gy, 2), gz: round(m.gz, 2),
+                    roll: round(m.roll, 2), pitch: round(m.pitch, 2),
+                }));
+        }
+
+        // --- Resumen raw GPS ---
+        let gpsSummary: Record<string, unknown> = { exists: false };
+        if (gpsResult) {
+            const pts = gpsResult.puntos;
+            const speeds = pts.map(p => p.speed).filter(v => Number.isFinite(v) && v > 0);
+            gpsSummary = {
+                exists: true,
+                sources: gpsRead!.sources,
+                totalPoints: gpsResult.estadisticas.total,
+                validPoints: gpsResult.estadisticas.validas,
+                coveragePct: gpsResult.estadisticas.porcentajeValido,
+                timeRange: pts.length > 0 ? { start: pts[0]!.timestamp.toISOString(), end: pts[pts.length - 1]!.timestamp.toISOString() } : null,
+                speed: statsOf(speeds),
+                problemas: gpsResult.problemas.slice(0, 20),
+                problemasTotal: gpsResult.problemas.length,
+            };
+        }
+
+        // --- Resumen raw ROTATIVO ---
+        let rotSummary: Record<string, unknown> = { exists: false };
+        if (rotResult) {
+            const meds = rotResult.mediciones;
+            const activations = meds.filter(m => m.estado === 1).length;
+            rotSummary = {
+                exists: true,
+                sources: rotRead!.sources,
+                totalSamples: rotResult.estadisticas.total,
+                validSamples: rotResult.estadisticas.validas,
+                activations,
+                problemasTotal: rotResult.problemas.length,
+            };
+        }
+
+        // --- BD: sesiones + eventos del día ---
+        const dayStart = new Date(`${date}T00:00:00.000Z`);
+        const dayEnd = new Date(`${date}T23:59:59.999Z`);
+
+        const sessions = await prisma.session.findMany({
+            where: {
+                vehicleId: ctx.vehicle.id,
+                ...(req.user!.role !== 'GLOBAL_ADMIN' ? { organizationId: req.orgId } : {}),
+                startTime: { gte: dayStart, lte: dayEnd },
+            },
+            select: { id: true, startTime: true, endTime: true },
+            orderBy: { startTime: 'asc' },
+        });
+
+        const sessionIds = sessions.map(s => s.id);
+        const rawEvents = sessionIds.length === 0
+            ? []
+            : await prisma.stability_events.findMany({
+                where: { session_id: { in: sessionIds }, timestamp: { gte: dayStart, lte: dayEnd } },
+                select: {
+                    id: true, timestamp: true, type: true, severity: true,
+                    lat: true, lon: true, speed: true, session_id: true, details: true,
+                },
+                orderBy: { timestamp: 'asc' },
+                take: 5000,
+            });
+
+        const events = rawEvents.map(e => {
+            const details = (e.details ?? {}) as Record<string, unknown>;
+            const si = typeof details.si === 'number' ? details.si : (typeof details.stabilityIndex === 'number' ? details.stabilityIndex : null);
+            const sif = typeof details.sif === 'number' ? details.sif : null;
+            return {
+                id: e.id,
+                timestamp: e.timestamp,
+                eventType: String(e.type ?? ''),
+                severity: e.severity ?? null,
+                stabilityIndex: si,
+                sif,
+                latitude: e.lat,
+                longitude: e.lon,
+                speed: e.speed,
+                sessionId: e.session_id,
+            };
+        });
+
+        // --- Inconsistencias lógicas detectadas en los eventos BD ---
+        const inconsistenciesDetected = LOGICAL_INCONSISTENCIES.map(inc => {
+            const affectedEventIds: string[] = [];
+            for (const ev of events) {
+                const types = String(ev.eventType).split(/[,;|]\s*/).map(s => s.trim()).filter(Boolean);
+                for (const combo of inc.triggeringTypes) {
+                    if (combo.every(t => types.includes(t))) {
+                        affectedEventIds.push(ev.id);
+                        break;
+                    }
+                }
+            }
+            return { ...inc, affectedCount: affectedEventIds.length, affectedSample: affectedEventIds.slice(0, 10) };
+        });
+
+        // --- Diff raw vs BD ---
+        const windowMs = diffWindowSec * 1000;
+        let orphans = 0;
+        const orphanSample: Array<Record<string, unknown>> = [];
+        if (stabResult) {
+            for (const sp of suspectPoints) {
+                const ts = new Date(sp.timestamp as string).getTime();
+                const hit = events.some(ev => Math.abs(ev.timestamp.getTime() - ts) <= windowMs);
+                if (!hit) {
+                    orphans++;
+                    if (orphanSample.length < 20) orphanSample.push(sp);
+                }
+            }
+        }
+
+        let floating = 0;
+        const floatingSample: Array<Record<string, unknown>> = [];
+        if (stabResult) {
+            const meds = stabResult.mediciones;
+            const firstTs = meds[0]?.timestamp.getTime();
+            const lastTs = meds[meds.length - 1]?.timestamp.getTime();
+            for (const ev of events) {
+                const ts = ev.timestamp.getTime();
+                const outOfRange = firstTs === undefined || lastTs === undefined || ts < firstTs - windowMs || ts > lastTs + windowMs;
+                if (outOfRange) {
+                    floating++;
+                    if (floatingSample.length < 20) {
+                        floatingSample.push({
+                            eventId: ev.id, timestamp: ev.timestamp.toISOString(),
+                            type: ev.eventType, severity: ev.severity, si: ev.stabilityIndex,
+                        });
+                    }
+                }
+            }
+        }
+
+        return res.json({
+            success: true,
+            vehicle: { id: ctx.vehicle.id, identifier: ctx.vehicle.identifier, name: ctx.vehicle.name },
+            orgFolder: ctx.orgFolder,
+            date,
+            raw: { stability: stabSummary, gps: gpsSummary, rotativo: rotSummary },
+            processed: {
+                sessions: sessions.map(s => ({
+                    id: s.id,
+                    startTime: s.startTime.toISOString(),
+                    endTime: s.endTime?.toISOString() ?? null,
+                    durationSec: s.endTime ? Math.round((s.endTime.getTime() - s.startTime.getTime()) / 1000) : null,
+                })),
+                events: events.slice(0, 500).map(e => ({
+                    id: e.id,
+                    timestamp: e.timestamp.toISOString(),
+                    type: e.eventType,
+                    severity: e.severity,
+                    si: e.stabilityIndex,
+                    sif: e.sif,
+                    lat: e.latitude,
+                    lon: e.longitude,
+                    speed: e.speed,
+                    sessionId: e.sessionId,
+                })),
+                eventsTotal: events.length,
+            },
+            suspectPoints,
+            diff: {
+                rawSuspectPointsCount: suspectPoints.length,
+                bdEventsCount: events.length,
+                orphansRawNotInBD: { count: orphans, sample: orphanSample },
+                floatingBDNotInRaw: { count: floating, sample: floatingSample },
+                windowSec: diffWindowSec,
+            },
+            logicalInconsistencies: inconsistenciesDetected,
+        });
+    } catch (error) {
+        logger.error('[adminForensics] analyze error', error);
+        return res.status(500).json({ success: false, error: 'Error interno en analyze' });
+    }
+});
+
+/**
+ * Helpers numéricos.
+ */
+function statsOf(arr: number[]): { count: number; min: number | null; max: number | null; avg: number | null; median: number | null } {
+    if (arr.length === 0) return { count: 0, min: null, max: null, avg: null, median: null };
+    const sorted = [...arr].sort((a, b) => a - b);
+    const sum = sorted.reduce((a, b) => a + b, 0);
+    const mid = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!;
+    return { count: sorted.length, min: round(sorted[0]!, 4), max: round(sorted[sorted.length - 1]!, 4), avg: round(sum / sorted.length, 4), median: round(median, 4) };
+}
+
+function round(n: number, dec: number): number {
+    const f = 10 ** dec;
+    return Math.round(n * f) / f;
 }
 
 export default router;
