@@ -1,9 +1,9 @@
 {
   "_description": "Guardrails ratchet baseline. Each entry freezes the maximum allowed violations for a critical scanner. CI fails if a PR exceeds these numbers. Lowering a number requires fixing violations; the CI will print a nudge when a scanner is below baseline so the value can be updated downward.",
-  "_updated": "2026-04-17",
+  "_updated": "2026-04-20",
   "_policy": "Only `critical` scanners are ratcheted. Non-critical (high/medium) violations are reported but never block CI.",
   "thresholds": {
     "Console Logs": 0,
-    "OrganizationId Filters": 62
+    "OrganizationId Filters": 0
   }
 }

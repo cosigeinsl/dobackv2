@@ -35,7 +35,7 @@ jobs:
         # v15 T5-04: gate real mediante ratchet.
         # El runner compara cada scanner `critical` contra un baseline congelado
         # en `scripts/guardrails/baseline.json`. El CI falla SOLO si un PR
-        # introduce violaciones NUEVAS sobre el baseline (7 orgId, 0 console.*).
+        # introduce violaciones NUEVAS sobre el baseline (0 orgId, 0 console.*).
         # Para bajar el baseline, limpiar violaciones y editar el JSON en el mismo PR.
         run: |
           npx ts-node -P scripts/guardrails/tsconfig.json scripts/guardrails/run-guardrails.ts scan
