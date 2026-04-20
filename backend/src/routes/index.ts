@@ -78,6 +78,7 @@ import maintenanceRoutes from './maintenance';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
+import adminForensicsRoutes from './adminForensics';
 
 // ============================================================================
 // DEBUG ROUTES (opcional)
@@ -153,6 +154,11 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 // NOTE: /ingestion, /automatic-upload, /upload-unified, /mass-upload, /ai, /analytics,
 // /trends, /admin, /debug, /observability, /sesion, /organization-processor, /organizations
 // are mounted by mountReportingUploadAdminStack (below) — do NOT add them here again.
+
+// ============================================================================
+// RUTAS DE ADMIN FORENSICS (validador de sesiones raw vs procesado, ADMIN-only)
+// ============================================================================
+router.use('/admin/forensics', authenticate, requireOrg, adminForensicsRoutes);
 
 // ============================================================================
 // RUTAS DE STABILITY Y FILTROS
