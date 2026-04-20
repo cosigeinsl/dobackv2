@@ -952,6 +952,151 @@ async function extractHeadersFromFile(filePath: string, type: RawFileType): Prom
     return headers;
 }
 
+const byTimestampQuerySchema = listQuerySchema.extend({
+    type: z.enum(['GPS', 'ESTABILIDAD', 'ROTATIVO', 'CAN']),
+    timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/, 'timestamp debe ser ISO-8601'),
+    windowSec: z.coerce.number().int().min(1).max(120).default(5),
+});
+
+/**
+ * Parsea un timestamp de la primera columna del archivo raw (si lo hay).
+ * ESTABILIDAD: solo `HH:MM:SS` en líneas marcador + interpolación → no hay timestamp por línea.
+ * GPS: primer campo es `DD/MM/YYYY HH:MM:SS` o `HH:MM:SS`.
+ * ROTATIVO: primer campo es `DD/MM/YYYY HH:MM:SS`.
+ * Para ESTABILIDAD usamos el approach: leer todo el archivo con el parser y buscar por timestamp.
+ */
+async function findRawByTimestamp(
+    ctx: { vehicle: { identifier: string }; orgFolder: string; baseDir: string },
+    date: string,
+    type: RawFileType,
+    targetMs: number,
+    windowMs: number
+): Promise<{ sources: string[]; lines: Array<{ absoluteIndex: number; source: string; text: string; matchesWindow: boolean; parsedTimestamp: string | null }> } | null> {
+    const dir = resolveTypeDir(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, type);
+    if (!dir) return null;
+    const files = await findFilesForDay(dir, type, ctx.vehicle.identifier, date);
+    if (files.length === 0) return null;
+
+    const { createReadStream } = await import('fs');
+    const readline = await import('readline');
+
+    // ESTABILIDAD: líneas son datos interpolados a 10Hz desde marcadores HH:MM:SS.
+    // Mantenemos un "current date" que arranca en la cabecera y avanza con rollover.
+    const baseDate = new Date(`${date}T00:00:00.000Z`);
+    const result: Array<{ absoluteIndex: number; source: string; text: string; matchesWindow: boolean; parsedTimestamp: string | null }> = [];
+    const sources: string[] = [];
+    let absoluteIndex = 0;
+
+    for (const file of files) {
+        const sourceName = path.basename(file);
+        sources.push(sourceName);
+        let currentDate: Date = new Date(baseDate);
+        let lastMarker: Date | null = null;
+        let linesFromMarker = 0;
+
+        await new Promise<void>((resolve, reject) => {
+            const rl = readline.createInterface({ input: createReadStream(file), crlfDelay: Infinity });
+            rl.on('line', (text) => {
+                absoluteIndex++;
+                let lineTs: Date | null = null;
+
+                if (type === 'ESTABILIDAD') {
+                    const header = text.match(/^ESTABILIDAD;(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                    if (header) {
+                        const [, d, m, y, h, mm, s] = header;
+                        currentDate = new Date(+y!, +m! - 1, +d!);
+                        lastMarker = new Date(+y!, +m! - 1, +d!, +h!, +mm!, +s!);
+                        linesFromMarker = 0;
+                    } else {
+                        const marker = text.match(/^(\d{2}):(\d{2}):(\d{2})$/);
+                        if (marker && lastMarker) {
+                            const [, h, mm, s] = marker;
+                            const nuevo = new Date(currentDate);
+                            nuevo.setHours(+h!, +mm!, +s!, 0);
+                            while (nuevo.getTime() < lastMarker.getTime()) nuevo.setDate(nuevo.getDate() + 1);
+                            currentDate = new Date(nuevo.getFullYear(), nuevo.getMonth(), nuevo.getDate());
+                            lastMarker = nuevo;
+                            linesFromMarker = 0;
+                        } else if (lastMarker && text.includes(';')) {
+                            lineTs = new Date(lastMarker.getTime() + linesFromMarker * 100);
+                            linesFromMarker++;
+                        }
+                    }
+                } else if (type === 'GPS') {
+                    const m = text.match(/^(?:\d{2}\/\d{2}\/\d{4}\s+)?(\d{2}):(\d{2}):(\d{2})(?:;|$)/);
+                    const dateMatch = text.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                    if (dateMatch) {
+                        const [, d, mo, y, h, mm, s] = dateMatch;
+                        lineTs = new Date(+y!, +mo! - 1, +d!, +h!, +mm!, +s!);
+                    } else if (m) {
+                        const [, h, mm, s] = m;
+                        const nuevo = new Date(currentDate);
+                        nuevo.setHours(+h!, +mm!, +s!, 0);
+                        lineTs = nuevo;
+                    }
+                } else if (type === 'ROTATIVO') {
+                    const dateMatch = text.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                    if (dateMatch) {
+                        const [, d, mo, y, h, mm, s] = dateMatch;
+                        lineTs = new Date(+y!, +mo! - 1, +d!, +h!, +mm!, +s!);
+                    }
+                } else if (type === 'CAN') {
+                    const dateMatch = text.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                    if (dateMatch) {
+                        const [, d, mo, y, h, mm, s] = dateMatch;
+                        lineTs = new Date(+y!, +mo! - 1, +d!, +h!, +mm!, +s!);
+                    }
+                }
+
+                const lineTsMs = lineTs ? lineTs.getTime() : null;
+                const matchesWindow = lineTsMs !== null && Math.abs(lineTsMs - targetMs) <= windowMs;
+                if (matchesWindow) {
+                    result.push({
+                        absoluteIndex: absoluteIndex - 1,
+                        source: sourceName,
+                        text,
+                        matchesWindow: true,
+                        parsedTimestamp: lineTs ? lineTs.toISOString() : null,
+                    });
+                }
+            });
+            rl.on('close', () => resolve());
+            rl.on('error', reject);
+        });
+    }
+
+    return { sources, lines: result };
+}
+
+/**
+ * GET /api/admin/forensics/raw-by-timestamp?vehicleId=UUID&date=YYYY-MM-DD&type=ESTABILIDAD&timestamp=ISO&windowSec=5
+ *
+ * Devuelve las líneas del archivo raw cuyo timestamp parseado cae dentro
+ * de ±windowSec respecto al timestamp pedido. Sirve para que la UI muestre
+ * las líneas RAW que dispararon un evento BD o un episodio raw.
+ */
+router.get('/raw-by-timestamp', async (req, res) => {
+    const parsed = byTimestampQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+    }
+    const { vehicleId, date, type, timestamp, windowSec } = parsed.data;
+    const targetMs = new Date(timestamp).getTime();
+    if (!Number.isFinite(targetMs)) {
+        return res.status(400).json({ success: false, error: 'timestamp inválido' });
+    }
+    try {
+        const ctx = await resolveVehicleRawContext(vehicleId, req.orgId!, req.user!.role);
+        if (!ctx) return res.status(404).json({ success: false, error: 'Vehículo no encontrado en la organización' });
+        const result = await findRawByTimestamp(ctx, date, type, targetMs, windowSec * 1000);
+        if (!result) return res.json({ success: true, type, timestamp, windowSec, sources: [], lines: [] });
+        return res.json({ success: true, type, timestamp, windowSec, sources: result.sources, lines: result.lines });
+    } catch (error) {
+        logger.error('[adminForensics] raw-by-timestamp error', error);
+        return res.status(500).json({ success: false, error: 'Error interno buscando por timestamp' });
+    }
+});
+
 /**
  * GET /api/admin/forensics/headers?vehicleId=UUID&date=YYYY-MM-DD
  *
