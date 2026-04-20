@@ -455,7 +455,7 @@ router.get('/analyze', async (req, res) => {
         let rotSummary: Record<string, unknown> = { exists: false };
         if (rotResult) {
             const meds = rotResult.mediciones;
-            const activations = meds.filter(m => m.estado === 1).length;
+            const activations = meds.filter(m => m.state === '1').length;
             rotSummary = {
                 exists: true,
                 sources: rotRead!.sources,
