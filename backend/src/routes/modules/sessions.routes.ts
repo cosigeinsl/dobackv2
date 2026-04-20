@@ -526,7 +526,7 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
         }
 
         const stabilityEvents = await prisma.stability_events.findMany({
-            where: { session_id: { in: sessionIds }, session: { organizationId: orgId } },
+            where: { session_id: { in: sessionIds }, Session: { organizationId: orgId } },
             select: { id: true, session_id: true, timestamp: true, lat: true, lon: true, type: true, severity: true, speed: true, rotativoState: true, details: true },
             orderBy: { timestamp: 'asc' }
         }).catch((): never[] => []);

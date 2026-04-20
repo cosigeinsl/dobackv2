@@ -196,7 +196,7 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, destructiveRate
             summary: `Borrado total de datos de organización ${orgId}`,
             metadata: {
                 deletedCounts,
-                requestedBy: userId,
+                requestedBy: req.user?.id,
                 requestedAt: new Date().toISOString(),
                 confirmacion,
                 ip: req.ip,

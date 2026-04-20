@@ -228,7 +228,7 @@ export class IngestionService {
 
                     if (!fs.existsSync(orgFolder)) {
                         logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
-                            organizationName: org.name,
+                            organizationName: orgData.name,
                             folderName: folderName
                         });
                         continue;
