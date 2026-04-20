@@ -109,6 +109,41 @@ const LOGICAL_INCONSISTENCIES: Array<{
         triggeringTypes: [['VUELCO_FRONTAL'], ['VUELCO_FRONTAL_CRITICO']],
         reference: 'backend/src/services/EventDetectorWithGPS.ts:1260-1272, sifCalculator.ts:17,89',
     },
+    {
+        id: 'INCONS-06',
+        title: 'VUELCO_LATERAL + DERIVA_PELIGROSA en direcciones opuestas',
+        explanation: 'Un vehículo no puede volcar lateralmente hacia un lado y simultáneamente derivar hacia el contrario. El mismo eje de rotación (roll+yaw) debería compartir dirección.',
+        triggeringTypes: [
+            ['VUELCO_LATERAL_IZQUIERDA', 'DERIVA_PELIGROSA_DERECHA'],
+            ['VUELCO_LATERAL_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
+        ],
+        reference: 'detectado empíricamente 2026-04-20 en DOBACK024/16-abr eventos 23:54-55',
+    },
+    {
+        id: 'INCONS-07',
+        title: 'Evento combina dos lados a la vez',
+        explanation: 'Cualquier combinación de _DERECHA y _IZQUIERDA en el mismo evento es físicamente imposible. El canonicalizador debería excluir estas combinaciones de raíz.',
+        triggeringTypes: [
+            ['VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA'],
+            ['DERIVA_PELIGROSA_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
+            ['CURVA_RAPIDA_DERECHA', 'CURVA_RAPIDA_IZQUIERDA'],
+        ],
+        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:114-126 CONTRADICTION_GROUPS (verificar cumplimiento)',
+    },
+    {
+        id: 'INCONS-08',
+        title: 'Artefacto de sensor (cluster < 1s con extremos físicos)',
+        explanation: 'Ráfaga corta (< 1s) con |roll| > 20° y |pitch| > 30° y |gy| > 150°/s es compatible con arranque del dispositivo, impacto sobre la carcasa o reinicialización del IMU — no una maniobra real del vehículo. El sistema no los filtra y genera eventos GRAVES falsos.',
+        triggeringTypes: [],
+        reference: 'caso 2026-04-16 09:42:42.700 → 09:42:44.700 (15 muestras consecutivas con pitch 29°→47°)',
+    },
+    {
+        id: 'INCONS-09',
+        title: 'Velocidad GPS imposible en camión de bomberos',
+        explanation: 'GPS speed > 150 km/h en un camión de bomberos es dato corrupto (glitch del módulo GPS o corrupción del archivo). Debe filtrarse antes de alimentar cualquier cálculo derivado de velocidad.',
+        triggeringTypes: [],
+        reference: 'backend/src/config/thresholds.ts GPS_SPEEDS.MAX_VALID=200 demasiado permisivo para camión',
+    },
 ];
 
 /**
@@ -132,7 +167,7 @@ async function resolveVehicleRawContext(
     vehicleId: string,
     reqOrgId: string,
     role: string
-): Promise<{ vehicle: { identifier: string; name: string; id: string }; orgFolder: string; baseDir: string } | null> {
+): Promise<{ vehicle: { identifier: string; name: string; id: string; organizationId: string }; orgFolder: string; baseDir: string } | null> {
     const whereOrg = role === 'GLOBAL_ADMIN' ? {} : { organizationId: reqOrgId };
     const vehicle = await prisma.vehicle.findFirst({
         where: { id: vehicleId, ...whereOrg },
@@ -364,6 +399,201 @@ async function readFullDayBuffer(
 }
 
 /**
+ * Parsea la cadena `type` de un evento BD que puede venir como cualquier
+ * combinación de: "VUELCO_LATERAL_IZQUIERDA,DERIVA_PELIGROSA_DERECHA,ZONA_INESTABLE".
+ * Divide por coma / punto y coma / pipe / espacio, descarta vacíos.
+ */
+function parseEventTypeList(typeStr: string): string[] {
+    if (!typeStr) return [];
+    return String(typeStr).split(/[,;|\s]\s*/).map(s => s.trim()).filter(Boolean);
+}
+
+/**
+ * Clasifica una muestra de estabilidad usando los mismos umbrales que el
+ * EventDetectorWithGPS real (líneas 418-508). No incluye CURVA_RAPIDA ni
+ * DERIVA direccional porque requieren Viterbi + turnDirection. Suficiente
+ * para reconstruir lo que el detector DEBERÍA haber generado.
+ */
+function classifyMeasurement(m: {
+    si: number; sif?: number | null; ax: number; ay: number;
+    gx: number; gy: number; gz: number; roll: number; pitch: number;
+}): string[] {
+    const tipos: string[] = [];
+    const { si, sif, ax, ay, gx, gz, roll } = m;
+
+    if (typeof sif === 'number') {
+        if (si > sif) {
+            tipos.push('VUELCO_FRONTAL');
+            if (sif < SIF_THRESHOLDS.CRITICAL) tipos.push('VUELCO_FRONTAL_CRITICO');
+        } else if (si < sif) {
+            if (ax > 0) tipos.push('VUELCO_LATERAL_DERECHA');
+            else if (ax < 0) tipos.push('VUELCO_LATERAL_IZQUIERDA');
+            else tipos.push('VUELCO_LATERAL');
+        }
+    } else {
+        if (ax > 0) tipos.push('VUELCO_LATERAL_DERECHA');
+        else if (ax < 0) tipos.push('VUELCO_LATERAL_IZQUIERDA');
+        else tipos.push('VUELCO_LATERAL');
+    }
+
+    if (si < 0.17) tipos.push('VUELCO_CRITICO');
+    if (si < 0.10 && (Math.abs(roll) > 10 || Math.abs(gx) > 30)) tipos.push('VUELCO_INMINENTE');
+    if (Math.abs(gx) > 45) tipos.push('DERIVA_PELIGROSA');
+
+    if (ay < -3.0) tipos.push(ay < -5.0 ? 'FRENADA_SEVERA' : 'FRENADA_BRUSCA');
+    else if (ay > 3.0) tipos.push(ay > 5.0 ? 'ACELERACION_SEVERA' : 'ACELERACION_FUERTE');
+
+    if (si < 0.30) tipos.push('RIESGO_VUELCO');
+    if (Math.abs(gz) > 50) tipos.push('ZONA_INESTABLE');
+
+    return tipos;
+}
+
+interface Episode {
+    startTime: string;
+    endTime: string;
+    durationMs: number;
+    sampleCount: number;
+    peak: {
+        timestamp: string;
+        si: number;
+        sif: number | null;
+        severity: string;
+        ax: number; ay: number;
+        gx: number; gy: number; gz: number;
+        roll: number; pitch: number;
+    };
+    tipos: string[];
+    isLikelySensorArtifact: boolean;
+}
+
+/**
+ * Agrupa muestras consecutivas con SI < LEVE_MAX (0.50) en episodios.
+ * Un episodio termina cuando hay `gapMs` ms sin muestra baja. Descarta
+ * episodios con menos de `minSamples` muestras o duración < `minDurationMs`.
+ * Devuelve los top `maxEpisodes` ordenados por severidad (min SI del pico).
+ */
+function detectEpisodios(
+    mediciones: Array<{ timestamp: Date; si: number; sif?: number | null; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; roll: number; pitch: number }>,
+    opts: { minSamples?: number; minDurationMs?: number; gapMs?: number; maxEpisodes?: number } = {}
+): Episode[] {
+    const minSamples = opts.minSamples ?? 3;
+    const minDurationMs = opts.minDurationMs ?? 200;
+    const gapMs = opts.gapMs ?? 300;
+    const maxEpisodes = opts.maxEpisodes ?? 200;
+    const threshold = SEVERITY_THRESHOLDS.LEVE.max;
+
+    const episodes: Episode[] = [];
+    let current: typeof mediciones = [];
+    let lastTs: number | null = null;
+
+    const flush = () => {
+        if (current.length < minSamples) { current = []; return; }
+        const first = current[0]!;
+        const last = current[current.length - 1]!;
+        const duration = last.timestamp.getTime() - first.timestamp.getTime();
+        if (duration < minDurationMs && current.length < minSamples * 2) { current = []; return; }
+        // Pico = muestra con SI mínimo
+        const peakM = current.reduce((a, b) => (a.si <= b.si ? a : b));
+        const tipos = classifyMeasurement(peakM);
+        const artefacto =
+            duration < 1500 &&
+            current.length < 20 &&
+            (Math.abs(peakM.roll) > 20 || Math.abs(peakM.pitch) > 30) &&
+            Math.abs(peakM.gy) > 150;
+        episodes.push({
+            startTime: first.timestamp.toISOString(),
+            endTime: last.timestamp.toISOString(),
+            durationMs: duration,
+            sampleCount: current.length,
+            peak: {
+                timestamp: peakM.timestamp.toISOString(),
+                si: round(peakM.si, 4),
+                sif: typeof peakM.sif === 'number' ? round(peakM.sif, 4) : null,
+                severity: getSeverity(peakM.si),
+                ax: round(peakM.ax, 2), ay: round(peakM.ay, 2),
+                gx: round(peakM.gx, 2), gy: round(peakM.gy, 2), gz: round(peakM.gz, 2),
+                roll: round(peakM.roll, 2), pitch: round(peakM.pitch, 2),
+            },
+            tipos,
+            isLikelySensorArtifact: artefacto,
+        });
+        current = [];
+    };
+
+    for (const m of mediciones) {
+        if (m.si < threshold) {
+            const ts = m.timestamp.getTime();
+            if (lastTs !== null && ts - lastTs > gapMs) flush();
+            current.push(m);
+            lastTs = ts;
+        } else if (current.length > 0) {
+            flush();
+            lastTs = null;
+        }
+    }
+    flush();
+
+    return episodes.sort((a, b) => a.peak.si - b.peak.si).slice(0, maxEpisodes);
+}
+
+/**
+ * Calcula un score de salud 0-100 del día analizado. Penaliza cada síntoma
+ * detectado con un peso proporcional a su severidad.
+ */
+function calculateHealthScore(d: {
+    orphans: number;
+    floating: number;
+    inconsistenciesActive: number;
+    sensorArtifacts: number;
+    impossibleSpeeds: number;
+    jobsCompletedWithoutSessions: number;
+    gpsCoveragePct: number | null;
+}): { score: number; grade: 'A' | 'B' | 'C' | 'D' | 'F'; reasons: string[] } {
+    let score = 100;
+    const reasons: string[] = [];
+    if (d.orphans > 0) {
+        const penalty = Math.min(40, d.orphans * 1);
+        score -= penalty;
+        reasons.push(`${d.orphans} puntos raw sospechosos sin evento BD (-${penalty})`);
+    }
+    if (d.floating > 0) {
+        const penalty = Math.min(20, d.floating * 2);
+        score -= penalty;
+        reasons.push(`${d.floating} eventos BD fuera del rango raw (-${penalty})`);
+    }
+    if (d.inconsistenciesActive > 0) {
+        const penalty = d.inconsistenciesActive * 10;
+        score -= penalty;
+        reasons.push(`${d.inconsistenciesActive} inconsistencias lógicas activas (-${penalty})`);
+    }
+    if (d.sensorArtifacts > 0) {
+        const penalty = Math.min(20, d.sensorArtifacts * 5);
+        score -= penalty;
+        reasons.push(`${d.sensorArtifacts} episodios compatibles con artefacto de sensor (-${penalty})`);
+    }
+    if (d.impossibleSpeeds > 0) {
+        const penalty = Math.min(15, d.impossibleSpeeds * 3);
+        score -= penalty;
+        reasons.push(`${d.impossibleSpeeds} lecturas GPS > 150 km/h imposibles (-${penalty})`);
+    }
+    if (d.jobsCompletedWithoutSessions > 0) {
+        const penalty = 25;
+        score -= penalty;
+        reasons.push(`${d.jobsCompletedWithoutSessions} archivos completaron sin crear sesiones (-${penalty})`);
+    }
+    if (d.gpsCoveragePct !== null && d.gpsCoveragePct < 60) {
+        const penalty = Math.min(15, Math.round((60 - d.gpsCoveragePct) / 2));
+        score -= penalty;
+        reasons.push(`Cobertura GPS ${d.gpsCoveragePct.toFixed(1)}% < 60% (-${penalty})`);
+    }
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    const grade: 'A' | 'B' | 'C' | 'D' | 'F' =
+        score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
+    return { score, grade, reasons };
+}
+
+/**
  * GET /api/admin/forensics/analyze?vehicleId=UUID&date=YYYY-MM-DD[&topSuspects=50][&diffWindowSec=10]
  *
  * Corre los parsers robustos sobre los archivos raw del día, calcula resumen,
@@ -515,7 +745,7 @@ router.get('/analyze', async (req, res) => {
         const inconsistenciesDetected = LOGICAL_INCONSISTENCIES.map(inc => {
             const affectedEventIds: string[] = [];
             for (const ev of events) {
-                const types = String(ev.eventType).split(/[,;|]\s*/).map(s => s.trim()).filter(Boolean);
+                const types = parseEventTypeList(ev.eventType);
                 for (const combo of inc.triggeringTypes) {
                     if (combo.every(t => types.includes(t))) {
                         affectedEventIds.push(ev.id);
@@ -525,6 +755,41 @@ router.get('/analyze', async (req, res) => {
             }
             return { ...inc, affectedCount: affectedEventIds.length, affectedSample: affectedEventIds.slice(0, 10) };
         });
+
+        // --- Episodios (agrupación de muestras consecutivas con SI<0.50) ---
+        const episodios = stabResult
+            ? detectEpisodios(stabResult.mediciones, { minSamples: 3, minDurationMs: 200, gapMs: 400, maxEpisodes: 200 })
+            : [];
+        const sensorArtifacts = episodios.filter(e => e.isLikelySensorArtifact);
+
+        // --- Velocidades GPS imposibles (> 150 km/h en camión de bomberos) ---
+        const impossibleSpeedSamples: Array<{ timestamp: string; speed: number; lat: number; lon: number }> = [];
+        if (gpsResult) {
+            for (const p of gpsResult.puntos) {
+                if (p.speed > 150) {
+                    if (impossibleSpeedSamples.length < 30) {
+                        impossibleSpeedSamples.push({
+                            timestamp: p.timestamp.toISOString(), speed: round(p.speed, 2),
+                            lat: p.latitude, lon: p.longitude,
+                        });
+                    }
+                }
+            }
+        }
+
+        // --- Archivos ESTABILIDAD que COMPLETARON la ingesta pero sin crear sesiones ---
+        const emptyCompletedJobs = await prisma.ingestionJob.findMany({
+            where: {
+                organizationId: ctx.vehicle.organizationId,
+                vehicleId: ctx.vehicle.id,
+                status: 'COMPLETED',
+                fileType: 'ESTABILIDAD',
+                sessionIds: { equals: [] },
+                filePath: { contains: date.replace(/-/g, '') },
+            },
+            select: { filePath: true, completedAt: true },
+            take: 10,
+        }).catch(() => []);
 
         // --- Diff raw vs BD ---
         const windowMs = diffWindowSec * 1000;
@@ -562,11 +827,24 @@ router.get('/analyze', async (req, res) => {
             }
         }
 
+        const inconsistenciesActive = inconsistenciesDetected.filter(i => i.affectedCount > 0).length;
+        const gpsCoverage = gpsResult ? gpsResult.estadisticas.porcentajeValido : null;
+        const health = calculateHealthScore({
+            orphans,
+            floating,
+            inconsistenciesActive,
+            sensorArtifacts: sensorArtifacts.length,
+            impossibleSpeeds: impossibleSpeedSamples.length,
+            jobsCompletedWithoutSessions: emptyCompletedJobs.length,
+            gpsCoveragePct: gpsCoverage,
+        });
+
         return res.json({
             success: true,
             vehicle: { id: ctx.vehicle.id, identifier: ctx.vehicle.identifier, name: ctx.vehicle.name },
             orgFolder: ctx.orgFolder,
             date,
+            healthScore: health,
             raw: { stability: stabSummary, gps: gpsSummary, rotativo: rotSummary },
             processed: {
                 sessions: sessions.map(s => ({
@@ -579,6 +857,7 @@ router.get('/analyze', async (req, res) => {
                     id: e.id,
                     timestamp: e.timestamp.toISOString(),
                     type: e.eventType,
+                    typesList: parseEventTypeList(e.eventType),
                     severity: e.severity,
                     si: e.stabilityIndex,
                     sif: e.sif,
@@ -588,8 +867,16 @@ router.get('/analyze', async (req, res) => {
                     sessionId: e.sessionId,
                 })),
                 eventsTotal: events.length,
+                emptyCompletedJobs: emptyCompletedJobs.map(j => ({
+                    file: j.filePath.split('/').pop() ?? j.filePath,
+                    completedAt: j.completedAt?.toISOString() ?? null,
+                })),
             },
             suspectPoints,
+            episodios: episodios.slice(0, topSuspects),
+            episodiosTotal: episodios.length,
+            sensorArtifacts,
+            impossibleSpeeds: { count: impossibleSpeedSamples.length, sample: impossibleSpeedSamples },
             diff: {
                 rawSuspectPointsCount: suspectPoints.length,
                 bdEventsCount: events.length,
@@ -621,5 +908,96 @@ function round(n: number, dec: number): number {
     const f = 10 ** dec;
     return Math.round(n * f) / f;
 }
+
+/**
+ * Extrae las líneas de cabecera de un archivo raw.
+ * Las cabeceras tienen el patrón `{TYPE};DD/MM/YYYY HH:MM:SS;DEVICE;Sesión:N;`
+ * o `{TYPE};...;DEVICE;0;0` (variante ROTATIVO).
+ *
+ * Un archivo puede tener múltiples cabeceras si el dispositivo reinicia
+ * sesión durante el día — cada una marca el comienzo de una nueva sesión
+ * lógica dentro del mismo archivo. Mostrarlas revela cuántas sesiones
+ * raw existen antes de que SessionDetectorV2 las agrupe o descarte.
+ */
+async function extractHeadersFromFile(filePath: string, type: RawFileType): Promise<Array<{
+    lineNumber: number; raw: string; datetime: string | null; device: string | null; sessionNum: number | null;
+}>> {
+    const { createReadStream } = await import('fs');
+    const readline = await import('readline');
+    const prefix = `${type};`;
+    const headers: Array<{ lineNumber: number; raw: string; datetime: string | null; device: string | null; sessionNum: number | null }> = [];
+    let lineNumber = 0;
+
+    await new Promise<void>((resolve, reject) => {
+        const rl = readline.createInterface({ input: createReadStream(filePath), crlfDelay: Infinity });
+        rl.on('line', (line) => {
+            lineNumber++;
+            if (!line.startsWith(prefix)) return;
+            const parts = line.split(';');
+            const dtMatch = parts[1]?.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+            let datetime: string | null = null;
+            if (dtMatch) {
+                const [, d, m, y, h, mm, s] = dtMatch;
+                datetime = new Date(+y!, +m! - 1, +d!, +h!, +mm!, +s!).toISOString();
+            }
+            const device = (parts[2] ?? '').trim() || null;
+            const sesMatch = (parts[3] ?? '').match(/Sesi[óo]n:(\d+)/i);
+            const sessionNum = sesMatch ? parseInt(sesMatch[1]!, 10) : null;
+            headers.push({ lineNumber, raw: line, datetime, device, sessionNum });
+        });
+        rl.on('close', () => resolve());
+        rl.on('error', reject);
+    });
+
+    return headers;
+}
+
+/**
+ * GET /api/admin/forensics/headers?vehicleId=UUID&date=YYYY-MM-DD
+ *
+ * Devuelve las líneas de cabecera de cada archivo raw del día (4 tipos).
+ * Sirve para ver cuántas sesiones raw existen en cada archivo antes de
+ * que el pipeline las agrupe / descarte.
+ */
+router.get('/headers', async (req, res) => {
+    const parsed = listQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+    }
+    const { vehicleId, date } = parsed.data;
+
+    try {
+        const ctx = await resolveVehicleRawContext(vehicleId, req.orgId!, req.user!.role);
+        if (!ctx) return res.status(404).json({ success: false, error: 'Vehículo no encontrado en la organización' });
+
+        const perType: Record<RawFileType, unknown> = {} as Record<RawFileType, unknown>;
+        for (const type of FILE_TYPES) {
+            const dir = resolveTypeDir(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, type);
+            if (!dir) {
+                perType[type] = { files: [], totalHeaders: 0 };
+                continue;
+            }
+            const files = await findFilesForDay(dir, type, ctx.vehicle.identifier, date);
+            const filesWithHeaders = await Promise.all(files.map(async (filePath) => {
+                const headers = await extractHeadersFromFile(filePath, type).catch(() => []);
+                return { name: path.basename(filePath), headers };
+            }));
+            perType[type] = {
+                files: filesWithHeaders,
+                totalHeaders: filesWithHeaders.reduce((a, f) => a + f.headers.length, 0),
+            };
+        }
+
+        return res.json({
+            success: true,
+            vehicle: { id: ctx.vehicle.id, identifier: ctx.vehicle.identifier, name: ctx.vehicle.name },
+            date,
+            headers: perType,
+        });
+    } catch (error) {
+        logger.error('[adminForensics] headers error', error);
+        return res.status(500).json({ success: false, error: 'Error interno leyendo cabeceras' });
+    }
+});
 
 export default router;
