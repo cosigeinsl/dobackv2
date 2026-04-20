@@ -22,12 +22,21 @@ Todos los paquetes se generan con la skill `dobacksoft-entregables`
 - §3 gestión (ruta física + sincronización Trello automática).
 - §6 verificabilidad (cada afirmación rastreable a commits, logs, queries o filesystem).
 
-## Índice
+## Índice — entregables internos de norma
 
 | Fecha | Tipo | Archivo | Estado Trello | Observaciones |
 |-------|------|---------|--------------|---------------|
 | 2026-04-17 | E1 + E2 W16 | [`2026-04-17/`](2026-04-17/) | ✅ registrado | Cierre de auditoría v15 (anexo) |
 | 2026-04-20 | E1 | [`2026-04-20/`](2026-04-20/) | ✅ registrado | Hallazgo crítico: firmware silenciado en 3 dispositivos (estabilidad/GPS/rotativo desde 25-26 mar). Recálculo 90 d de velocidad media completado (195 KPIs, 0 errores). |
+
+## Reportes al cliente CMadrid (PDFs)
+
+Reportes organizacionales formales para entrega al cliente (no son entregables
+de norma §2; aquí por trazabilidad).
+
+| Periodo | Archivo | Generado |
+|---------|---------|----------|
+| Marzo 2026 | [`cliente/2026-03/CMadrid-Marzo-2026.pdf`](cliente/2026-03/CMadrid-Marzo-2026.pdf) | 2026-04-21 (primer reporte tras fix velocidad media) |
 
 ## Tarjetas Trello canónicas
 
