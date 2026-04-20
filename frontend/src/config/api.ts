@@ -75,6 +75,7 @@ export const FORENSICS_ENDPOINTS = {
     READ: `${API_BASE_URL}/api/admin/forensics/files/read`,
     ANALYZE: `${API_BASE_URL}/api/admin/forensics/analyze`,
     HEADERS: `${API_BASE_URL}/api/admin/forensics/headers`,
+    RAW_BY_TIMESTAMP: `${API_BASE_URL}/api/admin/forensics/raw-by-timestamp`,
 } as const;
 
 // Endpoints de reportes

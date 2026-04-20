@@ -229,6 +229,33 @@ const ForensicValidator: React.FC = () => {
     const rawLimit = 300;
     const [rawLoading, setRawLoading] = useState(false);
 
+    interface ByTsResponse {
+        type: FileType;
+        timestamp: string;
+        windowSec: number;
+        sources: string[];
+        lines: Array<{ absoluteIndex: number; source: string; text: string; parsedTimestamp: string | null }>;
+    }
+    const [byTsData, setByTsData] = useState<ByTsResponse | null>(null);
+    const [byTsLoading, setByTsLoading] = useState(false);
+    const byTsRef = React.useRef<HTMLDivElement | null>(null);
+
+    const viewRawAt = useCallback(async (type: FileType, timestamp: string, windowSec = 5) => {
+        if (!vehicleId || !date) return;
+        setByTsLoading(true);
+        try {
+            const res = await apiService.get(
+                `${FORENSICS_ENDPOINTS.RAW_BY_TIMESTAMP}?vehicleId=${vehicleId}&date=${date}&type=${type}&timestamp=${encodeURIComponent(timestamp)}&windowSec=${windowSec}`
+            );
+            setByTsData(res as ByTsResponse);
+            setTimeout(() => byTsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        } catch (err) {
+            logger.error('[ForensicValidator] raw-by-timestamp failed', { error: String(err) });
+        } finally {
+            setByTsLoading(false);
+        }
+    }, [vehicleId, date]);
+
     const runAnalysis = useCallback(async () => {
         if (!vehicleId || !date) {
             setError('Seleccioná vehículo y fecha');
@@ -714,6 +741,7 @@ const ForensicValidator: React.FC = () => {
                                                 <TableCell>sev</TableCell>
                                                 <TableCell align="right">SI</TableCell>
                                                 <TableCell align="right">SIF</TableCell>
+                                                <TableCell>ver</TableCell>
                                             </TableRow>
                                         </TableHead>
                                         <TableBody>
@@ -730,10 +758,13 @@ const ForensicValidator: React.FC = () => {
                                                     <TableCell><Chip label={e.severity ?? '—'} size="small" color={severityColor(e.severity)} /></TableCell>
                                                     <TableCell align="right">{e.si ?? '—'}</TableCell>
                                                     <TableCell align="right">{typeof e.sif === 'number' ? e.sif.toFixed(3) : '—'}</TableCell>
+                                                    <TableCell>
+                                                        <Button size="small" variant="outlined" onClick={() => viewRawAt('ESTABILIDAD', e.timestamp, 3)} sx={{ minWidth: 0, px: 1 }}>raw</Button>
+                                                    </TableCell>
                                                 </TableRow>
                                             ))}
                                             {analyzeData.processed.events.length === 0 && (
-                                                <TableRow><TableCell colSpan={5}>Sin eventos BD</TableCell></TableRow>
+                                                <TableRow><TableCell colSpan={6}>Sin eventos BD</TableCell></TableRow>
                                             )}
                                         </TableBody>
                                     </Table>
@@ -765,6 +796,7 @@ const ForensicValidator: React.FC = () => {
                                         <TableCell align="right">roll°</TableCell>
                                         <TableCell align="right">pitch°</TableCell>
                                         <TableCell>flag</TableCell>
+                                        <TableCell>ver raw</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -785,6 +817,10 @@ const ForensicValidator: React.FC = () => {
                                             <TableCell align="right">{ep.peak.roll}</TableCell>
                                             <TableCell align="right">{ep.peak.pitch}</TableCell>
                                             <TableCell>{ep.isLikelySensorArtifact && <Chip label="sensor?" size="small" color="warning" />}</TableCell>
+                                            <TableCell>
+                                                <Button size="small" variant="outlined" onClick={() => viewRawAt('ESTABILIDAD', ep.peak.timestamp, 3)} sx={{ minWidth: 0, px: 1 }}>ESTAB</Button>
+                                                <Button size="small" variant="outlined" onClick={() => viewRawAt('GPS', ep.peak.timestamp, 10)} sx={{ minWidth: 0, px: 1, ml: 0.3 }}>GPS</Button>
+                                            </TableCell>
                                         </TableRow>
                                     ))}
                                     {analyzeData.episodios.length === 0 && (
@@ -794,6 +830,37 @@ const ForensicValidator: React.FC = () => {
                             </Table>
                         </TableContainer>
                     </Paper>
+
+                    {/* Raw by timestamp — aparece al hacer click en un evento/episodio */}
+                    <div ref={byTsRef} />
+                    {(byTsData || byTsLoading) && (
+                        <Paper sx={{ p: 2, mb: 2, borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                                <Typography variant="h6">
+                                    Líneas raw alrededor de {byTsData?.timestamp ? byTsData.timestamp.substring(11, 23) : '...'}
+                                    {byTsData && ` (${byTsData.type}, ±${byTsData.windowSec}s)`}
+                                </Typography>
+                                <Button size="small" onClick={() => setByTsData(null)}>Cerrar</Button>
+                            </Box>
+                            {byTsLoading ? (
+                                <Box sx={{ textAlign: 'center', p: 2 }}><CircularProgress size={20} /></Box>
+                            ) : byTsData && byTsData.lines.length === 0 ? (
+                                <Alert severity="info">
+                                    No se encontraron líneas raw {byTsData.type} en la ventana pedida. Probá otro tipo de archivo.
+                                </Alert>
+                            ) : byTsData ? (
+                                <Paper variant="outlined" sx={{ maxHeight: 400, overflow: 'auto', p: 1, bgcolor: '#0b0b0b', color: '#d4d4d4', fontFamily: 'monospace', fontSize: 11 }}>
+                                    {byTsData.lines.map((l, i) => (
+                                        <div key={i}>
+                                            <span style={{ color: '#888', marginRight: 8 }}>{String(l.absoluteIndex + 1).padStart(7)}</span>
+                                            <span style={{ color: '#f0a', marginRight: 8 }}>{l.parsedTimestamp ? l.parsedTimestamp.substring(11, 23) : '—'}</span>
+                                            {l.text}
+                                        </div>
+                                    ))}
+                                </Paper>
+                            ) : null}
+                        </Paper>
+                    )}
 
                     {/* Raw viewer */}
                     <Paper sx={{ p: 2, mb: 2 }}>
@@ -805,13 +872,26 @@ const ForensicValidator: React.FC = () => {
                             <Tab label="CAN" value="CAN" />
                         </Tabs>
                         <Box sx={{ mt: 2 }}>
-                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1 }}>
+                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1, flexWrap: 'wrap' }}>
                                 <Button size="small" onClick={() => { const o = Math.max(0, rawOffset - rawLimit); setRawOffset(o); loadRawPage(rawTab, o); }} disabled={rawOffset === 0}>« Prev</Button>
                                 <Button size="small" onClick={() => { const o = rawOffset + rawLimit; setRawOffset(o); loadRawPage(rawTab, o); }} disabled={!rawData || rawOffset + rawLimit >= rawData.totalLines}>Next »</Button>
                                 <Typography variant="caption" sx={{ ml: 2 }}>
                                     {rawData ? `Líneas ${rawOffset + 1}–${rawOffset + (rawData.returnedLines ?? 0)} de ${rawData.totalLines?.toLocaleString()}` : ''}
                                 </Typography>
-                                {rawLoading && <CircularProgress size={16} sx={{ ml: 1 }} />}
+                                {rawLoading && <CircularProgress size={16} />}
+                                <Box sx={{ flex: 1 }} />
+                                <TextField
+                                    size="small" type="time" label="Ir a hora (HH:MM)"
+                                    InputLabelProps={{ shrink: true }}
+                                    inputProps={{ step: 1 }}
+                                    sx={{ width: 170 }}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        if (!v || !date) return;
+                                        const iso = `${date}T${v.length === 5 ? v + ':00' : v}.000Z`;
+                                        viewRawAt(rawTab, iso, rawTab === 'ESTABILIDAD' ? 3 : 15);
+                                    }}
+                                />
                             </Box>
                             <Paper variant="outlined" sx={{ maxHeight: 500, overflow: 'auto', p: 1, bgcolor: '#0b0b0b', color: '#d4d4d4', fontFamily: 'monospace', fontSize: 11 }}>
                                 {!rawData && !rawLoading && (
