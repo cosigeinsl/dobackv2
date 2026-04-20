@@ -35,7 +35,8 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from 'recharts';
 import { FORENSICS_ENDPOINTS } from '../../config/api';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { apiService } from '../../services/api';
@@ -501,6 +502,9 @@ const ForensicValidator: React.FC = () => {
                         })}
                     </Grid>
 
+                    {/* Timeline gráfico del día */}
+                    <ForensicTimeline analyzeData={analyzeData} onClickTimestamp={(ts) => viewRawAt('ESTABILIDAD', ts, 3)} />
+
                     {/* Síntomas de pipeline y datos */}
                     {(analyzeData.processed.emptyCompletedJobs.length > 0 ||
                       analyzeData.sensorArtifacts.length > 0 ||
@@ -911,6 +915,112 @@ const ForensicValidator: React.FC = () => {
                 </>
             )}
         </Container>
+    );
+};
+
+/**
+ * Timeline gráfico: 24h del día con episodios, eventos BD, artefactos sensor
+ * y velocidades imposibles superpuestos. Click en un punto dispara viewRawAt.
+ */
+const ForensicTimeline: React.FC<{
+    analyzeData: AnalyzeResponse;
+    onClickTimestamp: (ts: string) => void;
+}> = ({ analyzeData, onClickTimestamp }) => {
+    const tsToHourDecimal = (iso: string): number => {
+        const d = new Date(iso);
+        return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+    };
+    const fmtHour = (n: number): string => {
+        const h = Math.floor(n);
+        const m = Math.floor((n - h) * 60);
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    };
+
+    const episodios = useMemo(() =>
+        analyzeData.episodios.map(ep => ({
+            x: tsToHourDecimal(ep.peak.timestamp),
+            y: ep.peak.si,
+            timestamp: ep.peak.timestamp,
+            severity: ep.peak.severity,
+            artifact: ep.isLikelySensorArtifact,
+            kind: 'episodio' as const,
+        })),
+    [analyzeData.episodios]);
+
+    const bdEvents = useMemo(() =>
+        analyzeData.processed.events.map(e => ({
+            x: tsToHourDecimal(e.timestamp),
+            y: typeof e.si === 'number' ? e.si : 0.5,
+            timestamp: e.timestamp,
+            types: e.typesList?.join(', ') ?? e.type,
+            kind: 'evento_bd' as const,
+        })),
+    [analyzeData.processed.events]);
+
+    const sensorArts = useMemo(() =>
+        analyzeData.sensorArtifacts.map(ep => ({
+            x: tsToHourDecimal(ep.peak.timestamp),
+            y: ep.peak.si,
+            timestamp: ep.peak.timestamp,
+            kind: 'artefacto' as const,
+        })),
+    [analyzeData.sensorArtifacts]);
+
+    const impSpeeds = useMemo(() =>
+        analyzeData.impossibleSpeeds.sample.map(s => ({
+            x: tsToHourDecimal(s.timestamp),
+            y: 1.0,
+            timestamp: s.timestamp,
+            speed: s.speed,
+            kind: 'velocidad_imp' as const,
+        })),
+    [analyzeData.impossibleSpeeds]);
+
+    const renderTooltip = (props: { active?: boolean; payload?: Array<{ payload?: Record<string, unknown> }> }) => {
+        if (!props.active || !props.payload || props.payload.length === 0) return null;
+        const d = props.payload[0]?.payload as Record<string, unknown> | undefined;
+        if (!d) return null;
+        return (
+            <Paper sx={{ p: 1, fontSize: 11 }}>
+                <div><b>{String(d.kind)}</b></div>
+                <div>{typeof d.timestamp === 'string' ? d.timestamp.substring(11, 23) : ''}</div>
+                {typeof d.y === 'number' && <div>SI: {d.y.toFixed(3)}</div>}
+                {d.severity !== undefined && <div>sev: {String(d.severity)}</div>}
+                {d.artifact === true && <div style={{ color: '#d97706' }}>⚠ artefacto</div>}
+                {d.types !== undefined && <div>{String(d.types)}</div>}
+                {d.speed !== undefined && <div>speed: {String(d.speed)} km/h</div>}
+            </Paper>
+        );
+    };
+
+    const onClick = (data: unknown) => {
+        const d = data as { timestamp?: string } | undefined;
+        if (d?.timestamp) onClickTimestamp(d.timestamp);
+    };
+
+    return (
+        <Paper sx={{ p: 2, mb: 2 }}>
+            <Typography variant="h6" gutterBottom>Timeline del día (click en punto → ver raw)</Typography>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                Eje X: hora UTC. Eje Y: SI (menor = más grave). Círculos azules = episodios raw. Triángulos rojos = eventos BD. Cuadrados ámbar = artefactos de sensor. Estrellas moradas = velocidades imposibles.
+            </Typography>
+            <ResponsiveContainer width="100%" height={300}>
+                <ScatterChart margin={{ top: 10, right: 30, bottom: 20, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" dataKey="x" domain={[0, 24]} ticks={[0, 3, 6, 9, 12, 15, 18, 21, 24]} tickFormatter={fmtHour} label={{ value: 'hora', position: 'insideBottom', offset: -5 }} />
+                    <YAxis type="number" dataKey="y" domain={[0, 1]} label={{ value: 'SI / marker', angle: -90, position: 'insideLeft' }} />
+                    <ZAxis range={[40, 40]} />
+                    <Tooltip content={renderTooltip} />
+                    <Scatter name="Episodios" data={episodios} fill="#3b82f6" onClick={onClick} />
+                    <Scatter name="Eventos BD" data={bdEvents} fill="#ef4444" shape="triangle" onClick={onClick} />
+                    <Scatter name="Artefactos sensor" data={sensorArts} fill="#d97706" shape="square" onClick={onClick} />
+                    <Scatter name="Velocidad > 150 km/h" data={impSpeeds} fill="#a855f7" shape="star" onClick={onClick} />
+                </ScatterChart>
+            </ResponsiveContainer>
+            <Typography variant="caption" color="text.secondary">
+                {episodios.length} episodios · {bdEvents.length} eventos BD · {sensorArts.length} artefactos · {impSpeeds.length} velocidades imposibles
+            </Typography>
+        </Paper>
     );
 };
 
