@@ -137,7 +137,7 @@
     "osm-pbf-parser": "^2.3.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
-    "pdfkit": "^0.17.2",
+    "pdfkit": "^0.18.0",
     "pg": "^8.20.0",
     "puppeteer": "^24.9.0",
     "redis": "^5.11.0",
