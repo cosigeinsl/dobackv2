@@ -1,12 +1,10 @@
 import { prisma } from '../utils/db';
 
 /**
- * v15 T10-NEW-04: los métodos que leen sesiones excluyen TRAINING por defecto
- * (flota operativa, no formación). Si el caller necesita incluirlas, debe pasar
- * `type` explícito en el `where`.
+ * v15 T10-NEW-04: los métodos que leen sesiones siempre excluyen TRAINING
+ * (flota operativa, no formación). Sobreescribe cualquier `type` del caller.
  */
 function withOperationalSessions(where: Record<string, unknown>): Record<string, unknown> {
-    if ('type' in where) return where;
     return { ...where, type: { not: 'TRAINING' } };
 }
 
