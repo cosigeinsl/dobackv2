@@ -69,6 +69,13 @@ export const ANALYTICS_ENDPOINTS = {
     TRENDS: `${API_BASE_URL}/api/analytics/trends`,
 } as const;
 
+// Endpoints del validador forense de sesiones (ADMIN — cruza archivos raw con BD)
+export const FORENSICS_ENDPOINTS = {
+    LIST: `${API_BASE_URL}/api/admin/forensics/files/list`,
+    READ: `${API_BASE_URL}/api/admin/forensics/files/read`,
+    ANALYZE: `${API_BASE_URL}/api/admin/forensics/analyze`,
+} as const;
+
 // Endpoints de reportes
 export const REPORTS_ENDPOINTS = {
     GENERATE_PDF: `${API_BASE_URL}/api/reports/generate-pdf`,

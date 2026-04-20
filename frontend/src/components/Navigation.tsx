@@ -460,6 +460,14 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             ]
         },
         {
+            id: 'admin-forensics',
+            title: 'Validador Forense',
+            icon: <AssessmentIcon fontSize="small" />,
+            items: [
+                { text: 'Validador Forense', path: '/admin/forensics', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
             id: 'analisis',
             title: 'Análisis',
             icon: <StabilityIcon fontSize="small" />,
