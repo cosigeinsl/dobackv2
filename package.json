@@ -34,7 +34,7 @@
     "checks:security": "npm run audit:all"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.2",
+    "@prisma/client": "^7.7.0",
     "@types/node-cron": "^3.0.11",
     "axios": "^1.6.7",
     "bcryptjs": "^3.0.2",
