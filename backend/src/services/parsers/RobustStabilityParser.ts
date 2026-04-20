@@ -177,6 +177,18 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                     const [_, h, m, s] = marcadorMatch;
                     const nuevoMarcador = new Date(fechaSesionDetectada);
                     nuevoMarcador.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+                    // Rollover medianoche: si el marcador HH:MM:SS retrocede respecto al
+                    // anterior, el archivo cruzó las 00:00. Sumar día(s) hasta que avance.
+                    while (nuevoMarcador.getTime() < ultimoMarcadorTemporal.getTime()) {
+                        nuevoMarcador.setDate(nuevoMarcador.getDate() + 1);
+                    }
+                    // Ajustar fechaSesionDetectada para que los próximos marcadores usen
+                    // la fecha correcta al construir `new Date(fechaSesionDetectada)`.
+                    fechaSesionDetectada = new Date(
+                        nuevoMarcador.getFullYear(),
+                        nuevoMarcador.getMonth(),
+                        nuevoMarcador.getDate()
+                    );
                     ultimoMarcadorTemporal = nuevoMarcador;
                     lineasDesdeMarcador = 0;
                     contadores.marcadoresDetectados++;
@@ -296,6 +308,14 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                     const [_, h, m, s] = marcadorMatch;
                     const nuevoMarcador = new Date(fechaSesionDetectada);
                     nuevoMarcador.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+                    while (nuevoMarcador.getTime() < ultimoMarcadorTemporal.getTime()) {
+                        nuevoMarcador.setDate(nuevoMarcador.getDate() + 1);
+                    }
+                    fechaSesionDetectada = new Date(
+                        nuevoMarcador.getFullYear(),
+                        nuevoMarcador.getMonth(),
+                        nuevoMarcador.getDate()
+                    );
                     ultimoMarcadorTemporal = nuevoMarcador;
                     lineasDesdeMarcador = 0;
                     contadores.marcadoresDetectados++;
@@ -501,8 +521,21 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
                 continue;
             }
 
-            ultimoMarcadorTemporal = new Date(fechaSesionDetectada);
-            ultimoMarcadorTemporal.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+            const nuevoMarcador = new Date(fechaSesionDetectada);
+            nuevoMarcador.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+            // Rollover medianoche: si retrocede respecto al último marcador, avanzar día(s).
+            if (ultimoMarcadorTemporal) {
+                while (nuevoMarcador.getTime() < ultimoMarcadorTemporal.getTime()) {
+                    nuevoMarcador.setDate(nuevoMarcador.getDate() + 1);
+                }
+                // Avanzar la fecha base para futuros marcadores.
+                fechaSesionDetectada = new Date(
+                    nuevoMarcador.getFullYear(),
+                    nuevoMarcador.getMonth(),
+                    nuevoMarcador.getDate()
+                );
+            }
+            ultimoMarcadorTemporal = nuevoMarcador;
 
             lineasDesdeMarcador = 0;
             contadores.marcadoresDetectados++;
