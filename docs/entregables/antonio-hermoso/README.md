@@ -1,0 +1,51 @@
+# Entregables — Antonio Hermoso
+
+Carpeta compartida del trabajador según la **Norma de Trabajo y Entregables**
+del proyecto DobackSoft V3 (§3).
+
+## Estructura
+
+Una subcarpeta por fecha de entrega `YYYY-MM-DD`. Cada una contiene:
+
+- **Canónicos según norma (§2):**
+  - `diario-revision-datos.md` — E1, antes de 13:00 h (diario).
+  - `informe-semanal-W<NN>.md` — E2, último día laboral antes de 14:00 h (semanal).
+- **Anexos informativos** con prefijo `anexo-*.md` (no exigidos por la norma; trazabilidad).
+- **`README.md` del paquete** con checklist §3 (Trello, carpeta compartida, organización).
+
+## Generación
+
+Todos los paquetes se generan con la skill `dobacksoft-entregables`
+(`~/.claude/skills/dobacksoft-entregables/`), que asegura conformidad con:
+
+- §2 contenido (7 columnas E1, 4 secciones E2).
+- §3 gestión (ruta física + sincronización Trello automática).
+- §6 verificabilidad (cada afirmación rastreable a commits, logs, queries o filesystem).
+
+## Índice
+
+| Fecha | Tipo | Archivo | Estado Trello |
+|-------|------|---------|--------------|
+| 2026-04-17 | E1 + E2 W16 | [`2026-04-17/`](2026-04-17/) | ✅ registrado |
+| 2026-04-20 | E1 | [`2026-04-20/`](2026-04-20/) | ✅ registrado |
+
+## Tarjetas Trello canónicas
+
+- **Entregables Diarios (E1) - Antonio Hermoso** — lista "En curso" del board principal. Cada entrega E1 se registra como comentario fechado.
+- **Entregables Semanales (E2) - Antonio Hermoso** — lista "En curso" del board principal. Cada entrega E2 se registra como comentario fechado con la semana ISO.
+
+## Carpeta compartida externa
+
+**Confirmado con dirección (2026-04-20):** no existe carpeta externa tipo
+Drive/Dropbox asignada al trabajador. El repositorio es la fuente de verdad
+única. Los checklists §3 de los paquetes marcan ese ítem como `N/A` con
+esta nota.
+
+## Calendario operativo
+
+| Día | Entrega obligatoria | Plazo |
+|-----|---------------------|-------|
+| Lunes–Jueves | E1 diario | 13:00 h |
+| Viernes (o último día laboral) | E1 diario + **E2 semanal** | 14:00 h |
+
+Festivos o vacaciones: el E2 semanal se mueve al último día laboral efectivo de la semana.

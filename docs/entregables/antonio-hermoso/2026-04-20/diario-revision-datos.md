@@ -7,12 +7,14 @@
 
 ## Estado por vehículo
 
+> **Criterio por columna:** se evalúa con la fecha del último archivo real recibido del dispositivo por cada tipo de dato.
+
 | Vehículo | Subida | Tamaño | Estabilidad | Eventos | GPS | Rotativo | CAN | Estado |
 |----------|:------:|:------:|:-----------:|:-------:|:---:|:--------:|:---:|:------:|
-| 11.11 (DOBACK024) | OK (714 arch., último hoy) | OK | Revisar (última sesión procesada 15-abr) | Revisar | Revisar | OK | OK | **Revisar** |
-| 11.30 (DOBACK027) | OK (863 arch., último hoy) | OK | Error (última sesión procesada 01-abr) | Error | Error | OK | OK | **Error** |
-| 41.21 (DOBACK023) | OK (183 arch., último hoy) | OK | Revisar (última sesión procesada 15-abr) | Revisar | Revisar | OK | OK | **Revisar** |
-| 41.11 (DOBACK028) | Error (último archivo 18-mar, 33 días sin subir) | — | Error (última sesión 16-mar) | Error | Error | — | — | **Error** |
+| 11.11 (DOBACK024) | Revisar (CAN hoy; estabilidad/GPS/rotativo último 25-26 mar) | OK | **Error** (último archivo 26-mar, 25 días sin subir) | Error | Error (último 25-mar) | Error (último 25-mar) | OK (hoy) | **Error** |
+| 11.30 (DOBACK027) | Revisar (CAN hoy; estabilidad/GPS/rotativo último 25-26 mar) | OK | **Error** (último archivo 26-mar, 25 días sin subir) | Error | Error (último 25-mar) | Error (último 25-mar) | OK (hoy) | **Error** |
+| 41.21 (DOBACK023) | Revisar (CAN hoy; estabilidad/GPS/rotativo último 25-26 mar) | OK | **Error** (último archivo 26-mar, 25 días sin subir) | Error | Error (último 25-mar) | Error (último 25-mar) | OK (hoy) | **Error** |
+| 41.11 (DOBACK028) | **Error** (último archivo de cualquier tipo 18-mar, 33 días sin subir) | — | Error (último 18-mar) | Error | Error (último 18-mar) | Error (último 18-mar) | Error (último 18-mar) | **Error** |
 | 41.30 (DOBACK022) | — | — | — | — | — | — | — | Sin actividad |
 | 11.21 (DOBACK025) | — | — | — | — | — | — | — | Sin actividad |
 
@@ -25,15 +27,15 @@
 
 | # | Vehículo | Incidencia | Posible causa | Acción | Estado |
 |---|----------|-----------|---------------|--------|--------|
-| 1 | 41.11 (DOBACK028) | No sube archivos raw desde el 18 de marzo (33 días). Última sesión procesada el 16 de marzo. | **Posibles:** dispositivo apagado, conexión FTP perdida, vehículo fuera de servicio. **Sin certeza** — requiere contacto con responsable de flota. | Avisar al responsable de flota para verificar estado físico del dispositivo. | En curso |
-| 2 | 11.30 (DOBACK027) | El dispositivo sube archivos raw a diario (último hoy), pero las sesiones en la plataforma están paradas desde el 1 de abril — 19 días de archivos sin procesar. | **Certeza:** los archivos llegan al servidor. **Posible causa del no procesamiento:** cola de ingesta parada para este vehículo o error silencioso en el procesador. Pendiente de investigación. | Revisar logs de la cola de ingesta para este vehículo y relanzar procesamiento. | Pendiente |
-| 3 | 11.11 (DOBACK024) y 41.21 (DOBACK023) | Desfase de 5 días entre archivos raw (llegando hoy) y última sesión procesada (15 abril). Menor que el caso de 11.30. | **Posible:** ingesta con latencia habitual del fin de semana. Puede resolverse al ejecutarse la cola de procesamiento de hoy. | Monitorizar: si a las 15:00 h de hoy no se han procesado, investigar como incidencia #2. | En curso |
+| 1 | 11.11, 11.30 y 41.21 (DOBACK024/027/023) | **Patrón común en tres dispositivos:** la parte CAN sigue subiendo archivos al FTP (último de los tres: hoy 20-abr), pero **estabilidad, GPS y rotativo no suben nada desde el 25-26 de marzo** (25 días). Los informes de estabilidad al cliente desde esa fecha son datos viejos. | **Descartada:** problema de red o FTP — CAN llega sin problema. **Certeza:** los módulos de estabilidad/GPS/rotativo del firmware del dispositivo están silenciados o apagados. El patrón es idéntico en los tres vehículos, lo que apunta a una actualización/configuración común o un fallo de clase. | Avisar a Cosigein / responsable de hardware para revisar firmware o configuración remota de los dispositivos. Mientras tanto, marcar los informes de estabilidad posteriores al 26-mar como "sin datos nuevos". | Pendiente |
+| 2 | 41.11 (DOBACK028) | No sube ningún archivo (de ningún tipo) desde el 18 de marzo — 33 días. | **Posibles:** dispositivo apagado, vehículo fuera de servicio, conexión FTP caída en ese vehículo concreto. A diferencia de 11.11/11.30/41.21, aquí **tampoco** llega CAN: apunta a dispositivo totalmente caído, no a fallo parcial de firmware. | Avisar al responsable de flota para verificar físicamente el dispositivo en 41.11. | Pendiente |
+| 3 | 41.30 (DOBACK022) y 11.21 (DOBACK025) | Sin actividad histórica en la plataforma — 0 sesiones en base de datos. | **Posibles:** vehículos no instrumentados, dispositivos nunca activados o vehículos nuevos en catálogo sin dispositivo asignado. | Confirmar con la flota si estos vehículos deberían estar emitiendo datos. Si no, marcar como "sin servicio" en el catálogo. | Pendiente |
 | 4 | Todos los KPIs del sistema | Último recálculo de indicadores: 18 de abril 10:01 (hace 2 días). El recálculo histórico de 90 días con la fórmula nueva de velocidad media (pendiente desde el 17 abril) sigue sin lanzar. | **Certeza:** la corrección de la fórmula está aplicada en producción, pero los valores históricos mantienen la fórmula antigua hasta que se relance el cálculo sobre el rango pasado. | Lanzar recálculo de los últimos 90 días antes del próximo PDF al cliente. | Pendiente |
 
 ## Acciones pendientes
 
-1. Contactar al responsable de flota por el dispositivo 41.11 (DOBACK028) — 33 días sin subir.
-2. Revisar cola de ingesta de 11.30 (DOBACK027) y relanzar procesamiento de los archivos del 2 al 20 de abril.
-3. Lanzar recálculo de KPIs de los últimos 90 días con la fórmula nueva de velocidad media.
-4. Enchufar al cron el script diario de verificación de datos para automatizar esta revisión.
-5. Volver a revisar a las 15:00 h el estado de 11.11 y 41.21 — si no se han procesado los archivos de hoy, investigar pipeline general.
+1. **URGENTE** — avisar a Cosigein / responsable de hardware: los módulos de estabilidad/GPS/rotativo del firmware están silenciados en 3 dispositivos (11.11, 11.30, 41.21) desde hace 25 días. Los informes al cliente desde el 26-mar no tienen datos nuevos de estos módulos.
+2. Avisar al responsable de flota por el dispositivo 41.11 (DOBACK028) — 33 días sin ningún archivo.
+3. Confirmar si 41.30 y 11.21 deberían estar emitiendo o son vehículos sin dispositivo.
+4. Lanzar recálculo de KPIs de los últimos 90 días con la fórmula nueva de velocidad media (antes del próximo PDF cliente).
+5. Enchufar al cron el script `daily-vehicle-healthcheck` para automatizar esta revisión — con alerta si un dispositivo deja de subir estabilidad/GPS/rotativo durante > 48 h pese a seguir subiendo CAN. **Bloqueante:** el script está en el repositorio pero no en la imagen Docker actualmente desplegada del servidor; requiere redeploy previo del backend (commit `b0e3038a`).
