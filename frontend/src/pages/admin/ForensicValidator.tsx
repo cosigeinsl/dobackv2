@@ -565,6 +565,70 @@ const ForensicValidator: React.FC = () => {
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
             {analyzeData && (
+                <Accordion defaultExpanded sx={{ mb: 2, bgcolor: 'grey.50' }}>
+                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                        <Typography variant="subtitle2">📖 Glosario — qué significa cada término (ciérralo cuando lo hayas leído)</Typography>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                        <Grid container spacing={2}>
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <Typography variant="subtitle2" gutterBottom>Tipos de archivo raw del dispositivo</Typography>
+                                <Box component="dl" sx={{ '& dt': { fontWeight: 'bold', fontSize: 12, mt: 1 }, '& dd': { fontSize: 12, ml: 2, mb: 0.5 } }}>
+                                    <dt>GPS</dt>
+                                    <dd>Posición (lat/lon), altitud, velocidad, satélites, calidad HDOP. Muestreo ~1 Hz.</dd>
+                                    <dt>ESTABILIDAD</dt>
+                                    <dd>Sensor IMU: aceleraciones, velocidades angulares, ángulos, índices SI y SIF. Muestreo 10 Hz (10 por segundo).</dd>
+                                    <dt>ROTATIVO</dt>
+                                    <dd>Estado del rotativo (luces/sirena de emergencia): 0=apagado, 1=encendido. Muestreo ~1 Hz.</dd>
+                                    <dt>CAN</dt>
+                                    <dd>Bus CAN del vehículo: PGN J1939 con telemetría motor, frenos, etc.</dd>
+                                </Box>
+
+                                <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>Índices de estabilidad</Typography>
+                                <Box component="dl" sx={{ '& dt': { fontWeight: 'bold', fontSize: 12, mt: 1 }, '& dd': { fontSize: 12, ml: 2, mb: 0.5 } }}>
+                                    <dt>SI (Índice de Estabilidad)</dt>
+                                    <dd>Valor entre 0 y 1 que resume cuán cerca está el vehículo de volcar. <b>1 = estable, 0 = vuelco inminente</b>. Umbrales: &lt;0.20 GRAVE · &lt;0.35 MODERADA · &lt;0.50 LEVE · ≥0.50 normal.</dd>
+                                    <dt>SIF (Índice de Estabilidad Frontal)</dt>
+                                    <dd>Similar al SI pero específico del eje frontal (pitch / cabeceo). Umbral crítico 0.17 (discutible para camión de bomberos — ver INCONS-04).</dd>
+                                </Box>
+                            </Grid>
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <Typography variant="subtitle2" gutterBottom>Magnitudes físicas</Typography>
+                                <Box component="dl" sx={{ '& dt': { fontWeight: 'bold', fontSize: 12, mt: 1 }, '& dd': { fontSize: 12, ml: 2, mb: 0.5 } }}>
+                                    <dt>roll (°)</dt>
+                                    <dd>Inclinación LATERAL del vehículo (balanceo izquierda-derecha). Positivo = hacia derecha.</dd>
+                                    <dt>pitch (°)</dt>
+                                    <dd>Inclinación FRONTAL del vehículo (cabeceo adelante-atrás). Positivo = morro hacia arriba.</dd>
+                                    <dt>ax, ay, az (m/s²)</dt>
+                                    <dd>Aceleraciones longitudinal (ax), lateral (ay), vertical (az). az≈9.81 en reposo.</dd>
+                                    <dt>gx, gy, gz (°/s)</dt>
+                                    <dd>Velocidades angulares (giros por segundo) en cada eje.</dd>
+                                </Box>
+
+                                <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>Conceptos del análisis</Typography>
+                                <Box component="dl" sx={{ '& dt': { fontWeight: 'bold', fontSize: 12, mt: 1 }, '& dd': { fontSize: 12, ml: 2, mb: 0.5 } }}>
+                                    <dt>Sesión raw (Sesión:N)</dt>
+                                    <dd>Cada "periodo de uso" que el dispositivo separa dentro de un día. Marca una cabecera `TIPO;fecha;DOBACK024;Sesión:N;` al inicio.</dd>
+                                    <dt>Cabecera vs primer registro</dt>
+                                    <dd>La cabecera es la línea metadata; el primer registro es el primer dato real. Si hay desfase (ej. 60s) el módulo arrancó tarde.</dd>
+                                    <dt>Episodio</dt>
+                                    <dd>Grupo de muestras consecutivas con SI &lt; 0.50 — candidato a "evento peligroso".</dd>
+                                    <dt>Artefacto de sensor</dt>
+                                    <dd>Episodio &lt;1.5s con pitch+roll+gy extremos simultáneos — compatible con golpe al dispositivo o reinicio IMU, NO maniobra real.</dd>
+                                    <dt>Orphan</dt>
+                                    <dd>Episodio del crudo sin evento correspondiente en la BD de la aplicación — el pipeline lo perdió (posible falso negativo).</dd>
+                                    <dt>Floating</dt>
+                                    <dd>Evento BD fuera del rango temporal del crudo — dato espurio o fechado mal.</dd>
+                                    <dt>Rotativo ON</dt>
+                                    <dd>Periodo continuo con rotativo=1: una intervención / emergencia.</dd>
+                                </Box>
+                            </Grid>
+                        </Grid>
+                    </AccordionDetails>
+                </Accordion>
+            )}
+
+            {analyzeData && (
                 <>
                     {/* Health score + summary */}
                     <Paper sx={{ p: 2, mb: 2 }}>
@@ -733,20 +797,18 @@ const ForensicValidator: React.FC = () => {
                                     <AccordionDetails>
                                         <Typography variant="subtitle2" gutterBottom>Inicio y fin de cada archivo dentro de la sesión</Typography>
                                         <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                                            <b>Cabecera</b> = timestamp que el dispositivo anotó al abrir el archivo · <b>Primer registro</b> = primer dato real con valores
-                                            · <b>Último registro</b> = último dato antes de que el módulo cierre la sesión · <b>Gap cabecera→dato</b> = retraso
-                                            de arranque del módulo.
+                                            Cada fila = un tipo de archivo. Así ves si todos abrieron la sesión a la misma hora, si alguno arrancó tarde, y sobre todo si terminan en el mismo minuto.
                                         </Typography>
                                         <TableContainer>
                                             <Table size="small">
                                                 <TableHead>
                                                     <TableRow>
                                                         <TableCell>Archivo</TableCell>
-                                                        <TableCell>Cabecera</TableCell>
-                                                        <TableCell>Primer registro</TableCell>
-                                                        <TableCell>Último registro</TableCell>
-                                                        <TableCell align="right">Gap cab→dato</TableCell>
-                                                        <TableCell align="right">Registros</TableCell>
+                                                        <TableCell>Cabecera<br/><small style={{ fontWeight: 'normal', color: '#666' }}>hora que el dispositivo anotó al abrir</small></TableCell>
+                                                        <TableCell>Primer registro real<br/><small style={{ fontWeight: 'normal', color: '#666' }}>primer dato con valores</small></TableCell>
+                                                        <TableCell>Último registro<br/><small style={{ fontWeight: 'normal', color: '#666' }}>antes de la siguiente sesión</small></TableCell>
+                                                        <TableCell align="right">Retraso de arranque<br/><small style={{ fontWeight: 'normal', color: '#666' }}>cabecera → primer dato</small></TableCell>
+                                                        <TableCell align="right">Nº de registros</TableCell>
                                                     </TableRow>
                                                 </TableHead>
                                                 <TableBody>
@@ -782,20 +844,20 @@ const ForensicValidator: React.FC = () => {
                                         {s.rotativeOps.length > 0 && (
                                             <Box sx={{ mt: 2 }}>
                                                 <Typography variant="subtitle2" gutterBottom>
-                                                    Rotativo encendido (emergencias) — {s.rotativeOps.length} activación(es)
+                                                    Rotativo encendido durante la sesión — {s.rotativeOps.length} activación(es)
                                                 </Typography>
                                                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                                                    Tramos donde el rotativo pasa de 0 a 1 y vuelve a 0. Click en los botones para ver las líneas crudas del archivo.
+                                                    Cada fila es una intervención: tramo continuo donde el rotativo pasó de 0 a 1. Los botones abren las líneas crudas del archivo en esos instantes.
                                                 </Typography>
                                                 <TableContainer>
                                                     <Table size="small">
                                                         <TableHead>
                                                             <TableRow>
-                                                                <TableCell>#</TableCell>
-                                                                <TableCell>Inicio</TableCell>
-                                                                <TableCell>Fin</TableCell>
-                                                                <TableCell align="right">Duración</TableCell>
-                                                                <TableCell>ver raw</TableCell>
+                                                                <TableCell>Nº</TableCell>
+                                                                <TableCell>Inicio (hora)</TableCell>
+                                                                <TableCell>Fin (hora)</TableCell>
+                                                                <TableCell align="right">Duración (min)</TableCell>
+                                                                <TableCell>Ver líneas crudas</TableCell>
                                                             </TableRow>
                                                         </TableHead>
                                                         <TableBody>
@@ -857,14 +919,17 @@ const ForensicValidator: React.FC = () => {
 
                             <Grid container spacing={2} sx={{ mt: 1 }}>
                                 <Grid size={{ xs: 12, md: 6 }}>
-                                    <Typography variant="subtitle2" gutterBottom>Rangos temporales por archivo</Typography>
+                                    <Typography variant="subtitle2" gutterBottom>Rangos temporales por archivo (día completo)</Typography>
+                                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                        Primer y último dato de cada archivo en las 24h. Si los 3 archivos no terminan a la vez (desvío &gt; 2 min) el firmware puede tener un módulo que siguió grabando solo.
+                                    </Typography>
                                     <TableContainer>
                                         <Table size="small">
                                             <TableHead>
                                                 <TableRow>
-                                                    <TableCell>Archivo</TableCell>
-                                                    <TableCell>Primer timestamp</TableCell>
-                                                    <TableCell>Último timestamp</TableCell>
+                                                    <TableCell>Tipo de archivo</TableCell>
+                                                    <TableCell>Primer registro</TableCell>
+                                                    <TableCell>Último registro</TableCell>
                                                 </TableRow>
                                             </TableHead>
                                             <TableBody>
@@ -889,17 +954,20 @@ const ForensicValidator: React.FC = () => {
                                     )}
                                 </Grid>
                                 <Grid size={{ xs: 12, md: 6 }}>
-                                    <Typography variant="subtitle2" gutterBottom>Concordancia de cabeceras (inicio de cada sesión raw)</Typography>
+                                    <Typography variant="subtitle2" gutterBottom>Concordancia de cabeceras entre archivos</Typography>
+                                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                        Para cada <b>Sesión:N</b> marcada por el dispositivo, hora de la cabecera en cada archivo. En un equipo sano los 4 arrancan en el mismo segundo. Fila ámbar = desvío &gt; 5s (un módulo arrancó tarde).
+                                    </Typography>
                                     <TableContainer>
                                         <Table size="small">
                                             <TableHead>
                                                 <TableRow>
-                                                    <TableCell>Sesión</TableCell>
-                                                    <TableCell>GPS</TableCell>
-                                                    <TableCell>EST</TableCell>
-                                                    <TableCell>ROT</TableCell>
-                                                    <TableCell>CAN</TableCell>
-                                                    <TableCell align="right">Desvío</TableCell>
+                                                    <TableCell>Sesión nº</TableCell>
+                                                    <TableCell>GPS<br/><small style={{ fontWeight: 'normal' }}>inicio</small></TableCell>
+                                                    <TableCell>ESTABILIDAD<br/><small style={{ fontWeight: 'normal' }}>inicio</small></TableCell>
+                                                    <TableCell>ROTATIVO<br/><small style={{ fontWeight: 'normal' }}>inicio</small></TableCell>
+                                                    <TableCell>CAN<br/><small style={{ fontWeight: 'normal' }}>inicio</small></TableCell>
+                                                    <TableCell align="right">Desvío máx</TableCell>
                                                 </TableRow>
                                             </TableHead>
                                             <TableBody>
@@ -937,17 +1005,20 @@ const ForensicValidator: React.FC = () => {
                                 </Grid>
                                 <Grid size={{ xs: 12, md: 6 }}>
                                     <Typography variant="subtitle2" gutterBottom>
-                                        Sesiones operativas (rotativo encendido) — {analyzeData.narrative.operationalRunsCount} total · {Math.round(analyzeData.narrative.operationalRunsTotalSec / 60)} min
+                                        Activaciones de rotativo (emergencias del día) — {analyzeData.narrative.operationalRunsCount} total · {Math.round(analyzeData.narrative.operationalRunsTotalSec / 60)} min acumulados
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                        Cada fila es un tramo donde el rotativo pasó de 0 a 1 y volvió a 0. El <b>botón ROT</b> muestra las líneas del archivo ROTATIVO cerca de la activación; <b>GPS</b> muestra dónde estaba el vehículo.
                                     </Typography>
                                     <TableContainer sx={{ maxHeight: 200 }}>
                                         <Table size="small" stickyHeader>
                                             <TableHead>
                                                 <TableRow>
-                                                    <TableCell>#</TableCell>
-                                                    <TableCell>Inicio</TableCell>
-                                                    <TableCell>Fin</TableCell>
-                                                    <TableCell align="right">Duración</TableCell>
-                                                    <TableCell>ver raw</TableCell>
+                                                    <TableCell>Nº</TableCell>
+                                                    <TableCell>Inicio (hora)</TableCell>
+                                                    <TableCell>Fin (hora)</TableCell>
+                                                    <TableCell align="right">Duración (min)</TableCell>
+                                                    <TableCell>Ver raw</TableCell>
                                                 </TableRow>
                                             </TableHead>
                                             <TableBody>
@@ -1199,18 +1270,21 @@ const ForensicValidator: React.FC = () => {
                     <Grid container spacing={2} sx={{ mb: 2 }}>
                         <Grid size={{ xs: 12, md: 6 }}>
                             <Paper sx={{ p: 2 }}>
-                                <Typography variant="h6" gutterBottom>Top puntos sospechosos (raw)</Typography>
+                                <Typography variant="h6" gutterBottom>Top puntos sospechosos (crudo)</Typography>
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                    Las muestras individuales del archivo ESTABILIDAD con SI más bajo (= más peligro). Ordenadas de peor a menos peor. Cada fila es una muestra de 100 ms del sensor.
+                                </Typography>
                                 <TableContainer sx={{ maxHeight: 400 }}>
                                     <Table size="small" stickyHeader>
                                         <TableHead>
                                             <TableRow>
-                                                <TableCell>timestamp</TableCell>
-                                                <TableCell align="right">SI</TableCell>
-                                                <TableCell align="right">SIF</TableCell>
-                                                <TableCell>sev</TableCell>
-                                                <TableCell align="right">roll°</TableCell>
-                                                <TableCell align="right">pitch°</TableCell>
-                                                <TableCell align="right">ay</TableCell>
+                                                <TableCell>Hora</TableCell>
+                                                <TableCell align="right">SI<br/><small style={{ fontWeight: 'normal' }}>estabilidad</small></TableCell>
+                                                <TableCell align="right">SIF<br/><small style={{ fontWeight: 'normal' }}>frontal</small></TableCell>
+                                                <TableCell>Severidad</TableCell>
+                                                <TableCell align="right">Roll (°)<br/><small style={{ fontWeight: 'normal' }}>lateral</small></TableCell>
+                                                <TableCell align="right">Pitch (°)<br/><small style={{ fontWeight: 'normal' }}>frontal</small></TableCell>
+                                                <TableCell align="right">ay (m/s²)<br/><small style={{ fontWeight: 'normal' }}>lat. accel</small></TableCell>
                                             </TableRow>
                                         </TableHead>
                                         <TableBody>
@@ -1235,17 +1309,20 @@ const ForensicValidator: React.FC = () => {
                         </Grid>
                         <Grid size={{ xs: 12, md: 6 }}>
                             <Paper sx={{ p: 2 }}>
-                                <Typography variant="h6" gutterBottom>Eventos BD ({analyzeData.processed.eventsTotal} totales)</Typography>
+                                <Typography variant="h6" gutterBottom>Eventos guardados en la app (BD) — {analyzeData.processed.eventsTotal} totales</Typography>
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                    Eventos que el pipeline de DobackSoft efectivamente generó y guardó en la base de datos tras procesar la sesión. Cada evento tiene uno o varios tipos (p.ej. VUELCO_LATERAL + ZONA_INESTABLE).
+                                </Typography>
                                 <TableContainer sx={{ maxHeight: 400 }}>
                                     <Table size="small" stickyHeader>
                                         <TableHead>
                                             <TableRow>
-                                                <TableCell>timestamp</TableCell>
-                                                <TableCell>tipos</TableCell>
-                                                <TableCell>sev</TableCell>
+                                                <TableCell>Hora</TableCell>
+                                                <TableCell>Tipos detectados</TableCell>
+                                                <TableCell>Severidad</TableCell>
                                                 <TableCell align="right">SI</TableCell>
                                                 <TableCell align="right">SIF</TableCell>
-                                                <TableCell>ver</TableCell>
+                                                <TableCell>Raw</TableCell>
                                             </TableRow>
                                         </TableHead>
                                         <TableBody>
@@ -1280,27 +1357,28 @@ const ForensicValidator: React.FC = () => {
                     {/* Episodios agrupados */}
                     <Paper sx={{ p: 2, mb: 2 }}>
                         <Typography variant="h6" gutterBottom>
-                            Episodios del raw ({analyzeData.episodiosTotal} detectados)
+                            Episodios detectados en el crudo ({analyzeData.episodiosTotal})
                         </Typography>
-                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                            Agrupaciones consecutivas de muestras con SI&lt;0.50. Cada episodio representa una maniobra continua,
-                            clasificada con los mismos umbrales del EventDetector real. Los marcados en ámbar son probables
-                            artefactos del sensor (INCONS-08).
+                        <Typography variant="body2" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                            Un <b>episodio</b> es un tramo continuo de muestras con SI&nbsp;&lt;&nbsp;0.50 (= peligro). El validador los clasifica
+                            con los mismos umbrales que el detector real (reconstruyendo qué tipos tendría el evento: VUELCO_LATERAL,
+                            FRENADA_SEVERA, etc.). Las filas en <b style={{ color: '#d97706' }}>ámbar</b> son episodios muy cortos con extremos
+                            físicos — <b>probable golpe al dispositivo o reinicio del IMU, NO maniobra real</b> (INCONS-08).
                         </Typography>
                         <TableContainer sx={{ maxHeight: 400 }}>
                             <Table size="small" stickyHeader>
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell>inicio</TableCell>
-                                        <TableCell align="right">ms</TableCell>
-                                        <TableCell align="right">n</TableCell>
-                                        <TableCell align="right">SI pico</TableCell>
-                                        <TableCell align="right">SIF</TableCell>
-                                        <TableCell>tipos reconstruidos</TableCell>
-                                        <TableCell align="right">roll°</TableCell>
-                                        <TableCell align="right">pitch°</TableCell>
-                                        <TableCell>flag</TableCell>
-                                        <TableCell>ver raw</TableCell>
+                                        <TableCell>Inicio</TableCell>
+                                        <TableCell align="right">Duración<br/><small style={{ fontWeight: 'normal' }}>ms</small></TableCell>
+                                        <TableCell align="right">Muestras<br/><small style={{ fontWeight: 'normal' }}>n</small></TableCell>
+                                        <TableCell align="right">SI mínimo<br/><small style={{ fontWeight: 'normal' }}>pico</small></TableCell>
+                                        <TableCell align="right">SIF<br/><small style={{ fontWeight: 'normal' }}>en el pico</small></TableCell>
+                                        <TableCell>Tipos detectados<br/><small style={{ fontWeight: 'normal' }}>por clasificador</small></TableCell>
+                                        <TableCell align="right">Roll (°)<br/><small style={{ fontWeight: 'normal' }}>lateral</small></TableCell>
+                                        <TableCell align="right">Pitch (°)<br/><small style={{ fontWeight: 'normal' }}>frontal</small></TableCell>
+                                        <TableCell>Artefacto?</TableCell>
+                                        <TableCell>Ver raw</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
