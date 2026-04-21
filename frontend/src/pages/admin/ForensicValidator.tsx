@@ -13,6 +13,10 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import FolderIcon from '@mui/icons-material/Folder';
 import DownloadIcon from '@mui/icons-material/Download';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Accordion from '@mui/material/Accordion';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import AccordionDetails from '@mui/material/AccordionDetails';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -158,7 +162,26 @@ interface HeadersResponse {
     }>;
 }
 
+interface SessionAnalysis {
+    sessionNum: number;
+    perType: Record<string, {
+        headerISO: string | null;
+        firstDataISO: string | null;
+        lastDataISO: string | null;
+        headerToFirstDataSec: number | null;
+        samples: number;
+    }>;
+    headerDriftSec: number | null;
+    endDriftSec: number | null;
+    rotativeOps: Array<{ startISO: string; endISO: string; durationSec: number; samples: number }>;
+    rotativeActiveSec: number;
+    gpsOutagesDuringRot: Array<{ startISO: string; endISO: string; durationSec: number }>;
+    observations: Array<{ severity: 'info' | 'warning' | 'error'; text: string }>;
+}
+
 interface Narrative {
+    explanation?: string;
+    sessionAnalysis?: SessionAnalysis[];
     ranges: {
         estabilidad: { first: string | null; last: string | null };
         gps: { first: string | null; last: string | null };
@@ -616,6 +639,12 @@ const ForensicValidator: React.FC = () => {
                     </Paper>
 
                     {/* Files + headers cards */}
+                    <Typography variant="h6" sx={{ mt: 3, mb: 0.5 }}>Archivos raw del día</Typography>
+                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                        Los 4 archivos que subió el dispositivo al servidor. "Cabeceras raw" = cuántas sesiones marcó el dispositivo en ese
+                        archivo. Si hay 4 cabeceras significa que el dispositivo consideró 4 periodos distintos en el día (p. ej. arranque mañana,
+                        regreso mediodía, salida tarde, salida noche).
+                    </Typography>
                     <Grid container spacing={2} sx={{ mb: 2 }}>
                         {listData && (['GPS', 'ESTABILIDAD', 'ROTATIVO', 'CAN'] as FileType[]).map(t => {
                             const f = listData.files[t];
@@ -665,6 +694,144 @@ const ForensicValidator: React.FC = () => {
                             );
                         })}
                     </Grid>
+
+                    {/* Explicación + Análisis por SESIÓN (como lo hacen los compañeros) */}
+                    {analyzeData.narrative?.explanation && (
+                        <Alert severity="info" sx={{ mb: 2 }}>
+                            <Typography variant="subtitle2">Qué estás viendo</Typography>
+                            <Typography variant="body2">{analyzeData.narrative.explanation}</Typography>
+                        </Alert>
+                    )}
+
+                    {analyzeData.narrative?.sessionAnalysis && analyzeData.narrative.sessionAnalysis.length > 0 && (
+                        <Paper sx={{ p: 2, mb: 2, borderLeft: '4px solid', borderLeftColor: 'success.main' }}>
+                            <Typography variant="h6">Análisis por sesión</Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                El dispositivo marca cada "Sesión:N" en sus archivos. Aquí se compara, para cada sesión, cuándo empieza y
+                                termina cada tipo de archivo (GPS, ESTABILIDAD, ROTATIVO, CAN), si hay desfase entre ellos, si hubo activaciones
+                                del rotativo y si el GPS se perdió durante una emergencia. Desfases &gt; 1 min entre archivos de una misma
+                                sesión apuntan a que un módulo del firmware siguió grabando solo tras el corte.
+                            </Typography>
+                            {analyzeData.narrative.sessionAnalysis.map((s) => (
+                                <Accordion key={s.sessionNum} defaultExpanded>
+                                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                        <Typography sx={{ fontWeight: 'bold' }}>
+                                            Sesión {s.sessionNum}
+                                        </Typography>
+                                        <Box sx={{ ml: 2, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                                            {s.rotativeActiveSec > 0 && (
+                                                <Chip label={`${Math.round(s.rotativeActiveSec / 60)} min rotativo`} size="small" color="error" />
+                                            )}
+                                            {s.endDriftSec !== null && s.endDriftSec > 60 && (
+                                                <Chip label={`fin desviado ${Math.round(s.endDriftSec / 60)} min`} size="small" color="warning" />
+                                            )}
+                                            {s.observations.length > 0 && (
+                                                <Chip label={`${s.observations.length} observación(es)`} size="small" />
+                                            )}
+                                        </Box>
+                                    </AccordionSummary>
+                                    <AccordionDetails>
+                                        <Typography variant="subtitle2" gutterBottom>Inicio y fin de cada archivo dentro de la sesión</Typography>
+                                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                            <b>Cabecera</b> = timestamp que el dispositivo anotó al abrir el archivo · <b>Primer registro</b> = primer dato real con valores
+                                            · <b>Último registro</b> = último dato antes de que el módulo cierre la sesión · <b>Gap cabecera→dato</b> = retraso
+                                            de arranque del módulo.
+                                        </Typography>
+                                        <TableContainer>
+                                            <Table size="small">
+                                                <TableHead>
+                                                    <TableRow>
+                                                        <TableCell>Archivo</TableCell>
+                                                        <TableCell>Cabecera</TableCell>
+                                                        <TableCell>Primer registro</TableCell>
+                                                        <TableCell>Último registro</TableCell>
+                                                        <TableCell align="right">Gap cab→dato</TableCell>
+                                                        <TableCell align="right">Registros</TableCell>
+                                                    </TableRow>
+                                                </TableHead>
+                                                <TableBody>
+                                                    {(['ESTABILIDAD', 'GPS', 'ROTATIVO', 'CAN'] as const).map(t => {
+                                                        const p = s.perType[t];
+                                                        if (!p) return null;
+                                                        return (
+                                                            <TableRow key={t}>
+                                                                <TableCell sx={{ fontWeight: 'bold' }}>{t}</TableCell>
+                                                                <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{p.headerISO ? p.headerISO.substring(11, 19) : '—'}</TableCell>
+                                                                <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{p.firstDataISO ? p.firstDataISO.substring(11, 19) : '—'}</TableCell>
+                                                                <TableCell sx={{ fontFamily: 'monospace', fontSize: 11, fontWeight: 'bold' }}>{p.lastDataISO ? p.lastDataISO.substring(11, 19) : '—'}</TableCell>
+                                                                <TableCell align="right">{p.headerToFirstDataSec !== null ? `${p.headerToFirstDataSec}s` : '—'}</TableCell>
+                                                                <TableCell align="right">{p.samples.toLocaleString()}</TableCell>
+                                                            </TableRow>
+                                                        );
+                                                    })}
+                                                </TableBody>
+                                            </Table>
+                                        </TableContainer>
+
+                                        {s.observations.length > 0 && (
+                                            <Box sx={{ mt: 2 }}>
+                                                <Typography variant="subtitle2" gutterBottom>Observaciones de esta sesión</Typography>
+                                                {s.observations.map((o, i) => (
+                                                    <Alert key={i} severity={o.severity} sx={{ mb: 0.5 }}>
+                                                        <Typography variant="body2">{o.text}</Typography>
+                                                    </Alert>
+                                                ))}
+                                            </Box>
+                                        )}
+
+                                        {s.rotativeOps.length > 0 && (
+                                            <Box sx={{ mt: 2 }}>
+                                                <Typography variant="subtitle2" gutterBottom>
+                                                    Rotativo encendido (emergencias) — {s.rotativeOps.length} activación(es)
+                                                </Typography>
+                                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                                    Tramos donde el rotativo pasa de 0 a 1 y vuelve a 0. Click en los botones para ver las líneas crudas del archivo.
+                                                </Typography>
+                                                <TableContainer>
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>#</TableCell>
+                                                                <TableCell>Inicio</TableCell>
+                                                                <TableCell>Fin</TableCell>
+                                                                <TableCell align="right">Duración</TableCell>
+                                                                <TableCell>ver raw</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {s.rotativeOps.map((r, i) => (
+                                                                <TableRow key={i}>
+                                                                    <TableCell>{i + 1}</TableCell>
+                                                                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.startISO.substring(11, 19)}</TableCell>
+                                                                    <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.endISO.substring(11, 19)}</TableCell>
+                                                                    <TableCell align="right">{Math.round(r.durationSec / 60)} min</TableCell>
+                                                                    <TableCell>
+                                                                        <Button size="small" variant="outlined" onClick={() => viewRawAt('ROTATIVO', r.startISO, 30)} sx={{ minWidth: 0, px: 1, fontSize: 10 }}>ROT</Button>
+                                                                        <Button size="small" variant="outlined" onClick={() => viewRawAt('GPS', r.startISO, 30)} sx={{ minWidth: 0, px: 1, ml: 0.3, fontSize: 10 }}>GPS</Button>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            </Box>
+                                        )}
+
+                                        {s.gpsOutagesDuringRot.length > 0 && (
+                                            <Alert severity="warning" sx={{ mt: 2 }}>
+                                                <Typography variant="subtitle2">GPS sin señal durante rotativo activo</Typography>
+                                                {s.gpsOutagesDuringRot.map((g, i) => (
+                                                    <Typography key={i} variant="body2" sx={{ fontFamily: 'monospace', fontSize: 11 }}>
+                                                        · {g.startISO.substring(11, 19)} → {g.endISO.substring(11, 19)} ({Math.round(g.durationSec / 60)} min)
+                                                    </Typography>
+                                                ))}
+                                            </Alert>
+                                        )}
+                                    </AccordionDetails>
+                                </Accordion>
+                            ))}
+                        </Paper>
+                    )}
 
                     {/* Narrativa + concordancia */}
                     {analyzeData.narrative && (
@@ -958,7 +1125,13 @@ const ForensicValidator: React.FC = () => {
                     <Paper sx={{ p: 2, mb: 2 }}>
                         <Typography variant="h6" gutterBottom>
                             <WarningIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
-                            Diff raw vs BD (ventana ±{analyzeData.diff.windowSec}s · comparación por episodios)
+                            Diff raw vs base de datos
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Compara lo que muestra el archivo crudo (episodios continuos con SI &lt; 0.50 = "maniobras peligrosas") contra los
+                            eventos que la aplicación realmente generó en base de datos. <b>Orphans</b> = episodios que están en el crudo pero
+                            NO tienen evento en BD (falso negativo — pipeline los perdió). <b>Floating</b> = eventos en BD fuera del rango
+                            temporal del crudo (fecha rara). Ventana de tolerancia: ±{analyzeData.diff.windowSec}s.
                         </Typography>
                         <Grid container spacing={2}>
                             <Grid size={{ xs: 12, md: 4 }}>
@@ -1001,6 +1174,11 @@ const ForensicValidator: React.FC = () => {
                         <Typography variant="h6" gutterBottom>
                             <ErrorOutlineIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
                             Inconsistencias lógicas de taxonomía
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Comprobaciones de que las etiquetas que pone el detector a cada evento tienen sentido físico. Por ejemplo, un
+                            camión no puede estar volcando a la izquierda y derivando a la derecha al mismo tiempo. Verde = pasa, rojo =
+                            hay eventos BD del día con combinaciones imposibles.
                         </Typography>
                         {analyzeData.logicalInconsistencies.map(inc => {
                             const hit = inc.affectedCount > 0;
