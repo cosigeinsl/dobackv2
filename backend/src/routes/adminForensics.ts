@@ -845,6 +845,21 @@ router.get('/analyze', async (req, res) => {
 
         const inconsistenciesActive = inconsistenciesDetected.filter(i => i.affectedCount > 0).length;
         const gpsCoverage = gpsResult ? gpsResult.estadisticas.porcentajeValido : null;
+
+        // --- Narrativa y concordancia entre archivos --------------------
+        const headersByType = {} as Record<RawFileType, Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }>>;
+        for (const type of FILE_TYPES) {
+            const dir = resolveTypeDir(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, type);
+            if (!dir) { headersByType[type] = []; continue; }
+            const filesOfType = await findFilesForDay(dir, type, ctx.vehicle.identifier, date);
+            const all: Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }> = [];
+            for (const fp of filesOfType) {
+                const hs = await extractHeadersFromFile(fp, type).catch(() => []);
+                for (const h of hs) all.push({ datetime: h.datetime, sessionNum: h.sessionNum, lineNumber: h.lineNumber });
+            }
+            headersByType[type] = all;
+        }
+        const narrative = buildNarrativeAnalysis(stabResult, gpsResult, rotResult, headersByType, date);
         const health = calculateHealthScore({
             orphans,
             floating,
@@ -908,6 +923,7 @@ router.get('/analyze', async (req, res) => {
                 windowSec: diffWindowSec,
             },
             logicalInconsistencies: inconsistenciesDetected,
+            narrative,
         });
     } catch (error) {
         logger.error('[adminForensics] analyze error', error);
@@ -973,6 +989,287 @@ async function extractHeadersFromFile(filePath: string, type: RawFileType): Prom
     });
 
     return headers;
+}
+
+/**
+ * Distancia haversine entre dos puntos GPS en metros.
+ */
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371000;
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/**
+ * Construye el análisis narrativo de concordancia para un día de un vehículo.
+ * Cruza GPS + ESTABILIDAD + ROTATIVO + cabeceras y produce observaciones tipo
+ * "GPS tardó X min en adquirir fix", "gap GPS con rotativo activo", "sesiones
+ * operativas detectadas", etc. Estilo CAUSA → CERTEZA.
+ */
+function buildNarrativeAnalysis(
+    stab: ReturnType<typeof parseEstabilidadRobust> | null,
+    gps: ReturnType<typeof parseGPSRobust> | null,
+    rot: ReturnType<typeof parseRotativoRobust> | null,
+    headersByType: Record<RawFileType, Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }>>,
+    dateISO: string
+): Record<string, unknown> {
+    const narrative: string[] = [];
+    const observations: Array<{ severity: 'info' | 'warning' | 'error'; title: string; detail: string }> = [];
+
+    const stabMeds = stab?.mediciones ?? [];
+    const gpsPts = gps?.puntos ?? [];
+    const rotMeds = rot?.mediciones ?? [];
+
+    const firstStab = stabMeds[0]?.timestamp ?? null;
+    const lastStab = stabMeds[stabMeds.length - 1]?.timestamp ?? null;
+    const firstGps = gpsPts[0]?.timestamp ?? null;
+    const lastGps = gpsPts[gpsPts.length - 1]?.timestamp ?? null;
+    const firstRot = rotMeds[0]?.timestamp ?? null;
+    const lastRot = rotMeds[rotMeds.length - 1]?.timestamp ?? null;
+
+    // -- 1. Concordancia de cabeceras entre tipos --------------------
+    const headerConcordance: Array<{ sessionNum: number | null; gps: string | null; estabilidad: string | null; rotativo: string | null; can: string | null; maxDriftSec: number | null }> = [];
+    const allSessions = new Set<number>();
+    for (const t of FILE_TYPES) {
+        for (const h of headersByType[t] ?? []) {
+            if (typeof h.sessionNum === 'number') allSessions.add(h.sessionNum);
+        }
+    }
+    for (const sn of Array.from(allSessions).sort((a, b) => a - b)) {
+        const per: Partial<Record<RawFileType, string | null>> = {};
+        for (const t of FILE_TYPES) {
+            per[t] = headersByType[t]?.find(h => h.sessionNum === sn)?.datetime ?? null;
+        }
+        const times = Object.values(per).filter((v): v is string => !!v).map(v => new Date(v).getTime());
+        const drift = times.length >= 2 ? (Math.max(...times) - Math.min(...times)) / 1000 : null;
+        headerConcordance.push({
+            sessionNum: sn,
+            gps: per.GPS ?? null,
+            estabilidad: per.ESTABILIDAD ?? null,
+            rotativo: per.ROTATIVO ?? null,
+            can: per.CAN ?? null,
+            maxDriftSec: drift,
+        });
+        if (drift !== null && drift > 5) {
+            observations.push({
+                severity: 'warning',
+                title: `Sesión ${sn}: cabeceras desalineadas ${drift.toFixed(0)}s entre archivos`,
+                detail: `Los 4 archivos marcan inicio de Sesión ${sn} pero con desvío de ${drift.toFixed(0)}s. En dispositivo sano arrancan a la vez (< 2s). Puede indicar que un módulo del firmware arrancó más tarde que los otros.`,
+            });
+        }
+    }
+
+    // -- 2. Concordancia de fin de archivos -------------------------
+    const endTimes = { gps: lastGps, estabilidad: lastStab, rotativo: lastRot };
+    const endTimestamps = Object.values(endTimes).filter((v): v is Date => v instanceof Date).map(d => d.getTime());
+    let endDriftSec: number | null = null;
+    if (endTimestamps.length >= 2) {
+        endDriftSec = (Math.max(...endTimestamps) - Math.min(...endTimestamps)) / 1000;
+        if (endDriftSec > 120) {
+            const pairs: Array<[string, Date | null]> = [['GPS', lastGps], ['ESTABILIDAD', lastStab], ['ROTATIVO', lastRot]];
+            const sorted = pairs.filter((p): p is [string, Date] => p[1] instanceof Date).sort((a, b) => a[1].getTime() - b[1].getTime());
+            const first = sorted[0]!;
+            const last = sorted[sorted.length - 1]!;
+            observations.push({
+                severity: 'warning',
+                title: `Archivos no terminan a la vez (desvío ${Math.round(endDriftSec / 60)} min)`,
+                detail: `${first[0]} acaba a ${first[1].toISOString().substring(11, 19)} pero ${last[0]} sigue grabando hasta ${last[1].toISOString().substring(11, 19)}. Si el vehículo se apagó, los 3 módulos deberían cerrar a la vez.`,
+            });
+        }
+    }
+
+    // -- 3. Tiempo de adquisición GPS (desde arranque) --------------
+    let gpsAcquisitionSec: number | null = null;
+    if (firstStab && firstGps) {
+        const firstValidGps = gpsPts.find(p => p.speed >= 0 && Number.isFinite(p.latitude) && p.satellites >= 4);
+        if (firstValidGps) {
+            gpsAcquisitionSec = (firstValidGps.timestamp.getTime() - firstStab.getTime()) / 1000;
+            if (gpsAcquisitionSec > 60) {
+                observations.push({
+                    severity: 'info',
+                    title: `GPS tardó ${Math.round(gpsAcquisitionSec / 60)} min en adquirir señal desde el arranque`,
+                    detail: `Estabilidad empezó a las ${firstStab.toISOString().substring(11, 19)} pero primer fix GPS válido (≥4 sats) fue a las ${firstValidGps.timestamp.toISOString().substring(11, 19)}. Normal si el vehículo arrancó en parque cerrado; revisar si > 10 min de forma repetida.`,
+                });
+            }
+        }
+    }
+
+    // -- 4. Sesiones operativas desde ROTATIVO (transiciones 0→1→0) --
+    interface OperationalRun {
+        startISO: string;
+        endISO: string;
+        durationSec: number;
+        samples: number;
+    }
+    const operationalRuns: OperationalRun[] = [];
+    if (rotMeds.length > 0) {
+        let runStart: Date | null = null;
+        let runStartSamples = 0;
+        for (let i = 0; i < rotMeds.length; i++) {
+            const r = rotMeds[i]!;
+            const on = r.state === '1';
+            if (on && runStart === null) {
+                runStart = r.timestamp;
+                runStartSamples = i;
+            } else if (!on && runStart !== null) {
+                const prev = rotMeds[i - 1]!;
+                operationalRuns.push({
+                    startISO: runStart.toISOString(),
+                    endISO: prev.timestamp.toISOString(),
+                    durationSec: (prev.timestamp.getTime() - runStart.getTime()) / 1000,
+                    samples: i - runStartSamples,
+                });
+                runStart = null;
+            }
+        }
+        if (runStart !== null) {
+            const last = rotMeds[rotMeds.length - 1]!;
+            operationalRuns.push({
+                startISO: runStart.toISOString(),
+                endISO: last.timestamp.toISOString(),
+                durationSec: (last.timestamp.getTime() - runStart.getTime()) / 1000,
+                samples: rotMeds.length - runStartSamples,
+            });
+        }
+    }
+
+    // -- 5. GPS sin señal mientras ROTATIVO=1 (emergencia sin posición) --
+    const gpsOutagesDuringRot: Array<{ startISO: string; endISO: string; durationSec: number }> = [];
+    if (rotMeds.length > 0 && gpsPts.length > 0) {
+        const gpsValidTimes = gpsPts.filter(p => Number.isFinite(p.latitude) && p.satellites >= 4).map(p => p.timestamp.getTime()).sort((a, b) => a - b);
+        for (const run of operationalRuns) {
+            if (run.durationSec < 30) continue;
+            const start = new Date(run.startISO).getTime();
+            const end = new Date(run.endISO).getTime();
+            const gpsInRun = gpsValidTimes.filter(t => t >= start && t <= end);
+            if (gpsInRun.length === 0) {
+                gpsOutagesDuringRot.push({ startISO: run.startISO, endISO: run.endISO, durationSec: run.durationSec });
+                continue;
+            }
+            let maxGap = 0;
+            let gapStart = start;
+            let gapEnd = start;
+            for (let i = 0; i < gpsInRun.length; i++) {
+                const prev = i === 0 ? start : gpsInRun[i - 1]!;
+                const gap = gpsInRun[i]! - prev;
+                if (gap > maxGap) {
+                    maxGap = gap;
+                    gapStart = prev;
+                    gapEnd = gpsInRun[i]!;
+                }
+            }
+            const tailGap = end - gpsInRun[gpsInRun.length - 1]!;
+            if (tailGap > maxGap) {
+                maxGap = tailGap;
+                gapStart = gpsInRun[gpsInRun.length - 1]!;
+                gapEnd = end;
+            }
+            if (maxGap > 60000) {
+                gpsOutagesDuringRot.push({
+                    startISO: new Date(gapStart).toISOString(),
+                    endISO: new Date(gapEnd).toISOString(),
+                    durationSec: maxGap / 1000,
+                });
+            }
+        }
+        if (gpsOutagesDuringRot.length > 0) {
+            observations.push({
+                severity: 'warning',
+                title: `${gpsOutagesDuringRot.length} gap(s) GPS durante rotativo activo`,
+                detail: `Detectados tramos de emergencia (rotativo=1) con GPS sin fix válido > 60s. Posible pérdida de señal urbana o antena desconectada durante la intervención.`,
+            });
+        }
+    }
+
+    // -- 6. Recorrido GPS --------------------------------------------
+    let totalKm = 0;
+    let movingSec = 0;
+    let stoppedSec = 0;
+    let speedMaxKmh = 0;
+    let firstMovementTs: Date | null = null;
+    if (gpsPts.length > 1) {
+        for (let i = 1; i < gpsPts.length; i++) {
+            const a = gpsPts[i - 1]!;
+            const b = gpsPts[i]!;
+            if (!Number.isFinite(a.latitude) || !Number.isFinite(b.latitude)) continue;
+            const dMeters = haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
+            const dtSec = (b.timestamp.getTime() - a.timestamp.getTime()) / 1000;
+            if (dtSec <= 0 || dtSec > 60) continue;
+            totalKm += dMeters / 1000;
+            if (b.speed > 2) {
+                movingSec += dtSec;
+                if (firstMovementTs === null) firstMovementTs = b.timestamp;
+            } else {
+                stoppedSec += dtSec;
+            }
+            if (b.speed > speedMaxKmh) speedMaxKmh = b.speed;
+        }
+    }
+    const tripSummary = {
+        totalKm: round(totalKm, 2),
+        movingSec: Math.round(movingSec),
+        stoppedSec: Math.round(stoppedSec),
+        speedMaxKmh: round(speedMaxKmh, 1),
+        firstMovementISO: firstMovementTs ? firstMovementTs.toISOString() : null,
+        timeToFirstMovementMin: firstMovementTs && firstStab
+            ? round((firstMovementTs.getTime() - firstStab.getTime()) / 60000, 1)
+            : null,
+    };
+    if (tripSummary.timeToFirstMovementMin !== null && tripSummary.timeToFirstMovementMin > 5) {
+        observations.push({
+            severity: 'info',
+            title: `El vehículo tardó ${tripSummary.timeToFirstMovementMin} min desde encendido hasta empezar a moverse`,
+            detail: `Primer movimiento detectado (velocidad > 2 km/h) a ${firstMovementTs?.toISOString().substring(11, 19)}. Compatible con pre-arranque en parque o espera antes de salir.`,
+        });
+    }
+
+    // -- 7. Generar narrativa en lenguaje de negocio -----------------
+    const fmtHour = (d: Date | null) => (d ? d.toISOString().substring(11, 19) : '—');
+    const fmtDuration = (sec: number) => {
+        const h = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60);
+        return h > 0 ? `${h}h ${m}min` : `${m}min`;
+    };
+    const activeMin = operationalRuns.reduce((a, r) => a + r.durationSec, 0) / 60;
+    narrative.push(
+        `El día ${dateISO} el vehículo arrancó a las ${fmtHour(firstStab)} y dejó de registrar a las ${fmtHour(lastStab)} — jornada de ${fmtDuration(lastStab && firstStab ? (lastStab.getTime() - firstStab.getTime()) / 1000 : 0)}.`
+    );
+    if (firstMovementTs) {
+        narrative.push(
+            `El recorrido empezó a las ${fmtHour(firstMovementTs)} (${tripSummary.timeToFirstMovementMin} min tras el encendido). Se recorrieron ${tripSummary.totalKm} km con velocidad máxima ${tripSummary.speedMaxKmh} km/h; en movimiento ${fmtDuration(tripSummary.movingSec)}, parado ${fmtDuration(tripSummary.stoppedSec)}.`
+        );
+    } else {
+        narrative.push('El GPS no registró movimiento en toda la jornada (velocidad ≤ 2 km/h).');
+    }
+    narrative.push(
+        `El rotativo se activó ${operationalRuns.length} vez${operationalRuns.length === 1 ? '' : 'es'} totalizando ${fmtDuration(Math.round(activeMin * 60))} de emergencia.${operationalRuns.length > 0 ? ' Activaciones: ' + operationalRuns.slice(0, 5).map(r => `${fmtHour(new Date(r.startISO))} (${fmtDuration(r.durationSec)})`).join(', ') : ''}`
+    );
+    if (endDriftSec !== null && endDriftSec > 120) {
+        narrative.push(`ATENCIÓN: los archivos no cierran a la misma hora (desvío ${Math.round(endDriftSec / 60)} min entre GPS/ESTABILIDAD/ROTATIVO). Apuntaría a que algún módulo siguió grabando solo tras el apagado.`);
+    }
+    if (gpsAcquisitionSec !== null && gpsAcquisitionSec > 60) {
+        narrative.push(`El GPS tardó ${Math.round(gpsAcquisitionSec / 60)} min en adquirir señal tras el encendido — normal si el vehículo arrancó en parque cubierto.`);
+    }
+
+    return {
+        ranges: {
+            estabilidad: { first: firstStab?.toISOString() ?? null, last: lastStab?.toISOString() ?? null },
+            gps: { first: firstGps?.toISOString() ?? null, last: lastGps?.toISOString() ?? null },
+            rotativo: { first: firstRot?.toISOString() ?? null, last: lastRot?.toISOString() ?? null },
+            endDriftSec: endDriftSec !== null ? Math.round(endDriftSec) : null,
+        },
+        headerConcordance,
+        gpsAcquisitionSec: gpsAcquisitionSec !== null ? Math.round(gpsAcquisitionSec) : null,
+        operationalRuns,
+        operationalRunsCount: operationalRuns.length,
+        operationalRunsTotalSec: Math.round(operationalRuns.reduce((a, r) => a + r.durationSec, 0)),
+        gpsOutagesDuringRot,
+        trip: tripSummary,
+        observations,
+        narrative,
+    };
 }
 
 const byTimestampQuerySchema = listQuerySchema.extend({

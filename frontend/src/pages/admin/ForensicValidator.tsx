@@ -158,11 +158,44 @@ interface HeadersResponse {
     }>;
 }
 
+interface Narrative {
+    ranges: {
+        estabilidad: { first: string | null; last: string | null };
+        gps: { first: string | null; last: string | null };
+        rotativo: { first: string | null; last: string | null };
+        endDriftSec: number | null;
+    };
+    headerConcordance: Array<{
+        sessionNum: number | null;
+        gps: string | null;
+        estabilidad: string | null;
+        rotativo: string | null;
+        can: string | null;
+        maxDriftSec: number | null;
+    }>;
+    gpsAcquisitionSec: number | null;
+    operationalRuns: Array<{ startISO: string; endISO: string; durationSec: number; samples: number }>;
+    operationalRunsCount: number;
+    operationalRunsTotalSec: number;
+    gpsOutagesDuringRot: Array<{ startISO: string; endISO: string; durationSec: number }>;
+    trip: {
+        totalKm: number;
+        movingSec: number;
+        stoppedSec: number;
+        speedMaxKmh: number;
+        firstMovementISO: string | null;
+        timeToFirstMovementMin: number | null;
+    };
+    observations: Array<{ severity: 'info' | 'warning' | 'error'; title: string; detail: string }>;
+    narrative: string[];
+}
+
 interface AnalyzeResponse {
     success: boolean;
     vehicle: { id: string; identifier: string; name: string };
     date: string;
     healthScore: HealthScore;
+    narrative?: Narrative;
     raw: {
         stability: Record<string, unknown>;
         gps: Record<string, unknown>;
@@ -632,6 +665,157 @@ const ForensicValidator: React.FC = () => {
                             );
                         })}
                     </Grid>
+
+                    {/* Narrativa + concordancia */}
+                    {analyzeData.narrative && (
+                        <Paper sx={{ p: 2, mb: 2, borderLeft: '4px solid', borderLeftColor: 'primary.main' }}>
+                            <Typography variant="h6" gutterBottom>Resumen del día — narrativa</Typography>
+                            <Box component="ul" sx={{ m: 0, pl: 3, '& li': { mb: 0.5 } }}>
+                                {analyzeData.narrative.narrative.map((p, i) => (
+                                    <li key={i}><Typography variant="body2">{p}</Typography></li>
+                                ))}
+                            </Box>
+
+                            {analyzeData.narrative.observations.length > 0 && (
+                                <>
+                                    <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>Observaciones de concordancia</Typography>
+                                    {analyzeData.narrative.observations.map((o, i) => (
+                                        <Alert key={i} severity={o.severity} sx={{ mb: 0.5 }}>
+                                            <Typography variant="subtitle2">{o.title}</Typography>
+                                            <Typography variant="body2">{o.detail}</Typography>
+                                        </Alert>
+                                    ))}
+                                </>
+                            )}
+
+                            <Grid container spacing={2} sx={{ mt: 1 }}>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <Typography variant="subtitle2" gutterBottom>Rangos temporales por archivo</Typography>
+                                    <TableContainer>
+                                        <Table size="small">
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>Archivo</TableCell>
+                                                    <TableCell>Primer timestamp</TableCell>
+                                                    <TableCell>Último timestamp</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {(['estabilidad', 'gps', 'rotativo'] as const).map(t => {
+                                                    const r = analyzeData.narrative!.ranges[t];
+                                                    return (
+                                                        <TableRow key={t}>
+                                                            <TableCell sx={{ textTransform: 'uppercase', fontWeight: 'bold' }}>{t}</TableCell>
+                                                            <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.first ? r.first.substring(11, 19) : '—'}</TableCell>
+                                                            <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.last ? r.last.substring(11, 19) : '—'}</TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
+                                    {typeof analyzeData.narrative.ranges.endDriftSec === 'number' && (
+                                        <Typography variant="caption" color={analyzeData.narrative.ranges.endDriftSec > 120 ? 'error.main' : 'text.secondary'} sx={{ mt: 0.5, display: 'block' }}>
+                                            Desvío entre fin de archivos: <b>{analyzeData.narrative.ranges.endDriftSec}s</b>
+                                            {analyzeData.narrative.ranges.endDriftSec > 120 && ' — los archivos no cierran a la vez'}
+                                        </Typography>
+                                    )}
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <Typography variant="subtitle2" gutterBottom>Concordancia de cabeceras (inicio de cada sesión raw)</Typography>
+                                    <TableContainer>
+                                        <Table size="small">
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>Sesión</TableCell>
+                                                    <TableCell>GPS</TableCell>
+                                                    <TableCell>EST</TableCell>
+                                                    <TableCell>ROT</TableCell>
+                                                    <TableCell>CAN</TableCell>
+                                                    <TableCell align="right">Desvío</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {analyzeData.narrative.headerConcordance.map((c, i) => (
+                                                    <TableRow key={i} sx={c.maxDriftSec !== null && c.maxDriftSec > 5 ? { bgcolor: 'warning.lighter' } : undefined}>
+                                                        <TableCell>{c.sessionNum}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 10 }}>{c.gps ? c.gps.substring(11, 19) : '—'}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 10 }}>{c.estabilidad ? c.estabilidad.substring(11, 19) : '—'}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 10 }}>{c.rotativo ? c.rotativo.substring(11, 19) : '—'}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 10 }}>{c.can ? c.can.substring(11, 19) : '—'}</TableCell>
+                                                        <TableCell align="right">{c.maxDriftSec !== null ? `${c.maxDriftSec.toFixed(0)}s` : '—'}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                                {analyzeData.narrative.headerConcordance.length === 0 && (
+                                                    <TableRow><TableCell colSpan={6}>Sin cabeceras</TableCell></TableRow>
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
+                                </Grid>
+                            </Grid>
+
+                            <Grid container spacing={2} sx={{ mt: 1 }}>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <Typography variant="subtitle2" gutterBottom>Recorrido</Typography>
+                                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                                        <Chip label={`${analyzeData.narrative.trip.totalKm} km`} />
+                                        <Chip label={`Máx ${analyzeData.narrative.trip.speedMaxKmh} km/h`} />
+                                        <Chip label={`En movimiento ${Math.round(analyzeData.narrative.trip.movingSec / 60)} min`} color="success" />
+                                        <Chip label={`Parado ${Math.round(analyzeData.narrative.trip.stoppedSec / 60)} min`} />
+                                        {analyzeData.narrative.gpsAcquisitionSec !== null && (
+                                            <Chip label={`GPS fix en ${Math.round(analyzeData.narrative.gpsAcquisitionSec)}s`} />
+                                        )}
+                                    </Box>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <Typography variant="subtitle2" gutterBottom>
+                                        Sesiones operativas (rotativo encendido) — {analyzeData.narrative.operationalRunsCount} total · {Math.round(analyzeData.narrative.operationalRunsTotalSec / 60)} min
+                                    </Typography>
+                                    <TableContainer sx={{ maxHeight: 200 }}>
+                                        <Table size="small" stickyHeader>
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>#</TableCell>
+                                                    <TableCell>Inicio</TableCell>
+                                                    <TableCell>Fin</TableCell>
+                                                    <TableCell align="right">Duración</TableCell>
+                                                    <TableCell>ver raw</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {analyzeData.narrative.operationalRuns.slice(0, 10).map((r, i) => (
+                                                    <TableRow key={i}>
+                                                        <TableCell>{i + 1}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.startISO.substring(11, 19)}</TableCell>
+                                                        <TableCell sx={{ fontFamily: 'monospace', fontSize: 11 }}>{r.endISO.substring(11, 19)}</TableCell>
+                                                        <TableCell align="right">{Math.round(r.durationSec / 60)} min</TableCell>
+                                                        <TableCell>
+                                                            <Button size="small" variant="outlined" onClick={() => viewRawAt('ROTATIVO', r.startISO, 30)} sx={{ minWidth: 0, px: 1, fontSize: 10 }}>ROT</Button>
+                                                            <Button size="small" variant="outlined" onClick={() => viewRawAt('GPS', r.startISO, 30)} sx={{ minWidth: 0, px: 1, ml: 0.3, fontSize: 10 }}>GPS</Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                                {analyzeData.narrative.operationalRuns.length === 0 && (
+                                                    <TableRow><TableCell colSpan={5}>Sin activaciones de rotativo en la jornada</TableCell></TableRow>
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
+                                    {analyzeData.narrative.gpsOutagesDuringRot.length > 0 && (
+                                        <Alert severity="warning" sx={{ mt: 1 }}>
+                                            <b>{analyzeData.narrative.gpsOutagesDuringRot.length} gap(s) GPS durante rotativo activo:</b>
+                                            <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                                                {analyzeData.narrative.gpsOutagesDuringRot.slice(0, 3).map((g, i) => (
+                                                    <li key={i}><Typography variant="caption">{g.startISO.substring(11, 19)} → {g.endISO.substring(11, 19)} ({Math.round(g.durationSec / 60)} min)</Typography></li>
+                                                ))}
+                                            </Box>
+                                        </Alert>
+                                    )}
+                                </Grid>
+                            </Grid>
+                        </Paper>
+                    )}
 
                     {/* Timeline gráfico del día */}
                     <ForensicTimeline analyzeData={analyzeData} onClickTimestamp={(ts) => viewRawAt('ESTABILIDAD', ts, 3)} />
