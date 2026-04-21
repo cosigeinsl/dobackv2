@@ -182,7 +182,10 @@ interface AnalyzeResponse {
     diff: {
         rawSuspectPointsCount: number;
         bdEventsCount: number;
-        orphansRawNotInBD: { count: number; sample: SuspectPoint[] };
+        episodiosCount?: number;
+        episodiosNoArtefacto?: number;
+        episodiosBySeverity?: { GRAVE: number; MODERADA: number; LEVE: number };
+        orphansRawNotInBD: { count: number; sample: Array<Record<string, unknown>> };
         floatingBDNotInRaw: { count: number; sample: Array<Record<string, unknown>> };
         windowSec: number;
     };
@@ -771,22 +774,29 @@ const ForensicValidator: React.FC = () => {
                     <Paper sx={{ p: 2, mb: 2 }}>
                         <Typography variant="h6" gutterBottom>
                             <WarningIcon sx={{ verticalAlign: 'middle', mr: 1 }} />
-                            Diff raw vs BD (ventana ±{analyzeData.diff.windowSec}s)
+                            Diff raw vs BD (ventana ±{analyzeData.diff.windowSec}s · comparación por episodios)
                         </Typography>
                         <Grid container spacing={2}>
                             <Grid size={{ xs: 12, md: 4 }}>
                                 <Card variant="outlined"><CardContent>
-                                    <Typography variant="overline">Puntos raw sospechosos</Typography>
-                                    <Typography variant="h4">{analyzeData.diff.rawSuspectPointsCount}</Typography>
-                                    <Typography variant="caption" color="text.secondary">SI &lt; 0.50 (top mostrados)</Typography>
+                                    <Typography variant="overline">Episodios raw</Typography>
+                                    <Typography variant="h4">{analyzeData.diff.episodiosNoArtefacto ?? '—'}</Typography>
+                                    <Typography variant="caption" color="text.secondary">(no artefactos)</Typography>
+                                    {analyzeData.diff.episodiosBySeverity && (
+                                        <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
+                                            <Chip label={`G: ${analyzeData.diff.episodiosBySeverity.GRAVE}`} size="small" color="error" />
+                                            <Chip label={`M: ${analyzeData.diff.episodiosBySeverity.MODERADA}`} size="small" color="warning" />
+                                            <Chip label={`L: ${analyzeData.diff.episodiosBySeverity.LEVE}`} size="small" color="info" />
+                                        </Box>
+                                    )}
                                 </CardContent></Card>
                             </Grid>
                             <Grid size={{ xs: 12, md: 4 }}>
                                 <Card variant="outlined" sx={{ bgcolor: analyzeData.diff.orphansRawNotInBD.count > 0 ? 'error.lighter' : undefined }}>
                                     <CardContent>
-                                        <Typography variant="overline">Orphans (raw sin evento BD)</Typography>
+                                        <Typography variant="overline">Orphans (episodios sin evento BD)</Typography>
                                         <Typography variant="h4">{analyzeData.diff.orphansRawNotInBD.count}</Typography>
-                                        <Typography variant="caption" color="text.secondary">Falso negativo potencial</Typography>
+                                        <Typography variant="caption" color="text.secondary">Falso negativo: el detector no los promovió a evento</Typography>
                                     </CardContent>
                                 </Card>
                             </Grid>

@@ -898,6 +898,11 @@ router.get('/analyze', async (req, res) => {
                 bdEventsCount: events.length,
                 episodiosCount: episodios.length,
                 episodiosNoArtefacto: episodios.filter(e => !e.isLikelySensorArtifact).length,
+                episodiosBySeverity: {
+                    GRAVE: episodios.filter(e => !e.isLikelySensorArtifact && e.peak.si < SEVERITY_THRESHOLDS.GRAVE.max).length,
+                    MODERADA: episodios.filter(e => !e.isLikelySensorArtifact && e.peak.si >= SEVERITY_THRESHOLDS.GRAVE.max && e.peak.si < SEVERITY_THRESHOLDS.MODERADA.max).length,
+                    LEVE: episodios.filter(e => !e.isLikelySensorArtifact && e.peak.si >= SEVERITY_THRESHOLDS.MODERADA.max && e.peak.si < SEVERITY_THRESHOLDS.LEVE.max).length,
+                },
                 orphansRawNotInBD: { count: orphans, sample: orphanSample },
                 floatingBDNotInRaw: { count: floating, sample: floatingSample },
                 windowSec: diffWindowSec,
