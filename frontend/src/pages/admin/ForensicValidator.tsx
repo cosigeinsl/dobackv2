@@ -35,7 +35,8 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from 'recharts';
 import { FORENSICS_ENDPOINTS } from '../../config/api';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
@@ -215,9 +216,10 @@ const severityColor = (sev: string | null | undefined): 'error' | 'warning' | 'i
 
 const ForensicValidator: React.FC = () => {
     const { vehicles } = useGlobalFilters();
+    const [searchParams, setSearchParams] = useSearchParams();
 
-    const [vehicleId, setVehicleId] = useState<string>('');
-    const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+    const [vehicleId, setVehicleId] = useState<string>(searchParams.get('v') ?? '');
+    const [date, setDate] = useState<string>(searchParams.get('d') ?? new Date().toISOString().split('T')[0]);
     const [loading, setLoading] = useState(false);
     const [listData, setListData] = useState<ListResponse | null>(null);
     const [analyzeData, setAnalyzeData] = useState<AnalyzeResponse | null>(null);
@@ -269,6 +271,8 @@ const ForensicValidator: React.FC = () => {
         setHeadersData(null);
         setRawData(null);
         setRawOffset(0);
+        // Persistir selección en la URL para permalink compartible.
+        setSearchParams({ v: vehicleId, d: date }, { replace: true });
         try {
             const [listRes, analyzeRes, headersRes] = await Promise.all([
                 apiService.get(`${FORENSICS_ENDPOINTS.LIST}?vehicleId=${vehicleId}&date=${date}`),
@@ -285,7 +289,19 @@ const ForensicValidator: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [vehicleId, date]);
+    }, [vehicleId, date, setSearchParams]);
+
+    // Auto-run si la URL trae v= y d= al entrar a la página.
+    const autoRanRef = React.useRef(false);
+    useEffect(() => {
+        if (autoRanRef.current) return;
+        const hasVehicle = !!searchParams.get('v');
+        const hasDate = !!searchParams.get('d');
+        if (hasVehicle && hasDate && vehicleId && date && vehicles.length > 0) {
+            autoRanRef.current = true;
+            runAnalysis();
+        }
+    }, [searchParams, vehicleId, date, vehicles.length, runAnalysis]);
 
     const loadRawPage = useCallback(async (type: FileType, offset: number) => {
         if (!vehicleId || !date) return;
@@ -317,6 +333,84 @@ const ForensicValidator: React.FC = () => {
         a.download = `forensic_${analyzeData.vehicle.identifier}_${analyzeData.date}.json`;
         a.click();
         URL.revokeObjectURL(url);
+    };
+
+    const downloadPDF = async () => {
+        if (!analyzeData) return;
+        const [{ default: jsPDF }, autoTableModule] = await Promise.all([
+            import('jspdf'),
+            import('jspdf-autotable'),
+        ]);
+        const autoTable = (autoTableModule as unknown as { default: (doc: unknown, options: unknown) => void }).default;
+        const doc = new jsPDF();
+        const V = analyzeData.vehicle;
+        const H = analyzeData.healthScore;
+
+        doc.setFontSize(18);
+        doc.text('Informe Forense de Sesión', 14, 18);
+        doc.setFontSize(11);
+        doc.text(`Vehículo: ${V.name} (${V.identifier})`, 14, 28);
+        doc.text(`Fecha: ${analyzeData.date}`, 14, 34);
+        doc.text(`Health score: ${H.score}/100 · Grade ${H.grade}`, 14, 40);
+
+        doc.setFontSize(13);
+        doc.text('Síntomas detectados', 14, 52);
+        doc.setFontSize(10);
+        let y = 58;
+        if (H.reasons.length === 0) {
+            doc.text('Sin síntomas: ningún hallazgo forense.', 14, y); y += 6;
+        } else {
+            for (const r of H.reasons) {
+                doc.text(`• ${r}`, 14, y); y += 6;
+            }
+        }
+
+        const stab = analyzeData.raw.stability as { totalSamples?: number; validSamples?: number; si?: { min: number | null; max: number | null; median: number | null }; timeRange?: { start: string; end: string } };
+        y += 4;
+        doc.setFontSize(13);
+        doc.text('Resumen raw', 14, y); y += 6;
+        doc.setFontSize(10);
+        if (stab?.totalSamples) {
+            doc.text(`ESTABILIDAD: ${stab.totalSamples.toLocaleString()} muestras · SI [${stab.si?.min} / ${stab.si?.median} / ${stab.si?.max}]`, 14, y); y += 6;
+            if (stab.timeRange) { doc.text(`Rango: ${stab.timeRange.start} → ${stab.timeRange.end}`, 14, y); y += 6; }
+        }
+        doc.text(`Episodios: ${analyzeData.episodiosTotal} · Artefactos sensor: ${analyzeData.sensorArtifacts.length} · Vel imposibles: ${analyzeData.impossibleSpeeds.count}`, 14, y); y += 6;
+        doc.text(`BD: ${analyzeData.processed.sessions.length} sesiones · ${analyzeData.processed.eventsTotal} eventos · ${analyzeData.processed.emptyCompletedJobs.length} archivos sin sesiones`, 14, y); y += 6;
+        doc.text(`Diff: ${analyzeData.diff.orphansRawNotInBD.count} orphans · ${analyzeData.diff.floatingBDNotInRaw.count} floating`, 14, y); y += 6;
+
+        const activeInc = analyzeData.logicalInconsistencies.filter(i => i.affectedCount > 0);
+        if (activeInc.length > 0) {
+            autoTable(doc, {
+                startY: y + 4,
+                head: [['Inconsistencia', 'Afectados']],
+                body: activeInc.map(i => [`${i.id} — ${i.title}`, String(i.affectedCount)]),
+                styles: { fontSize: 9 },
+                headStyles: { fillColor: [220, 38, 38] },
+            });
+            y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
+        }
+
+        if (analyzeData.episodios.length > 0) {
+            autoTable(doc, {
+                startY: y + 8,
+                head: [['timestamp', 'dur ms', 'n', 'SI pico', 'SIF', 'roll°', 'pitch°', 'tipos', 'flag']],
+                body: analyzeData.episodios.slice(0, 30).map(ep => [
+                    ep.peak.timestamp.substring(11, 19),
+                    String(ep.durationMs),
+                    String(ep.sampleCount),
+                    String(ep.peak.si),
+                    ep.peak.sif === null ? '—' : String(ep.peak.sif),
+                    String(ep.peak.roll),
+                    String(ep.peak.pitch),
+                    ep.tipos.slice(0, 3).join(','),
+                    ep.isLikelySensorArtifact ? 'sensor?' : '',
+                ]),
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [59, 130, 246] },
+            });
+        }
+
+        doc.save(`forensic_${V.identifier}_${analyzeData.date}.pdf`);
     };
 
     const stabSummary = analyzeData?.raw.stability as {
@@ -442,9 +536,20 @@ const ForensicValidator: React.FC = () => {
                                         Sin síntomas: el cruce raw vs BD no detectó anomalías para este día.
                                     </Alert>
                                 )}
-                                <Box sx={{ mt: 1, textAlign: 'right' }}>
+                                <Box sx={{ mt: 1, textAlign: 'right', display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+                                    <Button size="small" variant="outlined" onClick={() => runAnalysis()} disabled={loading}>
+                                        {loading ? <CircularProgress size={16} /> : 'Recargar'}
+                                    </Button>
+                                    <Button size="small" variant="outlined" onClick={() => {
+                                        navigator.clipboard.writeText(window.location.href).catch(() => {});
+                                    }}>
+                                        Copiar link
+                                    </Button>
                                     <Button startIcon={<DownloadIcon />} onClick={downloadReport} size="small" variant="outlined">
-                                        Descargar JSON
+                                        JSON
+                                    </Button>
+                                    <Button startIcon={<DownloadIcon />} onClick={downloadPDF} size="small" variant="contained">
+                                        PDF
                                     </Button>
                                 </Box>
                             </Grid>
