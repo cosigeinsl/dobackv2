@@ -664,7 +664,32 @@ export function buildEpisodes(measurements: StabilityMeasurementLike[], lensConf
         logger.info(`[buildEpisodes] Filtered ${beforeFilter - filtered.length} short episodes (< ${MIN_EPISODE_SAMPLES} samples) from ${beforeFilter} total`);
     }
 
-    return filtered;
+    // ── Sensor-artifact filter (INCONS-08) ──────────────────────────
+    // Un cluster < 1.5s con extremos físicos (|roll|>20°, |pitch|>30°, |gy|>150°/s)
+    // es compatible con arranque del dispositivo, golpe sobre la carcasa o
+    // reinicialización del IMU. No es una maniobra real del vehículo y
+    // generaba eventos GRAVES falsos (caso DOBACK024/16-abr 09:42:42.7→44.7).
+    const beforeArtifactFilter = filtered.length;
+    const cleanedOfArtifacts = filtered.filter(ep => {
+        const durMs = ep.endTs.getTime() - ep.startTs.getTime();
+        if (durMs >= 1500 || ep.samples.length >= 20) return true;
+        // Pico = muestra con SI mínimo
+        const peak = ep.samples.reduce((a, b) => (a.si <= b.si ? a : b));
+        const m = peak.muestra;
+        const rollAbs = Math.abs(m.roll ?? 0);
+        const pitchAbs = Math.abs(m.pitch ?? 0);
+        const gyAbs = Math.abs(m.gy ?? 0);
+        const looksLikeArtifact = (rollAbs > 20 || pitchAbs > 30) && gyAbs > 150;
+        if (looksLikeArtifact) {
+            logger.info(`[buildEpisodes] Filtered sensor-artifact episode ${ep.startTs.toISOString()} (${durMs}ms, ${ep.samples.length} samples, peak roll=${rollAbs.toFixed(1)} pitch=${pitchAbs.toFixed(1)} gy=${gyAbs.toFixed(1)})`);
+        }
+        return !looksLikeArtifact;
+    });
+    if (beforeArtifactFilter !== cleanedOfArtifacts.length) {
+        logger.info(`[buildEpisodes] Filtered ${beforeArtifactFilter - cleanedOfArtifacts.length} sensor-artifact episodes from ${beforeArtifactFilter}`);
+    }
+
+    return cleanedOfArtifacts;
 }
 
 /**

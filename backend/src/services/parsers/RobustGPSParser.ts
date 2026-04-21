@@ -471,13 +471,14 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
             }
 
             // ✅ VALIDACIÓN 4: Velocidad razonable
-            // Usar GPS_SPEEDS.MAX_VALID desde config centralizada
-            if (!isNaN(speed) && speed > GPS_SPEEDS.MAX_VALID) {
+            // DobackSoft es para flotas profesionales de bomberos — MAX_VALID_FIRE_TRUCK (150)
+            // filtra glitches del módulo GPS típicos de inicialización (180+ km/h en parado).
+            if (!isNaN(speed) && speed > GPS_SPEEDS.MAX_VALID_FIRE_TRUCK) {
                 contadores.coordenadasInvalidas++;
                 problemas.push({
                     tipo: 'VELOCIDAD_INVALIDA',
                     linea: i + 1,
-                    descripcion: `Velocidad imposible detectada (${speed.toFixed(2)} km/h > ${GPS_SPEEDS.MAX_VALID}). Datos corruptos de inicialización GPS.`
+                    descripcion: `Velocidad imposible detectada (${speed.toFixed(2)} km/h > ${GPS_SPEEDS.MAX_VALID_FIRE_TRUCK} km/h). Glitch GPS o dato corrupto — camión de bomberos no alcanza esa velocidad.`
                 });
                 continue;
             }

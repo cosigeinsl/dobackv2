@@ -114,15 +114,26 @@ const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
 const CONTRADICTION_GROUPS: Array<StabilityEventType[]> = [
     // VUELCO_LATERAL_DERECHA y VUELCO_LATERAL_IZQUIERDA son contradictorios
     ['VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA'],
-    
+
     // DERIVA_PELIGROSA_DERECHA y DERIVA_PELIGROSA_IZQUIERDA son contradictorios
     ['DERIVA_PELIGROSA_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
-    
+
     // CURVA_RAPIDA_DERECHA y CURVA_RAPIDA_IZQUIERDA son contradictorios
     ['CURVA_RAPIDA_DERECHA', 'CURVA_RAPIDA_IZQUIERDA'],
-    
+
     // FRONTAL vs LATERAL: físicamente excluyentes (el vehículo no puede estar en riesgo de ambos simultáneamente)
     ['VUELCO_FRONTAL_CRITICO', 'VUELCO_FRONTAL', 'VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA', 'VUELCO_LATERAL'],
+
+    // Vuelco lateral + deriva en direcciones opuestas: físicamente imposible.
+    // Un vehículo no puede volcar hacia un lado y derivar hacia el otro simultáneamente
+    // (el eje de rotación del chasis es el mismo). INCONS-06 detectada en producción
+    // 2026-04-20 en eventos BD DOBACK024/16-abr 23:54-55.
+    ['VUELCO_LATERAL_IZQUIERDA', 'DERIVA_PELIGROSA_DERECHA'],
+    ['VUELCO_LATERAL_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
+
+    // Vuelco lateral + curva rápida en direcciones opuestas: misma razón.
+    ['VUELCO_LATERAL_IZQUIERDA', 'CURVA_RAPIDA_DERECHA'],
+    ['VUELCO_LATERAL_DERECHA', 'CURVA_RAPIDA_IZQUIERDA'],
 ];
 
 /**

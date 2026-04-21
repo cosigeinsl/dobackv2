@@ -49,6 +49,13 @@ export const LEVE_MAX = SEVERITY_THRESHOLDS.LEVE.max;
 export const GPS_SPEEDS = {
   /** Velocidad máxima válida (km/h) - datos corruptos > 200 */
   MAX_VALID: 200,
+
+  /**
+   * Velocidad máxima realista para camión de bomberos (incluso en emergencia).
+   * Por encima se considera glitch GPS o corrupción, se filtra en ingesta.
+   * Detectado empíricamente en DOBACK024/16-abr con 16 lecturas entre 155 y 197 km/h.
+   */
+  MAX_VALID_FIRE_TRUCK: 150,
   
   /** Velocidad máxima razonable para interpolation (m/s) */
   MAX_REASONABLE_MS: 69.4, // ~250 km/h para emergencias
