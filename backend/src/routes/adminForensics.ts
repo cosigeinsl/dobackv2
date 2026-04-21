@@ -848,18 +848,26 @@ router.get('/analyze', async (req, res) => {
 
         // --- Narrativa y concordancia entre archivos --------------------
         const headersByType = {} as Record<RawFileType, Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }>>;
+        const rawTimestampsByType = {} as Record<RawFileType, Date[]>;
         for (const type of FILE_TYPES) {
             const dir = resolveTypeDir(ctx.baseDir, ctx.orgFolder, ctx.vehicle.identifier, type);
-            if (!dir) { headersByType[type] = []; continue; }
+            if (!dir) { headersByType[type] = []; rawTimestampsByType[type] = []; continue; }
             const filesOfType = await findFilesForDay(dir, type, ctx.vehicle.identifier, date);
             const all: Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }> = [];
+            const allTs: Date[] = [];
             for (const fp of filesOfType) {
                 const hs = await extractHeadersFromFile(fp, type).catch(() => []);
                 for (const h of hs) all.push({ datetime: h.datetime, sessionNum: h.sessionNum, lineNumber: h.lineNumber });
+                // ESTABILIDAD no tiene timestamp por línea — los interpola el parser.
+                if (type !== 'ESTABILIDAD') {
+                    const ts = await readRawTimestamps(fp).catch(() => []);
+                    allTs.push(...ts);
+                }
             }
             headersByType[type] = all;
+            rawTimestampsByType[type] = allTs;
         }
-        const narrative = buildNarrativeAnalysis(stabResult, gpsResult, rotResult, headersByType, date);
+        const narrative = buildNarrativeAnalysis(stabResult, gpsResult, rotResult, headersByType, date, rawTimestampsByType);
         const health = calculateHealthScore({
             orphans,
             floating,
@@ -992,6 +1000,34 @@ async function extractHeadersFromFile(filePath: string, type: RawFileType): Prom
 }
 
 /**
+ * Lee TODOS los timestamps de un archivo raw (incluso líneas "sin señal"
+ * que siguen trayendo fecha-hora). Así el análisis por sesión refleja el
+ * comportamiento del dispositivo, no del parser validador: "última línea
+ * GPS del día" cuenta aunque la línea no tuviera coordenadas.
+ * Solo aplica a GPS/ROTATIVO/CAN (primera columna es DD/MM/YYYY HH:MM:SS).
+ * ESTABILIDAD se sigue midiendo con los timestamps del parser (no tiene
+ * timestamp por línea, los interpola desde marcadores).
+ */
+async function readRawTimestamps(filePath: string): Promise<Date[]> {
+    const { createReadStream } = await import('fs');
+    const readline = await import('readline');
+    const out: Date[] = [];
+    await new Promise<void>((resolve, reject) => {
+        const rl = readline.createInterface({ input: createReadStream(filePath), crlfDelay: Infinity });
+        rl.on('line', (line) => {
+            const m = line.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})(?:;|\s|$)/);
+            if (m) {
+                const [, d, mo, y, h, mm, s] = m;
+                out.push(new Date(+y!, +mo! - 1, +d!, +h!, +mm!, +s!));
+            }
+        });
+        rl.on('close', () => resolve());
+        rl.on('error', reject);
+    });
+    return out;
+}
+
+/**
  * Distancia haversine entre dos puntos GPS en metros.
  */
 function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -1014,7 +1050,8 @@ function buildNarrativeAnalysis(
     gps: ReturnType<typeof parseGPSRobust> | null,
     rot: ReturnType<typeof parseRotativoRobust> | null,
     headersByType: Record<RawFileType, Array<{ datetime: string | null; sessionNum: number | null; lineNumber: number }>>,
-    dateISO: string
+    dateISO: string,
+    rawTimestampsByType?: Record<RawFileType, Date[]>
 ): Record<string, unknown> {
     const narrative: string[] = [];
     const observations: Array<{ severity: 'info' | 'warning' | 'error'; title: string; detail: string }> = [];
@@ -1298,10 +1335,14 @@ function buildNarrativeAnalysis(
                 };
             };
 
+            // ESTABILIDAD: usa timestamps del parser (interpola desde marcadores,
+            // no hay fecha por línea cruda). Para GPS/ROTATIVO/CAN usamos timestamps
+            // RAW de cada línea (incluso "sin señal") para que el análisis de
+            // inicio/fin coincida con lo que el dispositivo realmente grabó.
             assignStats('ESTABILIDAD', stabMeds.map(m => m.timestamp));
-            assignStats('GPS', gpsPts.map(p => p.timestamp));
-            assignStats('ROTATIVO', rotMeds.map(m => m.timestamp));
-            assignStats('CAN', []);
+            assignStats('GPS', rawTimestampsByType?.GPS ?? gpsPts.map(p => p.timestamp));
+            assignStats('ROTATIVO', rawTimestampsByType?.ROTATIVO ?? rotMeds.map(m => m.timestamp));
+            assignStats('CAN', rawTimestampsByType?.CAN ?? []);
 
             const endTimes: Record<string, number> = {};
             for (const t of ['ESTABILIDAD', 'GPS', 'ROTATIVO'] as const) {
