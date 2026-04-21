@@ -791,18 +791,34 @@ router.get('/analyze', async (req, res) => {
             take: 10,
         }).catch(() => []);
 
-        // --- Diff raw vs BD ---
+        // --- Diff raw vs BD basado en EPISODIOS (honesto) ---
+        // El detector real NO genera evento por cada punto SI<0.50 — solo para
+        // episodios con min-samples + filtros. Comparar puntos sueltos contra
+        // eventos BD daba muchos falsos "orphans". Ahora comparamos episodios:
+        // un episodio es orphan si ningún evento BD cae dentro de [start-window,
+        // end+window] y NO es artefacto de sensor (el detector real los filtra).
         const windowMs = diffWindowSec * 1000;
         let orphans = 0;
         const orphanSample: Array<Record<string, unknown>> = [];
-        if (stabResult) {
-            for (const sp of suspectPoints) {
-                const ts = new Date(sp.timestamp as string).getTime();
-                const hit = events.some(ev => Math.abs(ev.timestamp.getTime() - ts) <= windowMs);
-                if (!hit) {
-                    orphans++;
-                    if (orphanSample.length < 20) orphanSample.push(sp);
-                }
+        for (const ep of episodios) {
+            if (ep.isLikelySensorArtifact) continue; // no se espera evento BD
+            const startMs = new Date(ep.startTime).getTime();
+            const endMs = new Date(ep.endTime).getTime();
+            const hit = events.some(ev => {
+                const t = ev.timestamp.getTime();
+                return t >= startMs - windowMs && t <= endMs + windowMs;
+            });
+            if (!hit) {
+                orphans++;
+                if (orphanSample.length < 20) orphanSample.push({
+                    startTime: ep.startTime,
+                    endTime: ep.endTime,
+                    durationMs: ep.durationMs,
+                    sampleCount: ep.sampleCount,
+                    peakSI: ep.peak.si,
+                    peakSeverity: ep.peak.severity,
+                    tipos: ep.tipos,
+                });
             }
         }
 
@@ -880,6 +896,8 @@ router.get('/analyze', async (req, res) => {
             diff: {
                 rawSuspectPointsCount: suspectPoints.length,
                 bdEventsCount: events.length,
+                episodiosCount: episodios.length,
+                episodiosNoArtefacto: episodios.filter(e => !e.isLikelySensorArtifact).length,
                 orphansRawNotInBD: { count: orphans, sample: orphanSample },
                 floatingBDNotInRaw: { count: floating, sample: floatingSample },
                 windowSec: diffWindowSec,
