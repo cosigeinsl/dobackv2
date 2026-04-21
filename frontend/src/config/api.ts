@@ -61,7 +61,7 @@ export const STABILITY_ENDPOINTS = {
     SESSION_DATA: (sessionId: string) => `${API_BASE_URL}/api/stability/session/${sessionId}/data`,
     SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/stability/sessions/${sessionId}/events`,
     EXPORT_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/stability/export/${sessionId}`,
-    REGENERATE_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/stability/session/${sessionId}/regenerate-events`,
+    REGENERATE_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/stability/sessions/${sessionId}/regenerate-events`,
 } as const;
 
 // Endpoints de analítica

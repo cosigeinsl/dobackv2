@@ -38,7 +38,7 @@ import Typography from '@mui/material/Typography';
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from 'recharts';
-import { FORENSICS_ENDPOINTS } from '../../config/api';
+import { FORENSICS_ENDPOINTS, STABILITY_ENDPOINTS } from '../../config/api';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -335,6 +335,23 @@ const ForensicValidator: React.FC = () => {
         URL.revokeObjectURL(url);
     };
 
+    const [regenStatus, setRegenStatus] = useState<string | null>(null);
+    const regenerateEvents = async () => {
+        if (!analyzeData || analyzeData.processed.sessions.length === 0) return;
+        if (!window.confirm(`Regenerar eventos de ${analyzeData.processed.sessions.length} sesion(es) del ${analyzeData.date}?\n\nBorrará los eventos actuales y los recalculará con el detector canónico + filtros nuevos (artefactos de sensor, direcciones opuestas).`)) return;
+        setRegenStatus('Regenerando...');
+        let ok = 0, failed = 0, totalNew = 0;
+        for (const s of analyzeData.processed.sessions) {
+            try {
+                const r = await apiService.post(STABILITY_ENDPOINTS.REGENERATE_EVENTS(s.id), {}) as { success?: boolean; data?: { guardados?: number } };
+                if (r?.success) { ok++; totalNew += r?.data?.guardados ?? 0; }
+                else failed++;
+            } catch { failed++; }
+        }
+        setRegenStatus(`Regeneración completada: ${ok} OK · ${failed} fallidos · ${totalNew} eventos nuevos. Recargando análisis...`);
+        setTimeout(() => { setRegenStatus(null); runAnalysis(); }, 1500);
+    };
+
     const downloadPDF = async () => {
         if (!analyzeData) return;
         const [{ default: jsPDF }, autoTableModule] = await Promise.all([
@@ -536,9 +553,12 @@ const ForensicValidator: React.FC = () => {
                                         Sin síntomas: el cruce raw vs BD no detectó anomalías para este día.
                                     </Alert>
                                 )}
-                                <Box sx={{ mt: 1, textAlign: 'right', display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+                                <Box sx={{ mt: 1, textAlign: 'right', display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                                     <Button size="small" variant="outlined" onClick={() => runAnalysis()} disabled={loading}>
                                         {loading ? <CircularProgress size={16} /> : 'Recargar'}
+                                    </Button>
+                                    <Button size="small" variant="outlined" color="warning" onClick={regenerateEvents} disabled={!!regenStatus || analyzeData.processed.sessions.length === 0}>
+                                        Regenerar eventos ({analyzeData.processed.sessions.length})
                                     </Button>
                                     <Button size="small" variant="outlined" onClick={() => {
                                         navigator.clipboard.writeText(window.location.href).catch(() => {});
@@ -552,6 +572,9 @@ const ForensicValidator: React.FC = () => {
                                         PDF
                                     </Button>
                                 </Box>
+                                {regenStatus && (
+                                    <Alert severity="info" sx={{ mt: 1 }}>{regenStatus}</Alert>
+                                )}
                             </Grid>
                         </Grid>
                     </Paper>
