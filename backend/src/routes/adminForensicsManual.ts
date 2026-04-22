@@ -219,14 +219,17 @@ function computeRotativoStats(samples: RotativoMeasurement[]): RotativoStats | n
 }
 
 /**
- * Detector de eventos in-memory usando las MISMAS constantes del pipeline canónico
- * (SIF_THRESHOLDS, SEVERITY_THRESHOLDS). No replica el EventDetectorWithGPS al
- * 100% — no incluye suavizado EMA ni enriquecimiento GPS — pero detecta los
- * mismos episodios con la misma clasificación básica de tipos.
+ * Detector de eventos in-memory con la MISMA lógica canónica del pipeline:
+ *   • Inicia episodio cuando una muestra supera umbrales (SI/SIF/roll/pitch)
+ *   • Cierra episodio solo cuando hay END_GAP_MS continuos de normalidad
+ *     (no cada vez que hay 1 muestra normal — así NO se fragmenta una maniobra
+ *     real de 3 s en 5 eventos falsos)
+ *   • Tope duro MAX_EPISODE_MS para evitar runaway
+ *   • Un episodio = UN evento con tipos acumulados (roll y pitch pueden
+ *     aparecer en momentos distintos de la misma maniobra)
+ *   • Peak = muestra de menor SI del episodio entero
  *
- * Algoritmo: ventana deslizante que agrupa muestras "anómalas" consecutivas
- * (gap < 500ms) en episodios; cada episodio se cierra y genera un evento con
- * su peak (muestra de menor SI), tipos y severidad.
+ * Referencia: backend/src/services/EventDetectorWithGPS.ts:720-724.
  */
 function detectEventsFromMeasurements(samples: StabilityMeasurement[]): DetectedEvent[] {
     if (samples.length === 0) return [];
@@ -239,9 +242,11 @@ function detectEventsFromMeasurements(samples: StabilityMeasurement[]): Detected
     const SIF_CRITICAL = 0.17;
     const ROLL_THRESHOLD_DEG = 15;
     const PITCH_THRESHOLD_DEG = 10;
-    const MAX_GAP_MS = 500;
+    // Cierre del episodio: 700 ms continuos de normalidad (mismo valor que el canónico)
+    const END_GAP_MS = 700;
+    // Tope duro para evitar episodios infinitos en sesiones con ruido constante
+    const MAX_EPISODE_MS = 30_000;
     const MIN_DURATION_MS = 150;
-    const MIN_SAMPLES = 2;
 
     const isAnomalous = (m: StabilityMeasurement): boolean => {
         return m.si < LEVE_MAX
@@ -250,35 +255,40 @@ function detectEventsFromMeasurements(samples: StabilityMeasurement[]): Detected
             || Math.abs(m.pitch) > PITCH_THRESHOLD_DEG;
     };
 
-    const buildEvent = (group: StabilityMeasurement[]): DetectedEvent => {
-        // Peak = muestra de menor SI (más peligrosa)
-        const peak = group.reduce((p, s) => (s.si < p.si ? s : p), group[0]);
-        const absRoll = Math.abs(peak.roll);
-        const absPitch = Math.abs(peak.pitch);
-        const rollSign: 'DERECHA' | 'IZQUIERDA' = peak.roll > 0 ? 'DERECHA' : 'IZQUIERDA';
-        const types: string[] = [];
-
-        // Clasificación por eje dominante
+    const classifySample = (m: StabilityMeasurement): string | null => {
+        const absRoll = Math.abs(m.roll);
+        const absPitch = Math.abs(m.pitch);
+        const rollSign: 'DERECHA' | 'IZQUIERDA' = m.roll > 0 ? 'DERECHA' : 'IZQUIERDA';
         if (absRoll > absPitch && absRoll > ROLL_THRESHOLD_DEG) {
-            types.push(peak.si < MODERADA_MAX ? `VUELCO_LATERAL_${rollSign}` : `CURVA_RAPIDA_${rollSign}`);
-        } else if (absPitch > PITCH_THRESHOLD_DEG) {
-            if (peak.pitch > 0) {
-                const sifCritical = typeof peak.sif === 'number' && peak.sif < SIF_CRITICAL;
-                types.push(sifCritical ? 'VUELCO_FRONTAL' : 'FRENADA_SEVERA');
-            } else {
-                types.push('ACELERACION_BRUSCA');
-            }
-        } else {
-            types.push('MANIOBRA_BRUSCA');
+            return m.si < MODERADA_MAX ? `VUELCO_LATERAL_${rollSign}` : `CURVA_RAPIDA_${rollSign}`;
         }
+        if (absPitch > PITCH_THRESHOLD_DEG) {
+            if (m.pitch > 0) {
+                const sifCritical = typeof m.sif === 'number' && m.sif < SIF_CRITICAL;
+                return sifCritical ? 'VUELCO_FRONTAL' : 'FRENADA_SEVERA';
+            }
+            return 'ACELERACION_BRUSCA';
+        }
+        if (m.si < LEVE_MAX) return 'MANIOBRA_BRUSCA';
+        return null;
+    };
 
+    const buildEvent = (group: StabilityMeasurement[]): DetectedEvent => {
+        const peak = group.reduce((p, s) => (s.si < p.si ? s : p), group[0]);
+        // Tipos acumulados de TODAS las muestras anómalas del episodio (únicos)
+        const typeSet = new Set<string>();
+        for (const s of group) {
+            const t = classifySample(s);
+            if (t) typeSet.add(t);
+        }
+        if (typeSet.size === 0) typeSet.add('MANIOBRA_BRUSCA');
         const severity: DetectedEvent['severity'] =
             peak.si < GRAVE_MAX ? 'GRAVE' :
             peak.si < MODERADA_MAX ? 'MODERADA' : 'LEVE';
 
         return {
-            timestampIso: peak.timestamp.toISOString(),
-            types,
+            timestampIso: group[0].timestamp.toISOString(), // inicio del episodio
+            types: Array.from(typeSet),
             severity,
             siPeak: Number(peak.si.toFixed(4)),
             sifPeak: typeof peak.sif === 'number' ? Number(peak.sif.toFixed(4)) : null,
@@ -290,25 +300,61 @@ function detectEventsFromMeasurements(samples: StabilityMeasurement[]): Detected
     };
 
     const events: DetectedEvent[] = [];
-    let group: StabilityMeasurement[] = [];
-    let lastTs = 0;
+    let episode: StabilityMeasurement[] = [];
+    let episodeStartMs = 0;
+    let normalStreakStartMs: number | null = null;
+
     for (const m of sorted) {
-        if (isAnomalous(m)) {
-            const ts = m.timestamp.getTime();
-            if (group.length > 0 && (ts - lastTs) > MAX_GAP_MS) {
-                events.push(buildEvent(group));
-                group = [];
+        const ts = m.timestamp.getTime();
+        const anomalous = isAnomalous(m);
+
+        if (episode.length === 0) {
+            if (anomalous) {
+                episode.push(m);
+                episodeStartMs = ts;
+                normalStreakStartMs = null;
             }
-            group.push(m);
-            lastTs = ts;
-        } else if (group.length > 0) {
-            events.push(buildEvent(group));
-            group = [];
+            continue;
+        }
+
+        // Tope duro: si el episodio ya lleva 30 s, cerramos aunque siga anómalo
+        if (ts - episodeStartMs > MAX_EPISODE_MS) {
+            events.push(buildEvent(episode));
+            episode = anomalous ? [m] : [];
+            episodeStartMs = anomalous ? ts : 0;
+            normalStreakStartMs = null;
+            continue;
+        }
+
+        episode.push(m);
+
+        if (anomalous) {
+            normalStreakStartMs = null;
+        } else {
+            if (normalStreakStartMs === null) normalStreakStartMs = ts;
+            // Tuvimos END_GAP_MS continuos de normalidad → cerrar episodio
+            if (ts - normalStreakStartMs >= END_GAP_MS) {
+                // Recortar las muestras normales del final (no pertenecen al evento)
+                while (episode.length > 0 && !isAnomalous(episode[episode.length - 1])) {
+                    episode.pop();
+                }
+                if (episode.length > 0) events.push(buildEvent(episode));
+                episode = [];
+                episodeStartMs = 0;
+                normalStreakStartMs = null;
+            }
         }
     }
-    if (group.length > 0) events.push(buildEvent(group));
 
-    return events.filter(e => e.durationMs >= MIN_DURATION_MS && e.sampleCount >= MIN_SAMPLES);
+    // Cerrar episodio abierto al final del stream
+    if (episode.length > 0) {
+        while (episode.length > 0 && !isAnomalous(episode[episode.length - 1])) {
+            episode.pop();
+        }
+        if (episode.length > 0) events.push(buildEvent(episode));
+    }
+
+    return events.filter(e => e.durationMs >= MIN_DURATION_MS);
 }
 
 /**
