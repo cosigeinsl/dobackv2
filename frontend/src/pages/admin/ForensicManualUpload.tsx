@@ -178,48 +178,6 @@ const ForensicManualUpload: React.FC = () => {
     const canInputRef = useRef<HTMLInputElement | null>(null);
     const checklistRef = useRef<HTMLDivElement | null>(null);
 
-    /**
-     * Exporta el checklist (con todos los datos auto + manuales rellenos) a PDF A4.
-     * Estrategia: html2canvas captura el div completo y jsPDF lo parte en páginas.
-     */
-    const exportPdf = useCallback(async () => {
-        if (!checklistRef.current || !currentSession) return;
-        setExportingPdf(true);
-        try {
-            // backgroundColor blanco para evitar transparencias raras en impresión
-            const canvas = await html2canvas(checklistRef.current, {
-                scale: 2,
-                backgroundColor: '#ffffff',
-                useCORS: true,
-                logging: false,
-                ignoreElements: (el) => el instanceof HTMLElement && el.classList.contains('no-print'),
-            });
-            const imgWidthMm = 210; // A4
-            const pageHeightMm = 297;
-            const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
-            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            const imgData = canvas.toDataURL('image/jpeg', 0.92);
-            let heightLeft = imgHeightMm;
-            let position = 0;
-            pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-            heightLeft -= pageHeightMm;
-            while (heightLeft > 0) {
-                position = position - pageHeightMm;
-                pdf.addPage();
-                pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-                heightLeft -= pageHeightMm;
-            }
-            const date = isoToDateStr(currentSession.headerIso).replace(/\//g, '-');
-            pdf.save(`TP-DBHM_sesion_${currentSession.sessionNum}_${date}.pdf`);
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error generando PDF';
-            logger.error('[ForensicManualUpload] exportPdf failed', { error: msg });
-            setError(msg);
-        } finally {
-            setExportingPdf(false);
-        }
-    }, [currentSession]);
-
     const runAnalysis = useCallback(async () => {
         setError(null);
         if (!stabFile && !gpsFile) {
@@ -263,6 +221,47 @@ const ForensicManualUpload: React.FC = () => {
         if (!result || selectedSession === null) return null;
         return result.sessions.find(s => s.sessionNum === selectedSession) ?? null;
     }, [result, selectedSession]);
+
+    /**
+     * Exporta el checklist (con todos los datos auto + manuales rellenos) a PDF A4.
+     * Estrategia: html2canvas captura el div completo y jsPDF lo parte en páginas.
+     */
+    const exportPdf = useCallback(async () => {
+        if (!checklistRef.current || !currentSession) return;
+        setExportingPdf(true);
+        try {
+            const canvas = await html2canvas(checklistRef.current, {
+                scale: 2,
+                backgroundColor: '#ffffff',
+                useCORS: true,
+                logging: false,
+                ignoreElements: (el) => el instanceof HTMLElement && el.classList.contains('no-print'),
+            });
+            const imgWidthMm = 210;
+            const pageHeightMm = 297;
+            const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const imgData = canvas.toDataURL('image/jpeg', 0.92);
+            let heightLeft = imgHeightMm;
+            let position = 0;
+            pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
+            heightLeft -= pageHeightMm;
+            while (heightLeft > 0) {
+                position = position - pageHeightMm;
+                pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
+                heightLeft -= pageHeightMm;
+            }
+            const date = isoToDateStr(currentSession.headerIso).replace(/\//g, '-');
+            pdf.save(`TP-DBHM_sesion_${currentSession.sessionNum}_${date}.pdf`);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error generando PDF';
+            logger.error('[ForensicManualUpload] exportPdf failed', { error: msg });
+            setError(msg);
+        } finally {
+            setExportingPdf(false);
+        }
+    }, [currentSession]);
 
     // ── Derivados del cotejo (recalcula en vivo con GT + session) ───────────
     const derived = useMemo(() => {
