@@ -60,7 +60,7 @@ class ErrorBoundary extends Component<Props, State> {
 
   sendErrorToBackend = async (error: Error, errorInfo: ErrorInfo) => {
     try {
-      await apiService.post('/api/observability/errors', {
+      await apiService.post('/api/system/observability/errors', {
         message: error.message,
         stack: error.stack,
         componentStack: errorInfo.componentStack,

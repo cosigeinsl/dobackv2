@@ -19,7 +19,7 @@ export class ObservabilityAPI {
     static async getLogs(filters: ObservabilityFilters = {}): Promise<LogEntryDTO[]> {
         try {
             const response = await apiService.get<LogEntryDTO[]>(
-                '/api/observability/logs',
+                '/api/system/observability/logs',
                 { params: filters }
             );
 
@@ -43,7 +43,7 @@ export class ObservabilityAPI {
     static async getLog(logId: string): Promise<LogEntryDTO> {
         try {
             const response = await apiService.get<LogEntryDTO>(
-                `/api/observability/logs/${logId}`
+                `/api/system/observability/logs/${logId}`
             );
 
             if (!response.success) {
@@ -67,7 +67,7 @@ export class ObservabilityAPI {
     static async getMetrics(filters: ObservabilityFilters = {}): Promise<MetricDTO[]> {
         try {
             const response = await apiService.get<MetricDTO[]>(
-                '/api/observability/metrics',
+                '/api/system/observability/metrics',
                 { params: filters }
             );
 
@@ -87,7 +87,7 @@ export class ObservabilityAPI {
     static async getSystemMetrics(): Promise<SystemMetricsDTO> {
         try {
             const response = await apiService.get<SystemMetricsDTO>(
-                '/api/observability/metrics/system'
+                '/api/system/observability/metrics/system'
             );
 
             if (!response) {
@@ -114,7 +114,7 @@ export class ObservabilityAPI {
     static async getPerformanceMetrics(): Promise<PerformanceMetricsDTO> {
         try {
             const response = await apiService.get<PerformanceMetricsDTO>(
-                '/api/observability/metrics/performance'
+                '/api/system/observability/metrics/performance'
             );
 
             if (!response.success) {
@@ -138,7 +138,7 @@ export class ObservabilityAPI {
     static async getHealth(): Promise<SystemHealthDTO> {
         try {
             const response = await apiService.get<SystemHealthDTO>(
-                '/api/observability/health'
+                '/api/system/observability/health'
             );
 
             if (!response) {
@@ -165,7 +165,7 @@ export class ObservabilityAPI {
     static async getHealthCheck(checkName: string): Promise<HealthCheckDTO> {
         try {
             const response = await apiService.get<HealthCheckDTO>(
-                `/api/observability/health/${checkName}`
+                `/api/system/observability/health/${checkName}`
             );
 
             if (!response.success) {
@@ -189,7 +189,7 @@ export class ObservabilityAPI {
     static async getAlerts(filters: ObservabilityFilters = {}): Promise<AlertDTO[]> {
         try {
             const response = await apiService.get<AlertDTO[]>(
-                '/api/observability/alerts',
+                '/api/system/observability/alerts',
                 { params: filters }
             );
 
@@ -209,7 +209,7 @@ export class ObservabilityAPI {
     static async getAlert(alertId: string): Promise<AlertDTO> {
         try {
             const response = await apiService.get<AlertDTO>(
-                `/api/observability/alerts/${alertId}`
+                `/api/system/observability/alerts/${alertId}`
             );
 
             if (!response.success) {
@@ -232,7 +232,7 @@ export class ObservabilityAPI {
     static async acknowledgeAlert(alertId: string, message?: string): Promise<AlertDTO> {
         try {
             const response = await apiService.post<AlertDTO>(
-                `/api/observability/alerts/${alertId}/acknowledge`,
+                `/api/system/observability/alerts/${alertId}/acknowledge`,
                 { message }
             );
 
@@ -256,7 +256,7 @@ export class ObservabilityAPI {
     static async resolveAlert(alertId: string, message?: string): Promise<AlertDTO> {
         try {
             const response = await apiService.post<AlertDTO>(
-                `/api/observability/alerts/${alertId}/resolve`,
+                `/api/system/observability/alerts/${alertId}/resolve`,
                 { message }
             );
 
@@ -281,7 +281,7 @@ export class ObservabilityAPI {
     static async getTestSuites(): Promise<TestSuiteDTO[]> {
         try {
             const response = await apiService.get<TestSuiteDTO[]>(
-                '/api/observability/tests/suites'
+                '/api/system/observability/tests/suites'
             );
 
             if (!response) {
@@ -304,7 +304,7 @@ export class ObservabilityAPI {
     static async getTestSuite(suiteId: string): Promise<TestSuiteDTO> {
         try {
             const response = await apiService.get<TestSuiteDTO>(
-                `/api/observability/tests/suites/${suiteId}`
+                `/api/system/observability/tests/suites/${suiteId}`
             );
 
             if (!response.success) {
@@ -327,7 +327,7 @@ export class ObservabilityAPI {
     static async runTestSuite(suiteType: 'unit' | 'integration' | 'e2e' | 'performance'): Promise<TestSuiteDTO> {
         try {
             const response = await apiService.post<TestSuiteDTO>(
-                '/api/observability/tests/run',
+                '/api/system/observability/tests/run',
                 { type: suiteType }
             );
 
@@ -355,7 +355,7 @@ export class ObservabilityAPI {
     static async getTestResult(testId: string): Promise<TestResultDTO> {
         try {
             const response = await apiService.get<TestResultDTO>(
-                `/api/observability/tests/${testId}`
+                `/api/system/observability/tests/${testId}`
             );
 
             if (!response) {
@@ -383,7 +383,7 @@ export class ObservabilityAPI {
     static async getObservabilityStats(): Promise<ObservabilityStats> {
         try {
             const response = await apiService.get<ObservabilityStats>(
-                '/api/observability/stats'
+                '/api/system/observability/stats'
             );
 
             if (!response) {
@@ -411,7 +411,7 @@ export class ObservabilityAPI {
     static async exportLogs(filters: ObservabilityFilters = {}, format: 'json' | 'csv' = 'json'): Promise<Blob> {
         try {
             const response = await apiService.get(
-                '/api/observability/logs/export',
+                '/api/system/observability/logs/export',
                 {
                     params: { ...filters, format },
                     responseType: 'blob'
@@ -429,7 +429,7 @@ export class ObservabilityAPI {
     static async exportMetrics(filters: ObservabilityFilters = {}, format: 'json' | 'csv' = 'json'): Promise<Blob> {
         try {
             const response = await apiService.get(
-                '/api/observability/metrics/export',
+                '/api/system/observability/metrics/export',
                 {
                     params: { ...filters, format },
                     responseType: 'blob'
@@ -459,7 +459,7 @@ export class ObservabilityAPI {
     static async deleteAllSessions(): Promise<{ message: string; deleted: Record<string, unknown> }> {
         try {
             const response = await apiService.post<{ message: string; deleted: Record<string, unknown> }>(
-                '/api/observability/sessions/delete-all'
+                '/api/system/observability/sessions/delete-all'
             );
             
             if (!response.success) {

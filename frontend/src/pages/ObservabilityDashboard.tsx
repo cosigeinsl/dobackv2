@@ -41,7 +41,7 @@ export default function ObservabilityDashboard() {
 
     const loadMetrics = async () => {
         try {
-            const response = await apiService.get('/api/observability/metrics');
+            const response = await apiService.get('/api/system/observability/metrics');
             if (response.success && response.data) {
                 setMetrics(response.data as MetricsData);
             }
