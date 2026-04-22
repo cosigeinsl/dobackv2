@@ -11,8 +11,8 @@ name: dobacksoft-dev
 services:
   db:
     build:
-      context: ./config/docker/postgres
-      dockerfile: Dockerfile
+      context: ./config/docker
+      dockerfile: Dockerfile.postgres
     container_name: dobacksoft-db-dev
     environment:
       POSTGRES_USER: postgres
@@ -22,7 +22,7 @@ services:
       - "5434:5432"
     volumes:
       - dobacksoft_pgdata_dev:/var/lib/postgresql/data
-      - ./config/docker/postgres/init-pgvector.sql:/docker-entrypoint-initdb.d/10-pgvector.sql:ro
+      - ./config/docker/init-pgvector.sql:/docker-entrypoint-initdb.d/10-pgvector.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d dobacksoft"]
       interval: 5s

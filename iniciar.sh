@@ -202,7 +202,7 @@ if [[ -d "$BACKEND_DIR/node_modules/.prisma/client" ]]; then
   ok "Prisma Client ya generado"
 else
   info "Generando Prisma Client..."
-  (cd "$BACKEND_DIR" && npx prisma generate --schema="$PROJECT_ROOT/prisma/schema.prisma" 2>&1) \
+  (cd "$BACKEND_DIR" && ./node_modules/.bin/prisma generate --schema="$PROJECT_ROOT/prisma/schema.prisma" 2>&1) \
     && ok "Prisma Client generado" \
     || warn "Prisma generate falló — el backend puede no arrancar correctamente"
 fi
@@ -215,7 +215,7 @@ info "Log: $BACKEND_LOG"
 (
   cd "$BACKEND_DIR"
   export NODE_ENV=development
-  npx ts-node --transpile-only src/index.ts
+  ./node_modules/.bin/ts-node --transpile-only src/index.ts
 ) > "$BACKEND_LOG" 2>&1 &
 
 BACKEND_PID=$!
@@ -258,7 +258,7 @@ section 8 "Frontend (puerto $FRONTEND_PORT)"
 info "Log: $FRONTEND_LOG"
 (
   cd "$FRONTEND_DIR"
-  npx vite --port "$FRONTEND_PORT" --host
+  ./node_modules/.bin/vite --port "$FRONTEND_PORT" --host
 ) > "$FRONTEND_LOG" 2>&1 &
 
 FRONTEND_PID=$!
