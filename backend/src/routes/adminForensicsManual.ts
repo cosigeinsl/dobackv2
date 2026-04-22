@@ -894,8 +894,7 @@ router.post('/save', uploadFields, async (req, res) => {
                 observations: meta.observations ?? null,
                 rawFilesDir: '', // lo actualizo con el ID real
                 analysisResultJson: payload as object,
-                groundTruthJson: null,
-                verdict: null,
+                // groundTruthJson y verdict se dejan sin definir (Prisma guarda NULL en DB)
             },
         });
 
