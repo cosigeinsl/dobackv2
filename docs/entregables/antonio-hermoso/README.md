@@ -38,6 +38,7 @@ de norma §2; aquí por trazabilidad).
 | Periodo | Archivo | Generado |
 |---------|---------|----------|
 | Marzo 2026 | [`cliente/2026-03/CMadrid-Marzo-2026.pdf`](cliente/2026-03/CMadrid-Marzo-2026.pdf) | 2026-04-21 (primer reporte tras fix velocidad media) |
+| Sep 2025 – Abr 2026 (histórico completo, corroboración GPS) | [`cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf`](cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf) | 2026-04-22 — pendiente autorización de dirección |
 
 ## Tarjetas Trello canónicas
 

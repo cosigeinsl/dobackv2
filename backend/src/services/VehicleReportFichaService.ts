@@ -125,6 +125,8 @@ export interface VehicleFichaReportOptions {
     includeStabilityDetails?: boolean;
     /** Incluir detalle individual de cada violación de velocidad */
     includeSpeedDetails?: boolean;
+    /** Si true, sólo cuenta eventos presentes en stability_event_corroboration (corroborados por GPS). */
+    gpsCorroboratedOnly?: boolean;
 }
 
 /**
@@ -161,10 +163,11 @@ export async function generateVehicleFichaReport(
 
     const skipRecalc = options?.skipRecalculation !== false;
     const severityFilter = options?.severityFilter ?? 'all';
+    const gpsCorroboratedOnly = options?.gpsCorroboratedOnly === true;
     const [drivingRows, speedRows, stabilityRows, claveRows] = await Promise.all([
         queryDrivingTime(vIds, rangeStart, rangeEnd),
         querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd, vIds, { skipRecalculation: skipRecalc }),
-        queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds, severityFilter),
+        queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds, severityFilter, gpsCorroboratedOnly),
         queryOperationalKeys(vIds, rangeStart, rangeEnd),
     ]);
 
@@ -195,7 +198,7 @@ export async function generateVehicleFichaReport(
 
     const [stabilityDetailRows, speedDetailRows] = await Promise.all([
         includeStabilityDetails
-            ? queryStabilityEventsDetailed(organizationId, rangeStart, rangeEnd, vIds, severityFilter)
+            ? queryStabilityEventsDetailed(organizationId, rangeStart, rangeEnd, vIds, severityFilter, gpsCorroboratedOnly)
             : Promise.resolve([]),
         includeSpeedDetails
             ? querySpeedViolationsDetailed(organizationId, rangeStart, rangeEnd, vIds)
@@ -354,7 +357,8 @@ async function queryStabilityBySeverity(
     fromDate: Date,
     toDate: Date,
     vehicleIds: string[],
-    severityFilter: StabilitySeverityFilter = 'all'
+    severityFilter: StabilitySeverityFilter = 'all',
+    gpsCorroboratedOnly: boolean = false
 ): Promise<Array<{ vehicle_id: string; severity: string | null; count: bigint }>> {
     if (vehicleIds.length === 0) return [];
 
@@ -365,6 +369,10 @@ async function queryStabilityBySeverity(
               ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
               : Prisma.empty;
 
+    const corroborationClause = gpsCorroboratedOnly
+        ? Prisma.sql`AND EXISTS (SELECT 1 FROM stability_event_corroboration c WHERE c.event_id = se.id)`
+        : Prisma.empty;
+
     const rows = await prisma.$queryRaw<Array<{ vehicle_id: string; severity: string | null; count: bigint }>>(Prisma.sql`
         SELECT s."vehicleId" AS vehicle_id, se.severity, COUNT(se.id)::bigint AS count
         FROM stability_events se
@@ -374,6 +382,7 @@ async function queryStabilityBySeverity(
           AND se.timestamp >= ${fromDate}::timestamptz
           AND se.timestamp < ${toDate}::timestamptz
           ${severityClause}
+          ${corroborationClause}
         GROUP BY s."vehicleId", se.severity
     `);
     return rows;
@@ -432,7 +441,8 @@ async function queryStabilityEventsDetailed(
     fromDate: Date,
     toDate: Date,
     vehicleIds: string[],
-    severityFilter: StabilitySeverityFilter = 'all'
+    severityFilter: StabilitySeverityFilter = 'all',
+    gpsCorroboratedOnly: boolean = false
 ): Promise<StabilityEventDetail[]> {
     if (vehicleIds.length === 0) return [];
 
@@ -442,6 +452,10 @@ async function queryStabilityEventsDetailed(
             : severityFilter === 'moderada_grave'
               ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
               : Prisma.empty;
+
+    const corroborationClause = gpsCorroboratedOnly
+        ? Prisma.sql`AND EXISTS (SELECT 1 FROM stability_event_corroboration c WHERE c.event_id = se.id)`
+        : Prisma.empty;
 
     const rows = await prisma.$queryRaw<Array<{
         timestamp: Date;
@@ -467,6 +481,7 @@ async function queryStabilityEventsDetailed(
           AND se.timestamp >= ${fromDate}::timestamptz
           AND se.timestamp < ${toDate}::timestamptz
           ${severityClause}
+          ${corroborationClause}
         ORDER BY se.timestamp ASC
     `);
 
