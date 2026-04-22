@@ -79,6 +79,7 @@ import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
 import adminForensicsRoutes from './adminForensics';
+import adminForensicsManualRoutes from './adminForensicsManual';
 
 // ============================================================================
 // DEBUG ROUTES (opcional)
@@ -158,6 +159,7 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 // ============================================================================
 // RUTAS DE ADMIN FORENSICS (validador de sesiones raw vs procesado, ADMIN-only)
 // ============================================================================
+router.use('/admin/forensics/manual', authenticate, requireOrg, adminForensicsManualRoutes);
 router.use('/admin/forensics', authenticate, requireOrg, adminForensicsRoutes);
 
 // ============================================================================

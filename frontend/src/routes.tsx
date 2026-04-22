@@ -91,7 +91,7 @@ const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 // Admin sub-pages (ingesta, test, ideas, operations)
 const AdminTestPage = lazy(() => import('./pages/admin/AdminTestPage'));
 const AdminIdeasPage = lazy(() => import('./pages/admin/AdminIdeasPage'));
-const ForensicValidator = lazy(() => import('./pages/admin/ForensicValidator'));
+const ForensicsIndex = lazy(() => import('./pages/admin/ForensicsIndex'));
 const AdminOperationsPanel = lazy(() => import('./pages/AdminOperationsPanel'));
 
 // Lazy: páginas secundarias (bundle-dynamic-imports)
@@ -584,10 +584,11 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/admin/forensics" element={
                     <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
-                            <ForensicValidator />
+                            <ForensicsIndex />
                         </Suspense>
                     </ProtectedRoute>
                 } />
+                <Route path="/admin/forensics/manual" element={<Navigate to="/admin/forensics?tab=manual" replace />} />
                 <Route path="/admin/operations" element={
                     <ProtectedRoute allowedRoles={['ADMIN', 'GLOBAL_ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
