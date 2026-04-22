@@ -2023,6 +2023,16 @@ model stability_events {
   @@index([lensId], map: "idx_stability_events_lensId")
 }
 
+model stability_event_corroboration {
+  event_id          String   @id
+  method            String   @default("gps_speed_heading_window_2s")
+  speed_delta_kmh   Float?
+  heading_delta_deg Float?
+  computed_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([method], map: "idx_stab_ev_corr_method")
+}
+
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conductor_badges {
   id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
