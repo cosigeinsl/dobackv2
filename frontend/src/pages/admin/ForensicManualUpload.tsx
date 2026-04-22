@@ -426,7 +426,7 @@ const ForensicManualUpload: React.FC = () => {
                                         <td>{isoToHms(s.headerIso)}</td>
                                         <td className="ctr">{s.stability?.samples ?? '—'}</td>
                                         <td className="ctr">{s.gps?.samples ?? '—'}</td>
-                                        <td className="ctr">{s.gps ? `${s.gps.fixRatioPct.toFixed(0)}%` : '—'}</td>
+                                        <td className="ctr">{s.gps && typeof s.gps.fixRatioPct === 'number' ? `${s.gps.fixRatioPct.toFixed(0)}%` : '—'}</td>
                                         <td>{s.stability ? fmtSec(s.stability.durationSec) : '—'}</td>
                                     </tr>
                                 ))}

@@ -267,7 +267,7 @@ function computeStabilityStats(samples: StabilityMeasurement[], marcadores: numb
 }
 
 function computeGpsStats(points: GPSPoint[], allRawSamples: number, header: SessionHeader): GpsStats | null {
-    if (allRawSamples === 0) return null;
+    if (allRawSamples === 0 && points.length === 0) return null;
     const sorted = [...points].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     const fixed = sorted.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && (p.latitude !== 0 || p.longitude !== 0));
     const firstFix = fixed[0] ?? null;
@@ -290,18 +290,21 @@ function computeGpsStats(points: GPSPoint[], allRawSamples: number, header: Sess
     const lastIso = sorted[sorted.length - 1]?.timestamp.toISOString() ?? firstIso;
     const maxSpeed = fixed.reduce((m, p) => (p.speed > m ? p.speed : m), 0);
     const cep50 = computeCep50(fixed);
+    // Denominador = samples raw totales (incluye líneas sin fix); evita 0/0 → NaN → null vía JSON
+    const denom = Math.max(sorted.length, allRawSamples);
+    const fixRatioPct = denom > 0 ? (fixed.length / denom) * 100 : 0;
     return {
         firstIso,
         lastIso,
-        samples: sorted.length,
+        samples: Math.max(sorted.length, allRawSamples),
         fixedSamples: fixed.length,
-        fixRatioPct: (fixed.length / sorted.length) * 100,
+        fixRatioPct,
         firstFixIso: firstFix?.timestamp.toISOString() ?? null,
         ttfSec,
         coldStart,
         outages,
         cep50m: cep50,
-        maxSpeedKmh: maxSpeed || null,
+        maxSpeedKmh: maxSpeed > 0 ? maxSpeed : null,
     };
 }
 
