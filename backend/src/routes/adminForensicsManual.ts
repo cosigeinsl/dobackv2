@@ -12,11 +12,17 @@
 
 import { Router } from 'express';
 import multer from 'multer';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
+import { getDatosDobackPath } from '../config/paths';
 import { parseEstabilidadRobust, StabilityMeasurement } from '../services/parsers/RobustStabilityParser';
 import { parseGPSRobust, GPSPoint } from '../services/parsers/RobustGPSParser';
 import { parseRotativoRobust, RotativoMeasurement } from '../services/parsers/RobustRotativoParser';
+
+const FORENSIC_TESTS_SUBDIR = 'forensic-tests';
 
 const router: Router = Router();
 
@@ -65,8 +71,21 @@ interface SessionReport {
     stability: StabilityStats | null;
     gps: GpsStats | null;
     rotativo: RotativoStats | null;
+    detectedEvents: DetectedEvent[];
     autoChecks: AutoCheck[];
     artifacts: SessionArtifacts;
+}
+
+interface DetectedEvent {
+    timestampIso: string;
+    types: string[];
+    severity: 'GRAVE' | 'MODERADA' | 'LEVE';
+    siPeak: number;
+    sifPeak: number | null;
+    rollPeak: number;
+    pitchPeak: number;
+    durationMs: number;
+    sampleCount: number;
 }
 
 interface RotativoStats {
@@ -197,6 +216,99 @@ function computeRotativoStats(samples: RotativoMeasurement[]): RotativoStats | n
         spuriousCount,
         finalState: lastState,
     };
+}
+
+/**
+ * Detector de eventos in-memory usando las MISMAS constantes del pipeline canónico
+ * (SIF_THRESHOLDS, SEVERITY_THRESHOLDS). No replica el EventDetectorWithGPS al
+ * 100% — no incluye suavizado EMA ni enriquecimiento GPS — pero detecta los
+ * mismos episodios con la misma clasificación básica de tipos.
+ *
+ * Algoritmo: ventana deslizante que agrupa muestras "anómalas" consecutivas
+ * (gap < 500ms) en episodios; cada episodio se cierra y genera un evento con
+ * su peak (muestra de menor SI), tipos y severidad.
+ */
+function detectEventsFromMeasurements(samples: StabilityMeasurement[]): DetectedEvent[] {
+    if (samples.length === 0) return [];
+    const sorted = [...samples].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+    // Umbrales — idénticos a backend/src/config/thresholds.ts
+    const LEVE_MAX = 0.50;
+    const MODERADA_MAX = 0.35;
+    const GRAVE_MAX = 0.20;
+    const SIF_CRITICAL = 0.17;
+    const ROLL_THRESHOLD_DEG = 15;
+    const PITCH_THRESHOLD_DEG = 10;
+    const MAX_GAP_MS = 500;
+    const MIN_DURATION_MS = 150;
+    const MIN_SAMPLES = 2;
+
+    const isAnomalous = (m: StabilityMeasurement): boolean => {
+        return m.si < LEVE_MAX
+            || (typeof m.sif === 'number' && m.sif < SIF_CRITICAL)
+            || Math.abs(m.roll) > ROLL_THRESHOLD_DEG
+            || Math.abs(m.pitch) > PITCH_THRESHOLD_DEG;
+    };
+
+    const buildEvent = (group: StabilityMeasurement[]): DetectedEvent => {
+        // Peak = muestra de menor SI (más peligrosa)
+        const peak = group.reduce((p, s) => (s.si < p.si ? s : p), group[0]);
+        const absRoll = Math.abs(peak.roll);
+        const absPitch = Math.abs(peak.pitch);
+        const rollSign: 'DERECHA' | 'IZQUIERDA' = peak.roll > 0 ? 'DERECHA' : 'IZQUIERDA';
+        const types: string[] = [];
+
+        // Clasificación por eje dominante
+        if (absRoll > absPitch && absRoll > ROLL_THRESHOLD_DEG) {
+            types.push(peak.si < MODERADA_MAX ? `VUELCO_LATERAL_${rollSign}` : `CURVA_RAPIDA_${rollSign}`);
+        } else if (absPitch > PITCH_THRESHOLD_DEG) {
+            if (peak.pitch > 0) {
+                const sifCritical = typeof peak.sif === 'number' && peak.sif < SIF_CRITICAL;
+                types.push(sifCritical ? 'VUELCO_FRONTAL' : 'FRENADA_SEVERA');
+            } else {
+                types.push('ACELERACION_BRUSCA');
+            }
+        } else {
+            types.push('MANIOBRA_BRUSCA');
+        }
+
+        const severity: DetectedEvent['severity'] =
+            peak.si < GRAVE_MAX ? 'GRAVE' :
+            peak.si < MODERADA_MAX ? 'MODERADA' : 'LEVE';
+
+        return {
+            timestampIso: peak.timestamp.toISOString(),
+            types,
+            severity,
+            siPeak: Number(peak.si.toFixed(4)),
+            sifPeak: typeof peak.sif === 'number' ? Number(peak.sif.toFixed(4)) : null,
+            rollPeak: Number(peak.roll.toFixed(2)),
+            pitchPeak: Number(peak.pitch.toFixed(2)),
+            durationMs: group[group.length - 1].timestamp.getTime() - group[0].timestamp.getTime(),
+            sampleCount: group.length,
+        };
+    };
+
+    const events: DetectedEvent[] = [];
+    let group: StabilityMeasurement[] = [];
+    let lastTs = 0;
+    for (const m of sorted) {
+        if (isAnomalous(m)) {
+            const ts = m.timestamp.getTime();
+            if (group.length > 0 && (ts - lastTs) > MAX_GAP_MS) {
+                events.push(buildEvent(group));
+                group = [];
+            }
+            group.push(m);
+            lastTs = ts;
+        } else if (group.length > 0) {
+            events.push(buildEvent(group));
+            group = [];
+        }
+    }
+    if (group.length > 0) events.push(buildEvent(group));
+
+    return events.filter(e => e.durationMs >= MIN_DURATION_MS && e.sampleCount >= MIN_SAMPLES);
 }
 
 /**
@@ -432,29 +544,37 @@ function buildAutoChecks(stab: StabilityStats | null, gps: GpsStats | null, head
     return checks;
 }
 
-const bodySchema = z.object({
-    sessionNum: z.coerce.number().int().optional(),
-});
+interface FileInput {
+    buffer: Buffer;
+    name: string;
+    size: number;
+}
 
-router.post('/analyze', uploadFields, async (req, res) => {
-    try {
-        const files = req.files as Record<string, Express.Multer.File[]> | undefined;
-        const stabFile = files?.estabilidad?.[0];
-        const gpsFile = files?.gps?.[0];
-        const rotFile = files?.rotativo?.[0];
-        const canFile = files?.can?.[0];
+interface AnalysisInput {
+    estabilidad?: FileInput;
+    gps?: FileInput;
+    rotativo?: FileInput;
+    can?: FileInput;
+}
 
-        if (!stabFile && !gpsFile) {
-            return res.status(400).json({ success: false, error: 'Se requiere al menos un archivo GPS o ESTABILIDAD' });
-        }
-        const parsed = bodySchema.safeParse(req.body);
-        if (!parsed.success) {
-            return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
-        }
+interface AnalysisPayload {
+    success: true;
+    files: Record<'estabilidad' | 'gps' | 'rotativo' | 'can', { name: string; bytes: number } | null>;
+    sessions: SessionReport[];
+    thresholds: typeof THRESHOLDS;
+    planRef: 'TP-DBHM-2026-001';
+}
 
-        const stabHeaders = stabFile ? extractSessionHeaders(stabFile.buffer, 'ESTABILIDAD') : [];
-        const gpsHeaders = gpsFile ? extractSessionHeaders(gpsFile.buffer, 'GPS') : [];
-        const rotHeaders = rotFile ? extractSessionHeaders(rotFile.buffer, 'ROTATIVO') : [];
+/**
+ * Core reutilizable: parsea buffers, sesiona, corre checks + detector, devuelve
+ * el payload completo. Usado por /analyze (preview) y /save y /reanalyze (persist).
+ */
+function performAnalysis(input: AnalysisInput): AnalysisPayload {
+    const { estabilidad: stabFile, gps: gpsFile, rotativo: rotFile, can: canFile } = input;
+
+    const stabHeaders = stabFile ? extractSessionHeaders(stabFile.buffer, 'ESTABILIDAD') : [];
+    const gpsHeaders = gpsFile ? extractSessionHeaders(gpsFile.buffer, 'GPS') : [];
+    const rotHeaders = rotFile ? extractSessionHeaders(rotFile.buffer, 'ROTATIVO') : [];
 
         // Unificar sesiones: la unión de sessionNum de los tres archivos
         const allSessionNums = new Set<number>();
@@ -493,7 +613,18 @@ router.post('/analyze', uploadFields, async (req, res) => {
             const stab = computeStabilityStats(stabSamples, 0);
             const gps = gpsHeader ? computeGpsStats(gpsSamples, rawGpsLineCount, gpsHeader) : null;
             const rotativo = rotHeader ? computeRotativoStats(rotSamples) : null;
+            const detectedEvents = detectEventsFromMeasurements(stabSamples);
             const checks = buildAutoChecks(stab, gps, header);
+
+            // ④ Eventos provocados — se reporta lo detectado por el Hums
+            checks.push({
+                id: 'events_detected',
+                label: 'Eventos detectados por el Hums',
+                threshold: 'informativo',
+                value: detectedEvents.length,
+                passed: 'manual',
+                section: '④ Eventos',
+            });
 
             // Rotativos: si hay archivo, calculamos; si no, N/A
             if (rotativo) {
@@ -557,6 +688,7 @@ router.post('/analyze', uploadFields, async (req, res) => {
                 stability: stab,
                 gps,
                 rotativo,
+                detectedEvents,
                 autoChecks: checks,
                 artifacts: {
                     coldStart: gps?.coldStart ?? false,
@@ -567,18 +699,62 @@ router.post('/analyze', uploadFields, async (req, res) => {
             };
         });
 
-        return res.json({
-            success: true,
-            files: {
-                estabilidad: stabFile ? { name: stabFile.originalname, bytes: stabFile.size } : null,
-                gps: gpsFile ? { name: gpsFile.originalname, bytes: gpsFile.size } : null,
-                rotativo: rotFile ? { name: rotFile.originalname, bytes: rotFile.size } : null,
-                can: canFile ? { name: canFile.originalname, bytes: canFile.size } : null,
-            },
-            sessions: sessionReports,
-            thresholds: THRESHOLDS,
-            planRef: 'TP-DBHM-2026-001',
+    return {
+        success: true,
+        files: {
+            estabilidad: stabFile ? { name: stabFile.name, bytes: stabFile.size } : null,
+            gps: gpsFile ? { name: gpsFile.name, bytes: gpsFile.size } : null,
+            rotativo: rotFile ? { name: rotFile.name, bytes: rotFile.size } : null,
+            can: canFile ? { name: canFile.name, bytes: canFile.size } : null,
+        },
+        sessions: sessionReports,
+        thresholds: THRESHOLDS,
+        planRef: 'TP-DBHM-2026-001',
+    };
+}
+
+/** Convierte el Multer file a FileInput (unifica con la variante leída de disco). */
+function toFileInput(f: Express.Multer.File | undefined): FileInput | undefined {
+    return f ? { buffer: f.buffer, name: f.originalname, size: f.size } : undefined;
+}
+
+/** Lee un archivo de disco como FileInput. Devuelve undefined si no existe. */
+async function readFileInput(dir: string, filename: string): Promise<FileInput | undefined> {
+    try {
+        const filePath = path.join(dir, filename);
+        const buffer = await fs.readFile(filePath);
+        const stat = await fs.stat(filePath);
+        return { buffer, name: filename, size: stat.size };
+    } catch {
+        return undefined;
+    }
+}
+
+const bodySchema = z.object({
+    sessionNum: z.coerce.number().int().optional(),
+});
+
+router.post('/analyze', uploadFields, async (req, res) => {
+    try {
+        const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+        const stabFile = files?.estabilidad?.[0];
+        const gpsFile = files?.gps?.[0];
+
+        if (!stabFile && !gpsFile) {
+            return res.status(400).json({ success: false, error: 'Se requiere al menos un archivo GPS o ESTABILIDAD' });
+        }
+        const parsed = bodySchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+        }
+
+        const payload = performAnalysis({
+            estabilidad: toFileInput(stabFile),
+            gps: toFileInput(gpsFile),
+            rotativo: toFileInput(files?.rotativo?.[0]),
+            can: toFileInput(files?.can?.[0]),
         });
+        return res.json(payload);
     } catch (error) {
         logger.error('[adminForensicsManual] analyze error', error);
         return res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Error interno' });
@@ -607,5 +783,301 @@ function countGpsRawLinesBySession(buffer: Buffer, headers: SessionHeader[]): Ma
     }
     return result;
 }
+
+// ────────────────────────────────────────────────────────────────────────────
+// Persistencia: ForensicTest (prueba guardada en BD + raw en disco)
+// ────────────────────────────────────────────────────────────────────────────
+
+const FILE_NAMES: Record<'estabilidad' | 'gps' | 'rotativo' | 'can', string> = {
+    estabilidad: 'estabilidad.txt',
+    gps: 'gps.txt',
+    rotativo: 'rotativo.txt',
+    can: 'can.txt',
+};
+
+function forensicTestDir(testId: string): string {
+    return path.join(getDatosDobackPath(), FORENSIC_TESTS_SUBDIR, testId);
+}
+
+/** Escribe los FileInput presentes en el directorio del test. */
+async function writeRawFiles(dir: string, input: AnalysisInput): Promise<void> {
+    await fs.mkdir(dir, { recursive: true });
+    const entries: Array<[keyof AnalysisInput, FileInput | undefined]> = [
+        ['estabilidad', input.estabilidad],
+        ['gps', input.gps],
+        ['rotativo', input.rotativo],
+        ['can', input.can],
+    ];
+    for (const [key, f] of entries) {
+        if (f) await fs.writeFile(path.join(dir, FILE_NAMES[key]), f.buffer);
+    }
+}
+
+/** Lee los raw files del disco en formato AnalysisInput para re-analizar. */
+async function readRawFilesFromDir(dir: string): Promise<AnalysisInput> {
+    return {
+        estabilidad: await readFileInput(dir, FILE_NAMES.estabilidad),
+        gps: await readFileInput(dir, FILE_NAMES.gps),
+        rotativo: await readFileInput(dir, FILE_NAMES.rotativo),
+        can: await readFileInput(dir, FILE_NAMES.can),
+    };
+}
+
+const saveBodySchema = z.object({
+    vehicleId: z.string().uuid().optional(),
+    tripId: z.string().max(64).optional(),
+    tcCase: z.string().max(64).optional(),
+    plate: z.string().max(32).optional(),
+    fwDoback: z.string().max(32).optional(),
+    fwHums: z.string().max(32).optional(),
+    engineer: z.string().max(128).optional(),
+    driver: z.string().max(128).optional(),
+    plannedRoute: z.string().max(512).optional(),
+    weather: z.string().max(256).optional(),
+    observations: z.string().max(4000).optional(),
+});
+
+/**
+ * POST /save — crea una ForensicTest, persiste raw en disco y el análisis en BD.
+ */
+router.post('/save', uploadFields, async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        const userId = req.user?.id;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+
+        const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+        const stabFile = files?.estabilidad?.[0];
+        const gpsFile = files?.gps?.[0];
+        if (!stabFile && !gpsFile) {
+            return res.status(400).json({ success: false, error: 'Se requiere al menos GPS o ESTABILIDAD' });
+        }
+
+        const parsed = saveBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+        }
+        const meta = parsed.data;
+
+        const input: AnalysisInput = {
+            estabilidad: toFileInput(stabFile),
+            gps: toFileInput(gpsFile),
+            rotativo: toFileInput(files?.rotativo?.[0]),
+            can: toFileInput(files?.can?.[0]),
+        };
+        const payload = performAnalysis(input);
+
+        // Extraer deviceIdentifier y testDate del primer header disponible
+        const firstSession = payload.sessions[0];
+        if (!firstSession) {
+            return res.status(400).json({ success: false, error: 'No se detectaron sesiones en los archivos' });
+        }
+        const testDate = new Date(firstSession.headerIso);
+        const deviceIdentifier = extractDeviceFromBuffer(input) ?? 'UNKNOWN';
+
+        const created = await prisma.forensicTest.create({
+            data: {
+                organizationId: orgId,
+                createdByUserId: userId ?? null,
+                vehicleId: meta.vehicleId ?? null,
+                deviceIdentifier,
+                testDate,
+                tripId: meta.tripId ?? null,
+                tcCase: meta.tcCase ?? null,
+                plate: meta.plate ?? null,
+                fwDoback: meta.fwDoback ?? null,
+                fwHums: meta.fwHums ?? null,
+                engineer: meta.engineer ?? null,
+                driver: meta.driver ?? null,
+                plannedRoute: meta.plannedRoute ?? null,
+                weather: meta.weather ?? null,
+                observations: meta.observations ?? null,
+                rawFilesDir: '', // lo actualizo con el ID real
+                analysisResultJson: payload as object,
+                groundTruthJson: null,
+                verdict: null,
+            },
+        });
+
+        const dir = forensicTestDir(created.id);
+        await writeRawFiles(dir, input);
+        const relDir = path.join(FORENSIC_TESTS_SUBDIR, created.id);
+        const updated = await prisma.forensicTest.update({
+            where: { id: created.id },
+            data: { rawFilesDir: relDir },
+        });
+
+        return res.json({ success: true, test: updated, analysis: payload });
+    } catch (error) {
+        logger.error('[adminForensicsManual] save error', error);
+        return res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Error interno' });
+    }
+});
+
+/** Extrae el identificador de dispositivo de la primera cabecera de cualquier buffer. */
+function extractDeviceFromBuffer(input: AnalysisInput): string | null {
+    const buffers = [input.estabilidad, input.gps, input.rotativo];
+    for (const f of buffers) {
+        if (!f) continue;
+        const content = f.buffer.toString('utf-8').replace(/\0/g, '').slice(0, 500);
+        const m = content.match(/;([A-Z]+\d+);Sesi[óo]n:/);
+        if (m) return m[1];
+    }
+    return null;
+}
+
+/** GET /tests — listado filtrable por org actual. */
+const listQuerySchema = z.object({
+    vehicleId: z.string().uuid().optional(),
+    deviceIdentifier: z.string().optional(),
+    dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+router.get('/tests', async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+        const parsed = listQuerySchema.safeParse(req.query);
+        if (!parsed.success) {
+            return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+        }
+        const { vehicleId, deviceIdentifier, dateFrom, dateTo, limit } = parsed.data;
+
+        const where: Record<string, unknown> = { organizationId: orgId };
+        if (vehicleId) where.vehicleId = vehicleId;
+        if (deviceIdentifier) where.deviceIdentifier = deviceIdentifier;
+        if (dateFrom || dateTo) {
+            where.testDate = {
+                ...(dateFrom ? { gte: new Date(`${dateFrom}T00:00:00Z`) } : {}),
+                ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59Z`) } : {}),
+            };
+        }
+
+        const tests = await prisma.forensicTest.findMany({
+            where,
+            orderBy: { testDate: 'desc' },
+            take: limit,
+            select: {
+                id: true, deviceIdentifier: true, testDate: true, vehicleId: true,
+                tripId: true, tcCase: true, plate: true, engineer: true, driver: true,
+                verdict: true, createdAt: true, updatedAt: true,
+            },
+        });
+
+        // Contar sesiones por test (del analysisResultJson, no es crítico ser exacto)
+        const testsWithSessionCount = await Promise.all(tests.map(async (t) => {
+            const full = await prisma.forensicTest.findUnique({
+                where: { id: t.id },
+                select: { analysisResultJson: true },
+            });
+            const result = full?.analysisResultJson as { sessions?: unknown[] } | null;
+            const sessionCount = Array.isArray(result?.sessions) ? result!.sessions!.length : 0;
+            return { ...t, sessionCount };
+        }));
+
+        return res.json({ success: true, tests: testsWithSessionCount });
+    } catch (error) {
+        logger.error('[adminForensicsManual] list tests error', error);
+        return res.status(500).json({ success: false, error: 'Error interno' });
+    }
+});
+
+/** GET /tests/:id — detalle completo para reabrir el checklist. */
+router.get('/tests/:id', async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+        const { id } = req.params;
+        const test = await prisma.forensicTest.findFirst({
+            where: { id, organizationId: orgId },
+        });
+        if (!test) return res.status(404).json({ success: false, error: 'No encontrada' });
+        return res.json({ success: true, test });
+    } catch (error) {
+        logger.error('[adminForensicsManual] get test error', error);
+        return res.status(500).json({ success: false, error: 'Error interno' });
+    }
+});
+
+/** PATCH /tests/:id/ground-truth — guarda el cuaderno rellenado. */
+const gtBodySchema = z.object({
+    groundTruthJson: z.unknown(),
+    verdict: z.enum(['PASS', 'FAIL', 'PARCIAL']).optional(),
+    observations: z.string().max(4000).optional(),
+});
+
+router.patch('/tests/:id/ground-truth', async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+        const { id } = req.params;
+        const parsed = gtBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+            return res.status(400).json({ success: false, error: parsed.error.errors[0]?.message ?? 'Parámetros inválidos' });
+        }
+        const existing = await prisma.forensicTest.findFirst({ where: { id, organizationId: orgId } });
+        if (!existing) return res.status(404).json({ success: false, error: 'No encontrada' });
+
+        const updated = await prisma.forensicTest.update({
+            where: { id },
+            data: {
+                groundTruthJson: parsed.data.groundTruthJson as object,
+                ...(parsed.data.verdict !== undefined ? { verdict: parsed.data.verdict } : {}),
+                ...(parsed.data.observations !== undefined ? { observations: parsed.data.observations } : {}),
+            },
+        });
+        return res.json({ success: true, test: updated });
+    } catch (error) {
+        logger.error('[adminForensicsManual] patch GT error', error);
+        return res.status(500).json({ success: false, error: 'Error interno' });
+    }
+});
+
+/** POST /tests/:id/reanalyze — re-corre el detector sobre los raw persistidos. */
+router.post('/tests/:id/reanalyze', async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+        const { id } = req.params;
+        const test = await prisma.forensicTest.findFirst({ where: { id, organizationId: orgId } });
+        if (!test) return res.status(404).json({ success: false, error: 'No encontrada' });
+
+        const absDir = path.resolve(getDatosDobackPath(), test.rawFilesDir);
+        const input = await readRawFilesFromDir(absDir);
+        if (!input.estabilidad && !input.gps) {
+            return res.status(500).json({ success: false, error: 'Archivos raw no encontrados en disco' });
+        }
+        const payload = performAnalysis(input);
+        const updated = await prisma.forensicTest.update({
+            where: { id },
+            data: { analysisResultJson: payload as object },
+        });
+        return res.json({ success: true, test: updated, analysis: payload });
+    } catch (error) {
+        logger.error('[adminForensicsManual] reanalyze error', error);
+        return res.status(500).json({ success: false, error: 'Error interno' });
+    }
+});
+
+/** DELETE /tests/:id — borra la prueba y sus archivos en disco. */
+router.delete('/tests/:id', async (req, res) => {
+    try {
+        const orgId = req.orgId;
+        if (!orgId) return res.status(400).json({ success: false, error: 'orgId requerido' });
+        const { id } = req.params;
+        const existing = await prisma.forensicTest.findFirst({ where: { id, organizationId: orgId } });
+        if (!existing) return res.status(404).json({ success: false, error: 'No encontrada' });
+
+        await prisma.forensicTest.delete({ where: { id } });
+        const absDir = path.resolve(getDatosDobackPath(), existing.rawFilesDir);
+        await fs.rm(absDir, { recursive: true, force: true });
+        return res.json({ success: true });
+    } catch (error) {
+        logger.error('[adminForensicsManual] delete error', error);
+        return res.status(500).json({ success: false, error: 'Error interno' });
+    }
+});
 
 export default router;

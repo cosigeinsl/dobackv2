@@ -15,9 +15,11 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import HistoryIcon from '@mui/icons-material/History';
 
 const ForensicValidator = lazy(() => import('./ForensicValidator'));
 const ForensicManualUpload = lazy(() => import('./ForensicManualUpload'));
+const ForensicTestsList = lazy(() => import('./ForensicTestsList'));
 
 const TabFallback = () => (
     <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -25,16 +27,19 @@ const TabFallback = () => (
     </Box>
 );
 
-type TabId = 'auto' | 'manual';
+type TabId = 'auto' | 'manual' | 'tests';
 
 const ForensicsIndex: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const tab: TabId = searchParams.get('tab') === 'manual' ? 'manual' : 'auto';
+    const raw = searchParams.get('tab');
+    const tab: TabId = raw === 'manual' ? 'manual' : raw === 'tests' ? 'tests' : 'auto';
 
     const handleChange = (_e: React.SyntheticEvent, value: TabId) => {
         const next = new URLSearchParams(searchParams);
         if (value === 'auto') next.delete('tab');
         else next.set('tab', value);
+        // Al cambiar a "tests" o "manual" sin testId, limpiamos el testId de una apertura previa
+        if (value !== 'manual') next.delete('testId');
         setSearchParams(next, { replace: true });
     };
 
@@ -54,10 +59,18 @@ const ForensicsIndex: React.FC = () => {
                         icon={<UploadFileIcon fontSize="small" />}
                         iconPosition="start"
                     />
+                    <Tab
+                        value="tests"
+                        label="Pruebas guardadas"
+                        icon={<HistoryIcon fontSize="small" />}
+                        iconPosition="start"
+                    />
                 </Tabs>
             </Box>
             <Suspense fallback={<TabFallback />}>
-                {tab === 'auto' ? <ForensicValidator /> : <ForensicManualUpload />}
+                {tab === 'auto' && <ForensicValidator />}
+                {tab === 'manual' && <ForensicManualUpload />}
+                {tab === 'tests' && <ForensicTestsList />}
             </Suspense>
         </Box>
     );

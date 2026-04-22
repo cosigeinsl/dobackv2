@@ -2693,3 +2693,37 @@ model WeeklyReport {
   @@index([organizationId])
   @@index([weekStartDate])
 }
+
+/// Pruebas forenses TP-DBHM-2026-001 persistidas.
+/// Cada prueba = una jornada con N sesiones del device. Los archivos raw
+/// se guardan en disco bajo rawFilesDir; los resultados (análisis auto +
+/// ground truth del cuaderno) como JSON para flexibilidad de esquema.
+/// ADMIN-only; invisible a pipelines de KPIs/dashboards de producción.
+model ForensicTest {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId     String
+  createdByUserId    String?
+  vehicleId          String?
+  deviceIdentifier   String
+  testDate           DateTime
+  tripId             String?
+  tcCase             String?
+  plate              String?
+  fwDoback           String?
+  fwHums             String?
+  engineer           String?
+  driver             String?
+  plannedRoute       String?
+  weather            String?
+  rawFilesDir        String
+  groundTruthJson    Json?
+  analysisResultJson Json?
+  verdict            String?
+  observations       String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([organizationId, testDate(sort: Desc)])
+  @@index([deviceIdentifier, testDate(sort: Desc)])
+  @@index([vehicleId])
+}

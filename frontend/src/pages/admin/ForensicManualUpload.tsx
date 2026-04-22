@@ -10,7 +10,8 @@
  * fuentes. Imprimible como PDF oficial TP-DBHM-2026-001.
  */
 
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { apiService } from '../../services/api';
@@ -67,12 +68,25 @@ interface RotativoStats {
     finalState: string;
 }
 
+interface DetectedEvent {
+    timestampIso: string;
+    types: string[];
+    severity: 'GRAVE' | 'MODERADA' | 'LEVE';
+    siPeak: number;
+    sifPeak: number | null;
+    rollPeak: number;
+    pitchPeak: number;
+    durationMs: number;
+    sampleCount: number;
+}
+
 interface SessionReport {
     sessionNum: number;
     headerIso: string;
     stability: StabilityStats | null;
     gps: GpsStats | null;
     rotativo: RotativoStats | null;
+    detectedEvents: DetectedEvent[];
     autoChecks: AutoCheck[];
     artifacts: { coldStart: boolean; reset: boolean; crossMidnight: boolean; dstChange: boolean };
 }
@@ -102,11 +116,14 @@ interface GroundTruth {
         ignitionOnUtc: string; // HH:MM:SS
         ignitionOffUtc: string;
     };
+    // Respuestas del cuaderno por cada evento detectado por Hums (key = timestampIso)
+    eventsHumsResponses: Record<string, { realUtc: string; realType: string; note: string }>;
+    // Eventos que el conductor hizo pero Hums no detectó (falsos negativos del pipeline)
     events: Array<{
         realUtc: string;
         type: string;
         description: string;
-        humsUtc: string; // rellenable manualmente o pre-sugerido por backend
+        humsUtc: string;
     }>;
     rotativos: Array<{ action: 'ON' | 'OFF'; realUtc: string; humsUtc: string }>;
     observations: string;
@@ -117,6 +134,7 @@ const EMPTY_GT: GroundTruth = {
     identification: { tripId: '', tcCase: '', plate: '', fwDoback: '', fwHums: '', engineer: '', driver: '', plannedRoute: '', weather: '' },
     preTest: { firmware: false, storage: false, logger: false, camera: false, can: false, rotativo: false, gnssFix: false, realUtc: '' },
     times: { ignitionOnUtc: '', ignitionOffUtc: '' },
+    eventsHumsResponses: {},
     events: [],
     rotativos: [],
     observations: '',
@@ -172,11 +190,131 @@ const ForensicManualUpload: React.FC = () => {
     const [gt, setGt] = useState<GroundTruth>(EMPTY_GT);
 
     const [exportingPdf, setExportingPdf] = useState(false);
+    const [saveModalOpen, setSaveModalOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [testId, setTestId] = useState<string | null>(null);
+    const [testMeta, setTestMeta] = useState<{ id: string; verdict: string | null; updatedAt: string } | null>(null);
+    const [gtSaveStatus, setGtSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const stabInputRef = useRef<HTMLInputElement | null>(null);
     const gpsInputRef = useRef<HTMLInputElement | null>(null);
     const rotInputRef = useRef<HTMLInputElement | null>(null);
     const canInputRef = useRef<HTMLInputElement | null>(null);
     const checklistRef = useRef<HTMLDivElement | null>(null);
+
+    const [searchParams, setSearchParams] = useSearchParams();
+    const urlTestId = searchParams.get('testId');
+
+    // Al montar o cuando cambia ?testId=, cargar la prueba persistida desde BD
+    useEffect(() => {
+        if (!urlTestId) {
+            setTestId(null);
+            setTestMeta(null);
+            return;
+        }
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await apiService.get(FORENSICS_ENDPOINTS.MANUAL_TEST_BY_ID(urlTestId));
+                const payload = res as unknown as { success: boolean; test?: Record<string, unknown> };
+                if (cancelled || !payload?.success || !payload.test) return;
+                const t = payload.test;
+                const analysis = t.analysisResultJson as ManualAnalyzeResponse | null;
+                if (analysis?.sessions) {
+                    setResult(analysis);
+                    setSelectedSession(analysis.sessions[0]?.sessionNum ?? null);
+                }
+                const savedGt = t.groundTruthJson as GroundTruth | null;
+                if (savedGt) setGt({ ...EMPTY_GT, ...savedGt });
+                setTestId(urlTestId);
+                setTestMeta({
+                    id: urlTestId,
+                    verdict: (t.verdict as string | null) ?? null,
+                    updatedAt: String(t.updatedAt ?? ''),
+                });
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Error cargando prueba';
+                setError(msg);
+                logger.error('[ForensicManualUpload] load test failed', { error: msg });
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [urlTestId]);
+
+    // Autoguardado del GT con debounce cuando estamos en modo test cargado
+    useEffect(() => {
+        if (!testId) return;
+        setGtSaveStatus('saving');
+        const handle = setTimeout(async () => {
+            try {
+                await apiService.patch(
+                    FORENSICS_ENDPOINTS.MANUAL_TEST_GT(testId),
+                    {
+                        groundTruthJson: gt,
+                        verdict: gt.verdict || undefined,
+                        observations: gt.observations || undefined,
+                    },
+                );
+                setGtSaveStatus('saved');
+            } catch (err) {
+                setGtSaveStatus('error');
+                logger.error('[ForensicManualUpload] autosave GT failed', { error: String(err) });
+            }
+        }, 1500);
+        return () => clearTimeout(handle);
+    }, [gt, testId]);
+
+    const saveAsTest = useCallback(async () => {
+        if (!stabFile && !gpsFile) {
+            setError('Subí al menos un archivo GPS o ESTABILIDAD antes de guardar.');
+            return;
+        }
+        setSaving(true);
+        setError(null);
+        try {
+            const formData = new FormData();
+            if (stabFile) formData.append('estabilidad', stabFile);
+            if (gpsFile) formData.append('gps', gpsFile);
+            if (rotFile) formData.append('rotativo', rotFile);
+            if (canFile) formData.append('can', canFile);
+            const id = gt.identification;
+            if (id.tripId) formData.append('tripId', id.tripId);
+            if (id.tcCase) formData.append('tcCase', id.tcCase);
+            if (id.plate) formData.append('plate', id.plate);
+            if (id.fwDoback) formData.append('fwDoback', id.fwDoback);
+            if (id.fwHums) formData.append('fwHums', id.fwHums);
+            if (id.engineer) formData.append('engineer', id.engineer);
+            if (id.driver) formData.append('driver', id.driver);
+            if (id.plannedRoute) formData.append('plannedRoute', id.plannedRoute);
+            if (id.weather) formData.append('weather', id.weather);
+            if (gt.observations) formData.append('observations', gt.observations);
+
+            const res = await apiService.post(
+                FORENSICS_ENDPOINTS.MANUAL_SAVE,
+                formData,
+                { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000 }
+            );
+            const payload = res as unknown as { success: boolean; test: { id: string } };
+            if (!payload?.success || !payload.test) throw new Error('Respuesta inválida al guardar');
+
+            // Persistir GT completo inmediatamente (el POST /save guarda metadata en columnas, no el blob entero)
+            await apiService.patch(
+                FORENSICS_ENDPOINTS.MANUAL_TEST_GT(payload.test.id),
+                { groundTruthJson: gt },
+            );
+
+            // Cambiar URL a modo "test cargado" para que autosave tome relevo
+            const next = new URLSearchParams(searchParams);
+            next.set('testId', payload.test.id);
+            setSearchParams(next, { replace: true });
+            setSaveModalOpen(false);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error al guardar la prueba';
+            setError(msg);
+            logger.error('[ForensicManualUpload] saveAsTest failed', { error: msg });
+        } finally {
+            setSaving(false);
+        }
+    }, [stabFile, gpsFile, rotFile, canFile, gt, searchParams, setSearchParams]);
 
     const runAnalysis = useCallback(async () => {
         setError(null);
@@ -223,35 +361,82 @@ const ForensicManualUpload: React.FC = () => {
     }, [result, selectedSession]);
 
     /**
-     * Exporta el checklist (con todos los datos auto + manuales rellenos) a PDF A4.
-     * Estrategia: html2canvas captura el div completo y jsPDF lo parte en páginas.
+     * Exporta el checklist a PDF A4 sin cortar filas a la mitad.
+     *
+     * Estrategia: itera por los top-level children del tp-wrap (cabecera, cada
+     * h2+tabla, etc). Cada bloque se captura por separado con html2canvas y se
+     * añade al PDF respetando el espacio disponible. Si no cabe → salto limpio.
+     * Si un solo bloque excede la página, se parte por altura de píxeles.
      */
     const exportPdf = useCallback(async () => {
         if (!checklistRef.current || !currentSession) return;
         setExportingPdf(true);
         try {
-            const canvas = await html2canvas(checklistRef.current, {
-                scale: 2,
-                backgroundColor: '#ffffff',
-                useCORS: true,
-                logging: false,
-                ignoreElements: (el) => el instanceof HTMLElement && el.classList.contains('no-print'),
-            });
-            const imgWidthMm = 210;
-            const pageHeightMm = 297;
-            const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
+            const container = checklistRef.current;
+            const printableEls = (Array.from(container.children) as HTMLElement[])
+                .filter(el => !el.classList.contains('no-print'));
+
             const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            const imgData = canvas.toDataURL('image/jpeg', 0.92);
-            let heightLeft = imgHeightMm;
-            let position = 0;
-            pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-            heightLeft -= pageHeightMm;
-            while (heightLeft > 0) {
-                position = position - pageHeightMm;
-                pdf.addPage();
-                pdf.addImage(imgData, 'JPEG', 0, position, imgWidthMm, imgHeightMm);
-                heightLeft -= pageHeightMm;
+            const pageWidthMm = 210;
+            const pageHeightMm = 297;
+            const marginMm = 8;
+            const contentWidthMm = pageWidthMm - 2 * marginMm;
+            const contentHeightMm = pageHeightMm - 2 * marginMm;
+            let cursorY = marginMm;
+
+            for (const el of printableEls) {
+                const canvas = await html2canvas(el, {
+                    scale: 2,
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: false,
+                    ignoreElements: (node) => node instanceof HTMLElement && node.classList.contains('no-print'),
+                });
+                const blockHeightMm = (canvas.height * contentWidthMm) / canvas.width;
+
+                if (blockHeightMm <= contentHeightMm) {
+                    const remaining = pageHeightMm - marginMm - cursorY;
+                    if (blockHeightMm > remaining && cursorY > marginMm) {
+                        pdf.addPage();
+                        cursorY = marginMm;
+                    }
+                    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', marginMm, cursorY, contentWidthMm, blockHeightMm);
+                    cursorY += blockHeightMm + 2;
+                    continue;
+                }
+
+                // Bloque más alto que una página: partir por altura de píxeles
+                const pxPerMm = canvas.width / contentWidthMm;
+                let yPx = 0;
+                while (yPx < canvas.height) {
+                    const remaining = pageHeightMm - marginMm - cursorY;
+                    if (remaining < 10) {
+                        pdf.addPage();
+                        cursorY = marginMm;
+                    }
+                    const availableMm = pageHeightMm - marginMm - cursorY;
+                    const chunkHeightPx = Math.min(Math.floor(availableMm * pxPerMm), canvas.height - yPx);
+                    const chunkHeightMm = chunkHeightPx / pxPerMm;
+
+                    const chunkCanvas = document.createElement('canvas');
+                    chunkCanvas.width = canvas.width;
+                    chunkCanvas.height = chunkHeightPx;
+                    const ctx = chunkCanvas.getContext('2d');
+                    if (!ctx) break;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, chunkCanvas.width, chunkCanvas.height);
+                    ctx.drawImage(canvas, 0, yPx, canvas.width, chunkHeightPx, 0, 0, canvas.width, chunkHeightPx);
+                    pdf.addImage(chunkCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', marginMm, cursorY, contentWidthMm, chunkHeightMm);
+
+                    yPx += chunkHeightPx;
+                    cursorY += chunkHeightMm + 2;
+                    if (yPx < canvas.height) {
+                        pdf.addPage();
+                        cursorY = marginMm;
+                    }
+                }
             }
+
             const date = isoToDateStr(currentSession.headerIso).replace(/\//g, '-');
             pdf.save(`TP-DBHM_sesion_${currentSession.sessionNum}_${date}.pdf`);
         } catch (err) {
@@ -314,7 +499,8 @@ const ForensicManualUpload: React.FC = () => {
                 .tp-wrap td { border: 1px solid #aaa; padding: 4px 6px; font-size: 11px; vertical-align: middle; }
                 .tp-wrap .lbl { font-weight: bold; background: #f5f7fa; width: 30%; }
                 .tp-wrap .wr { background: #fffff5; min-height: 20px; }
-                .tp-wrap .wr input, .tp-wrap .wr textarea { width: 100%; border: none; background: transparent; font-family: inherit; font-size: 11px; outline: none; }
+                .tp-wrap .wr input:not([type="checkbox"]):not([type="radio"]), .tp-wrap .wr textarea, .tp-wrap .wr select { width: 100%; border: none; background: transparent; font-family: inherit; font-size: 11px; outline: none; }
+                .tp-wrap .wr input[type="checkbox"], .tp-wrap .wr input[type="radio"] { width: 16px; height: 16px; margin: 0; cursor: pointer; }
                 .tp-wrap .wr textarea { min-height: 60px; resize: vertical; }
                 .tp-wrap .auto { background: #e8f5e9; font-weight: 500; color: #1b5e20; }
                 .tp-wrap .derived { background: #e3f2fd; font-weight: 500; color: #0d47a1; }
@@ -361,7 +547,8 @@ const ForensicManualUpload: React.FC = () => {
                     <span className="legend na">N/A</span>
                 </div>
 
-                {/* ── Zona de subida ─────────────────────────────────────── */}
+                {/* ── Zona de subida (sólo visible en modo "nuevo análisis") ── */}
+                {!testId && (
                 <div className="no-print">
                     <h2>⓪ SUBIDA DE ARCHIVOS RAW</h2>
                     <table>
@@ -401,6 +588,27 @@ const ForensicManualUpload: React.FC = () => {
                     </button>
                     {error && <div className="warn" style={{ marginTop: 8 }}>❌ {error}</div>}
                 </div>
+                )}
+
+                {testId && testMeta && (
+                    <div className="no-print" style={{ background: '#e3f2fd', padding: 10, marginBottom: 12, borderRadius: 4, fontSize: 12 }}>
+                        <b>📂 Prueba cargada desde BD</b> · ID {testMeta.id.slice(0, 8)}… · última modif.: {new Date(testMeta.updatedAt).toLocaleString()} · los cambios se autoguardan.
+                        <button
+                            className="btn"
+                            style={{ marginLeft: 12, padding: '4px 12px', fontSize: 11, background: '#757575' }}
+                            onClick={() => {
+                                const next = new URLSearchParams(searchParams);
+                                next.delete('testId');
+                                setSearchParams(next, { replace: true });
+                                setResult(null);
+                                setSelectedSession(null);
+                                setGt(EMPTY_GT);
+                            }}
+                        >
+                            Cerrar y subir otra
+                        </button>
+                    </div>
+                )}
 
                 {/* ── Selector de sesión ─────────────────────────────────── */}
                 {result && result.sessions.length > 0 && (
@@ -571,26 +779,97 @@ const ForensicManualUpload: React.FC = () => {
                         </table>
 
                         {/* ④ EVENTOS PROVOCADOS */}
-                        <h2>④ REGISTRO DE EVENTOS PROVOCADOS</h2>
-                        <p className="note">Tipos: EST = Estabilidad · ROT-ON/OFF · GPS-LOSS/REC · RESET · FRENADA · CURVA · OTRO</p>
+                        <h2>④ EVENTOS DETECTADOS POR HUMS vs CUADERNO</h2>
+                        <p className="note">AUTO: lo que el pipeline de Dobacksoft detectó. MANUAL: lo que vos realmente hiciste. El match se calcula derivado (Δ ≤ 2 s y tipo afín).</p>
+
+                        {currentSession.detectedEvents.length === 0 ? (
+                            <div className="warn">El pipeline no detectó ningún evento de estabilidad en esta sesión. Si hiciste maniobras bruscas, añadilas abajo como <b>falsos negativos</b>.</div>
+                        ) : (
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th className="ctr" style={{ width: 24 }}>#</th>
+                                        <th style={{ width: 90 }}>Hora Hums</th>
+                                        <th style={{ width: 140 }}>Tipo Hums</th>
+                                        <th style={{ width: 70 }}>Severidad</th>
+                                        <th style={{ width: 90 }}>SI / SIF</th>
+                                        <th style={{ width: 90 }}>Hora real (GT)</th>
+                                        <th style={{ width: 140 }}>Tipo real (GT)</th>
+                                        <th style={{ width: 80 }}>Δ (s)</th>
+                                        <th style={{ width: 60 }}>Match</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {currentSession.detectedEvents.map((ev, idx) => {
+                                        const resp = gt.eventsHumsResponses[ev.timestampIso] ?? { realUtc: '', realType: '', note: '' };
+                                        const humsSec = isoToSeconds(ev.timestampIso);
+                                        const realSec = parseHmsToSeconds(resp.realUtc);
+                                        const delta = humsSec !== null && realSec !== null ? humsSec - realSec : null;
+                                        const typeMatches = resp.realType.trim() !== '' &&
+                                            ev.types.some(t => t.toLowerCase().includes(resp.realType.trim().toLowerCase()) ||
+                                                               resp.realType.trim().toLowerCase().includes(t.toLowerCase().split('_')[0]));
+                                        const timeMatches = delta !== null && Math.abs(delta) <= 2;
+                                        const match = resp.realUtc === '' ? 'pending' : (timeMatches && typeMatches ? 'yes' : 'no');
+                                        const sevClass = ev.severity === 'GRAVE' ? 'fail' : ev.severity === 'MODERADA' ? 'manual' : 'auto';
+                                        return (
+                                            <tr key={ev.timestampIso}>
+                                                <td className="ctr">{idx + 1}</td>
+                                                <td className="wr auto">{isoToHms(ev.timestampIso)}</td>
+                                                <td className="wr auto" style={{ fontSize: 10 }}>{ev.types.join(' + ')}</td>
+                                                <td className={`ctr wr ${sevClass}`}>{ev.severity}</td>
+                                                <td className="wr auto" style={{ fontSize: 10 }}>{ev.siPeak.toFixed(2)} / {ev.sifPeak !== null ? ev.sifPeak.toFixed(2) : '—'}</td>
+                                                <td className="wr"><input value={resp.realUtc} placeholder="HH:MM:SS" onChange={e => setGt(g => ({
+                                                    ...g,
+                                                    eventsHumsResponses: {
+                                                        ...g.eventsHumsResponses,
+                                                        [ev.timestampIso]: { ...resp, realUtc: e.target.value },
+                                                    },
+                                                }))} /></td>
+                                                <td className="wr"><input value={resp.realType} placeholder="curva/frenada/..." onChange={e => setGt(g => ({
+                                                    ...g,
+                                                    eventsHumsResponses: {
+                                                        ...g.eventsHumsResponses,
+                                                        [ev.timestampIso]: { ...resp, realType: e.target.value },
+                                                    },
+                                                }))} /></td>
+                                                <td className={`ctr wr derived ${delta !== null ? (Math.abs(delta) <= 2 ? 'pass' : 'fail') : ''}`}>{delta !== null ? delta.toFixed(1) : '—'}</td>
+                                                <td className={`ctr wr ${match === 'yes' ? 'pass' : match === 'no' ? 'fail' : 'manual'}`}>
+                                                    {match === 'yes' ? '✓' : match === 'no' ? '✗' : '…'}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        )}
+
+                        <h2 style={{ fontSize: 11, background: '#546e7a' }}>④.b Eventos que hiciste pero Hums NO detectó (falsos negativos)</h2>
+                        <p className="note">Añadí aquí las maniobras que provocaste pero no aparecen en la lista de arriba. Útil para identificar gaps del pipeline.</p>
                         <table>
                             <thead>
-                                <tr><th className="ctr" style={{ width: 24 }}>#</th><th style={{ width: 90 }}>Hora real</th><th style={{ width: 110 }}>Tipo</th><th>Descripción / PK / Ubicación</th><th style={{ width: 90 }}>Hora Hums</th><th className="no-print" style={{ width: 50 }}></th></tr>
+                                <tr>
+                                    <th className="ctr" style={{ width: 24 }}>#</th>
+                                    <th style={{ width: 90 }}>Hora real</th>
+                                    <th style={{ width: 140 }}>Tipo real</th>
+                                    <th>Descripción / PK / Ubicación</th>
+                                    <th className="no-print" style={{ width: 50 }}></th>
+                                </tr>
                             </thead>
                             <tbody>
-                                {gt.events.map((ev, idx) => (
+                                {gt.events.length === 0 ? (
+                                    <tr><td colSpan={5} className="wr ctr" style={{ color: '#999', fontStyle: 'italic' }}>Sin falsos negativos reportados</td></tr>
+                                ) : gt.events.map((ev, idx) => (
                                     <tr key={idx}>
                                         <td className="ctr">{idx + 1}</td>
                                         <td className="wr"><input value={ev.realUtc} onChange={e => setGt(g => { const evs = [...g.events]; evs[idx] = { ...evs[idx], realUtc: e.target.value }; return { ...g, events: evs }; })} placeholder="HH:MM:SS" /></td>
-                                        <td className="wr"><input value={ev.type} onChange={e => setGt(g => { const evs = [...g.events]; evs[idx] = { ...evs[idx], type: e.target.value }; return { ...g, events: evs }; })} placeholder="EST/FRENADA/..." /></td>
+                                        <td className="wr"><input value={ev.type} onChange={e => setGt(g => { const evs = [...g.events]; evs[idx] = { ...evs[idx], type: e.target.value }; return { ...g, events: evs }; })} placeholder="curva/frenada/..." /></td>
                                         <td className="wr"><input value={ev.description} onChange={e => setGt(g => { const evs = [...g.events]; evs[idx] = { ...evs[idx], description: e.target.value }; return { ...g, events: evs }; })} /></td>
-                                        <td className="wr"><input value={ev.humsUtc} onChange={e => setGt(g => { const evs = [...g.events]; evs[idx] = { ...evs[idx], humsUtc: e.target.value }; return { ...g, events: evs }; })} placeholder="postproceso" /></td>
                                         <td className="no-print ctr"><button onClick={() => setGt(g => ({ ...g, events: g.events.filter((_, i) => i !== idx) }))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#b71c1c' }}>✕</button></td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                        <button className="btn no-print" onClick={() => setGt(g => ({ ...g, events: [...g.events, { realUtc: '', type: '', description: '', humsUtc: '' }] }))}>+ Añadir evento</button>
+                        <button className="btn no-print" onClick={() => setGt(g => ({ ...g, events: [...g.events, { realUtc: '', type: '', description: '', humsUtc: '' }] }))}>+ Añadir falso negativo</button>
 
                         {/* ⑤ ROTATIVOS */}
                         <h2>⑤ REGISTRO DE ROTATIVOS</h2>
@@ -789,12 +1068,63 @@ const ForensicManualUpload: React.FC = () => {
                                     <td className="wr derived">{fmtSec(derived.deltaDuration)}</td>
                                     <td className={`ctr wr ${derived.deltaDuration === null ? 'manual' : (Math.abs(derived.deltaDuration) <= 3 ? 'pass' : 'fail')}`}>{derived.deltaDuration === null ? 'falta GT' : (Math.abs(derived.deltaDuration) <= 3 ? '✓ PASS' : '✗ FAIL')}</td>
                                 </tr>
-                                <tr>
-                                    <td>Eventos provocados vs Hums</td>
-                                    <td className="ctr"><b>100 %</b></td>
-                                    <td className="wr derived">{gt.events.length} provocados · Hums: (pendiente emparejamiento)</td>
-                                    <td className="ctr wr manual">manual</td>
-                                </tr>
+                                {(() => {
+                                    const humsTotal = currentSession.detectedEvents.length;
+                                    const respondedMatches = currentSession.detectedEvents.filter(ev => {
+                                        const resp = gt.eventsHumsResponses[ev.timestampIso];
+                                        if (!resp || !resp.realUtc) return false;
+                                        const humsSec = isoToSeconds(ev.timestampIso);
+                                        const realSec = parseHmsToSeconds(resp.realUtc);
+                                        if (humsSec === null || realSec === null) return false;
+                                        return Math.abs(humsSec - realSec) <= 2;
+                                    }).length;
+                                    const falseNegatives = gt.events.filter(e => e.realUtc).length;
+                                    const totalReal = respondedMatches + falseNegatives;
+                                    const matchPct = humsTotal > 0 ? (respondedMatches / humsTotal) * 100 : null;
+                                    const ready = totalReal > 0 || humsTotal > 0;
+                                    return (
+                                        <>
+                                            <tr>
+                                                <td>Eventos Hums detectados vs reales</td>
+                                                <td className="ctr"><b>100 %</b></td>
+                                                <td className="wr derived">{respondedMatches} / {humsTotal} Hums confirmados · {falseNegatives} falsos negativos</td>
+                                                <td className={`ctr wr ${!ready ? 'manual' : (matchPct !== null && matchPct === 100 && falseNegatives === 0 ? 'pass' : 'fail')}`}>
+                                                    {!ready ? 'falta GT' : (matchPct !== null && matchPct === 100 && falseNegatives === 0 ? '✓ PASS' : '✗ FAIL')}
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>Latencia media eventos Hums vs real</td>
+                                                <td className="ctr"><b>≤ 500 ms</b></td>
+                                                <td className="wr derived">{(() => {
+                                                    const deltas: number[] = [];
+                                                    for (const ev of currentSession.detectedEvents) {
+                                                        const resp = gt.eventsHumsResponses[ev.timestampIso];
+                                                        if (!resp?.realUtc) continue;
+                                                        const hs = isoToSeconds(ev.timestampIso);
+                                                        const rs = parseHmsToSeconds(resp.realUtc);
+                                                        if (hs !== null && rs !== null) deltas.push(Math.abs(hs - rs) * 1000);
+                                                    }
+                                                    if (deltas.length === 0) return '— (sin GT rellenado)';
+                                                    const avg = deltas.reduce((s, d) => s + d, 0) / deltas.length;
+                                                    return `${avg.toFixed(0)} ms (n=${deltas.length})`;
+                                                })()}</td>
+                                                <td className={`ctr wr manual`}>{(() => {
+                                                    const deltas: number[] = [];
+                                                    for (const ev of currentSession.detectedEvents) {
+                                                        const resp = gt.eventsHumsResponses[ev.timestampIso];
+                                                        if (!resp?.realUtc) continue;
+                                                        const hs = isoToSeconds(ev.timestampIso);
+                                                        const rs = parseHmsToSeconds(resp.realUtc);
+                                                        if (hs !== null && rs !== null) deltas.push(Math.abs(hs - rs) * 1000);
+                                                    }
+                                                    if (deltas.length === 0) return 'falta GT';
+                                                    const avg = deltas.reduce((s, d) => s + d, 0) / deltas.length;
+                                                    return avg <= 500 ? '✓ PASS' : '✗ FAIL';
+                                                })()}</td>
+                                            </tr>
+                                        </>
+                                    );
+                                })()}
                             </tbody>
                         </table>
 
@@ -825,6 +1155,18 @@ const ForensicManualUpload: React.FC = () => {
 
                         {/* Acciones */}
                         <div className="no-print" style={{ marginTop: 16, textAlign: 'center' }}>
+                            {!testId ? (
+                                <button className="btn" onClick={() => setSaveModalOpen(true)} disabled={saving} style={{ background: '#1b5e20' }}>
+                                    {saving ? 'Guardando…' : '💾 Guardar como prueba'}
+                                </button>
+                            ) : (
+                                <span style={{ marginRight: 12, fontSize: 11, color: gtSaveStatus === 'saved' ? '#1b5e20' : gtSaveStatus === 'saving' ? '#827717' : gtSaveStatus === 'error' ? '#b71c1c' : '#666' }}>
+                                    {gtSaveStatus === 'saving' && '💾 Guardando cambios…'}
+                                    {gtSaveStatus === 'saved' && '✓ Guardado en BD'}
+                                    {gtSaveStatus === 'error' && '⚠ Error al guardar'}
+                                    {gtSaveStatus === 'idle' && 'Prueba cargada desde BD'}
+                                </span>
+                            )}
                             <button className="btn" onClick={exportPdf} disabled={exportingPdf}>
                                 {exportingPdf ? 'Generando PDF…' : '📄 Exportar PDF'}
                             </button>
@@ -849,6 +1191,42 @@ const ForensicManualUpload: React.FC = () => {
                     </>
                 )}
             </div>
+
+            {saveModalOpen && (
+                <div
+                    className="no-print"
+                    style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
+                    onClick={() => !saving && setSaveModalOpen(false)}
+                >
+                    <div
+                        style={{ background: '#fff', padding: 24, borderRadius: 4, maxWidth: 520, width: '90%', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <h3 style={{ marginTop: 0, color: '#1a3a5c', fontSize: 16 }}>💾 Guardar prueba en BD</h3>
+                        <p style={{ fontSize: 12, color: '#555', marginBottom: 12 }}>
+                            Los archivos raw se copian a <code>datos_doback/forensic-tests/{'{id}'}/</code>, el análisis automático
+                            y los datos del cuaderno quedan persistidos. Después podés reabrir desde la tab <b>Pruebas guardadas</b>.
+                        </p>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, marginBottom: 16 }}>
+                            <tbody>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold', width: '40%' }}>Archivos</td><td style={{ padding: 4 }}>{[stabFile, gpsFile, rotFile, canFile].filter(Boolean).length} archivos · {bytesToHuman([stabFile, gpsFile, rotFile, canFile].filter((f): f is File => f !== null).reduce((s, f) => s + f.size, 0))}</td></tr>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold' }}>Sesiones detectadas</td><td style={{ padding: 4 }}>{result?.sessions.length ?? 0}</td></tr>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold' }}>Fecha</td><td style={{ padding: 4 }}>{result?.sessions[0] ? isoToDateStr(result.sessions[0].headerIso) : '—'}</td></tr>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold' }}>ID Trayecto</td><td style={{ padding: 4 }}>{gt.identification.tripId || <span style={{ color: '#999', fontStyle: 'italic' }}>(sin definir)</span>}</td></tr>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold' }}>Matrícula</td><td style={{ padding: 4 }}>{gt.identification.plate || <span style={{ color: '#999', fontStyle: 'italic' }}>(sin definir)</span>}</td></tr>
+                                <tr><td style={{ padding: 4, background: '#f5f7fa', fontWeight: 'bold' }}>Ingeniero</td><td style={{ padding: 4 }}>{gt.identification.engineer || <span style={{ color: '#999', fontStyle: 'italic' }}>(sin definir)</span>}</td></tr>
+                            </tbody>
+                        </table>
+                        {error && <div className="warn">⚠ {error}</div>}
+                        <div style={{ textAlign: 'right', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                            <button className="btn" style={{ background: '#757575' }} onClick={() => setSaveModalOpen(false)} disabled={saving}>Cancelar</button>
+                            <button className="btn" style={{ background: '#1b5e20' }} onClick={saveAsTest} disabled={saving}>
+                                {saving ? 'Guardando…' : 'Guardar en BD'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -77,6 +77,11 @@ export const FORENSICS_ENDPOINTS = {
     HEADERS: `${API_BASE_URL}/api/admin/forensics/headers`,
     RAW_BY_TIMESTAMP: `${API_BASE_URL}/api/admin/forensics/raw-by-timestamp`,
     MANUAL_ANALYZE: `${API_BASE_URL}/api/admin/forensics/manual/analyze`,
+    MANUAL_SAVE: `${API_BASE_URL}/api/admin/forensics/manual/save`,
+    MANUAL_TESTS: `${API_BASE_URL}/api/admin/forensics/manual/tests`,
+    MANUAL_TEST_BY_ID: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}`,
+    MANUAL_TEST_GT: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}/ground-truth`,
+    MANUAL_TEST_REANALYZE: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}/reanalyze`,
 } as const;
 
 // Endpoints de reportes
