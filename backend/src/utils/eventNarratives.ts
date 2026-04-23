@@ -1,9 +1,12 @@
 /**
- * FASE 1: Event Narratives Generator
- * 
- * Genera narrativas descriptivas para eventos de estabilidad
- * incluyendo dirección de maniobra (turnDirection)
+ * Event Narratives Generator (alineado con modelo M4).
+ *
+ * Tres familias operativas: MANIOBRA_BRUSCA, INCLINACION_LATERAL_EXCESIVA,
+ * CURVA_EXIGENTE (+ variantes severas). Los tipos legacy persistidos en BD
+ * se traducen via `humanizeEventType` del canonicalizer antes de renderizar.
  */
+
+import { humanizeEventType, mapLegacyType } from './eventTypeCanonicalizer';
 
 export interface EventNarrativeData {
     type: string;
@@ -76,98 +79,39 @@ export function generateEventNarrative(data: EventNarrativeData): string {
 function getMainDescription(
     type: string,
     turnDirection?: string,
-    severity?: string
+    _severity?: string
 ): string {
-    const types = type.split(',').map(t => t.trim());
-    const primaryType = types[0];
-    
-    // Mapeo de tipos a descripciones
-    const typeDescriptions: Record<string, string> = {
-        'CURVA_PELIGROSA': 'Curva peligrosa',
-        'RIESGO_VUELCO': 'Riesgo de vuelco',
-        'VUELCO_INMINENTE': 'Vuelco inminente',
-        'FRENADA_BRUSCA': 'Frenada brusca',
-        'FRENADA_SEVERA': 'Frenada severa',
-        'ACELERACION_FUERTE': 'Aceleración fuerte',
-        'ACELERACION_SEVERA': 'Aceleración severa',
-        'DERIVA_PELIGROSA': 'Deriva peligrosa',
-        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
-        'ZONA_INESTABLE': 'Zona inestable',
-        'MANIOBRA_BRUSCA': 'Maniobra brusca',
-        'CAMBIO_CARGA': 'Cambio de carga',
-        'ESTABILIDAD_BAJA': 'Estabilidad baja'
-    };
-    
-    let description = typeDescriptions[primaryType] || 'Evento de estabilidad';
-    
-    // Añadir dirección si es relevante
+    const primaryType = type.split(',')[0].trim();
+
+    // humanizeEventType aplica LEGACY_TYPE_MAP y devuelve el label M4.
+    let description = humanizeEventType(primaryType);
+
+    // Dirección: solo tiene sentido en CURVA_EXIGENTE y MANIOBRA_BRUSCA
+    // (INCLINACION_LATERAL_EXCESIVA es una postura, no un giro).
     if (turnDirection && turnDirection !== 'recto') {
-        const directionText = getDirectionText(turnDirection, primaryType);
-        if (directionText) {
-            description += ` ${directionText}`;
+        const family = mapLegacyType(primaryType);
+        const acceptsDirection =
+            family?.startsWith('CURVA_EXIGENTE') || family?.startsWith('MANIOBRA_BRUSCA');
+        if (acceptsDirection) {
+            if (turnDirection === 'derecha') description += ' a la derecha';
+            else if (turnDirection === 'izquierda') description += ' a la izquierda';
+            else if (turnDirection === 'frontal') description += ' frontal';
         }
     }
-    
-    // Añadir tipos secundarios importantes
-    if (types.includes('RIESGO_VUELCO') && primaryType !== 'RIESGO_VUELCO') {
-        description += ' con riesgo de vuelco';
-    }
-    
-    // Añadir severidad si es crítica
-    if (severity === 'GRAVE' || severity === 'CRÍTICA') {
-        description = description.replace(/^([A-Z])/, (match) => match);  // Capitalizar
-    }
-    
+
     return description;
 }
 
 /**
- * Texto de dirección apropiado para el tipo de evento
- */
-function getDirectionText(turnDirection: string, eventType: string): string {
-    // Frenadas/aceleraciones frontales
-    if (eventType.includes('FRENADA') || eventType.includes('ACELERACION')) {
-        return '';  // No añadir dirección para eventos frontales
-    }
-    
-    // Curvas y maniobras laterales
-    if (turnDirection === 'derecha') {
-        return 'a la derecha';
-    } else if (turnDirection === 'izquierda') {
-        return 'a la izquierda';
-    } else if (turnDirection === 'frontal') {
-        return 'frontal';
-    }
-    
-    return '';
-}
-
-/**
- * Genera narrativa corta (para tooltips, popups)
+ * Genera narrativa corta (para tooltips, popups).
+ * Delega el label al canonicalizer M4 (traduce legacy automáticamente).
  */
 export function generateShortNarrative(data: EventNarrativeData): string {
     const type = data.type.split(',')[0];
-    const direction = data.turnDirection && data.turnDirection !== 'recto' 
-        ? ` (${data.turnDirection})` 
+    const direction = data.turnDirection && data.turnDirection !== 'recto'
+        ? ` (${data.turnDirection})`
         : '';
-    
-    const typeNames: Record<string, string> = {
-        'CURVA_PELIGROSA': 'Curva peligrosa',
-        'RIESGO_VUELCO': 'Riesgo vuelco',
-        'VUELCO_INMINENTE': 'Vuelco inminente',
-        'FRENADA_BRUSCA': 'Frenada brusca',
-        'FRENADA_SEVERA': 'Frenada severa',
-        'ACELERACION_FUERTE': 'Aceleración',
-        'ACELERACION_SEVERA': 'Aceleración severa',
-        'DERIVA_PELIGROSA': 'Deriva peligrosa',
-        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
-        'MANIOBRA_BRUSCA': 'Maniobra brusca',
-        'CAMBIO_CARGA': 'Cambio de carga'
-    };
-    
-    const typeName = typeNames[type] || type;
-    
-    return `${typeName}${direction}`;
+    return `${humanizeEventType(type)}${direction}`;
 }
 
 /**

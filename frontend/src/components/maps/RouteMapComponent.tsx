@@ -227,18 +227,45 @@ const getSeverityColor = (severity: string, eventType?: 'stability' | 'speed'): 
     return eventType === 'speed' ? getSpeedSeverityColor(severity) : getStabilitySeverityColor(severity);
 };
 
-// Función para obtener nombre del tipo de evento
+// Nombre del tipo de evento, alineado con M4 (3 familias operativas).
+// Tipos legacy persistidos en BD (pre-M4) se traducen a la familia M4 más cercana.
+const M4_LABELS: Record<string, string> = {
+    MANIOBRA_BRUSCA: 'Maniobra Brusca',
+    MANIOBRA_BRUSCA_SEVERA: 'Maniobra Brusca (severa)',
+    INCLINACION_LATERAL_EXCESIVA: 'Inclinación Lateral',
+    INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación Crítica',
+    CURVA_EXIGENTE: 'Curva Exigente',
+    CURVA_EXIGENTE_ESTRICTA: 'Curva Exigente (estricta)',
+    ESTABILIDAD_BAJA: 'Estabilidad Baja',
+};
+
+const LEGACY_LABELS: Record<string, string> = {
+    VUELCO_INMINENTE: 'Inclinación Crítica',
+    ROLLOVER_IMMINENT: 'Inclinación Crítica',
+    VUELCO_LATERAL: 'Inclinación Crítica',
+    VUELCO_LATERAL_DERECHA: 'Inclinación Crítica',
+    VUELCO_LATERAL_IZQUIERDA: 'Inclinación Crítica',
+    VUELCO_FRONTAL: 'Maniobra Brusca (severa)',
+    VUELCO_FRONTAL_CRITICO: 'Maniobra Brusca (severa)',
+    RIESGO_VUELCO: 'Inclinación Lateral',
+    ROLLOVER_RISK: 'Inclinación Lateral',
+    DERIVA_PELIGROSA: 'Maniobra Brusca (severa)',
+    DANGEROUS_DRIFT: 'Maniobra Brusca (severa)',
+    DERIVA_LATERAL_SIGNIFICATIVA: 'Curva Exigente',
+    FRENADA_BRUSCA: 'Maniobra Brusca',
+    FRENADA_SEVERA: 'Maniobra Brusca (severa)',
+    ACELERACION_FUERTE: 'Maniobra Brusca',
+    ACELERACION_SEVERA: 'Maniobra Brusca (severa)',
+    CAMBIO_CARGA: 'Inclinación Lateral',
+    CURVA_PELIGROSA: 'Curva Exigente',
+    ZONA_INESTABLE: 'Inclinación Lateral',
+    ABRUPT_MANEUVER: 'Maniobra Brusca',
+    HARSH_MANEUVER: 'Maniobra Brusca',
+};
+
 const getEventTypeName = (type: string): string => {
-    const eventType = (type || '').toString().toUpperCase();
-    const firstType = eventType.split(',')[0].trim();
-    if (firstType === 'ROLLOVER_RISK' || firstType === 'RIESGO_VUELCO') return 'Riesgo de Vuelco';
-    if (firstType === 'ROLLOVER_IMMINENT' || firstType === 'VUELCO_INMINENTE') return 'Vuelco Inminente';
-    if (firstType === 'DANGEROUS_DRIFT' || firstType === 'DERIVA_PELIGROSA') return 'Deriva Peligrosa';
-    if (firstType === 'DERIVA_LATERAL_SIGNIFICATIVA') return 'Deriva Lateral';
-    if (firstType === 'ABRUPT_MANEUVER' || firstType === 'MANIOBRA_BRUSCA') return 'Maniobra Brusca';
-    if (firstType === 'HARSH_MANEUVER') return 'Maniobra Brusca';
-    if (firstType === 'CAMBIO_CARGA') return 'Cambio de Carga';
-    return type || 'Evento';
+    const firstType = (type || '').toString().toUpperCase().split(',')[0].trim();
+    return M4_LABELS[firstType] ?? LEGACY_LABELS[firstType] ?? type ?? 'Evento';
 };
 
 // Función para obtener nombre de severidad

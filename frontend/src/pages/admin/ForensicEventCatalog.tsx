@@ -440,8 +440,8 @@ const ForensicEventCatalog: React.FC = () => {
             {/* Inconsistencias */}
             <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
                 <SectionTitle
-                    title="7. Inconsistencias conocidas"
-                    subtitle="Combinaciones físicamente imposibles o umbrales calibrados para vehículos equivocados."
+                    title="7. Inconsistencias conocidas (modelo legacy pre-M4)"
+                    subtitle="Combinaciones físicamente imposibles o umbrales mal calibrados detectados en la taxonomía anterior. Afectan a eventos históricos en BD; en el modelo M4 (3 familias) ya no se producen."
                 />
                 <Stack spacing={2}>
                     {catalog.inconsistencies.map((inc) => (

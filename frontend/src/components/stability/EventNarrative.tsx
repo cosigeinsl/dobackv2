@@ -140,19 +140,35 @@ function getShortNarrative(type: string, turnDirection?: string): string {
     const types = type.split(',').map(t => t.trim());
     const primaryType = types[0];
     
+    // Modelo M4 + tabla de compatibilidad para eventos persistidos con taxonomía legacy.
+    // Si el backend M4 cambia los labels, actualizá acá también; idealmente este
+    // mapa debería consumirse del endpoint /api/admin/forensics/event-catalog.
     const typeNames: Record<string, string> = {
-        'CURVA_PELIGROSA': 'Curva peligrosa',
-        'RIESGO_VUELCO': 'Riesgo vuelco',
-        'VUELCO_INMINENTE': 'Vuelco inminente',
-        'FRENADA_BRUSCA': 'Frenada brusca',
-        'FRENADA_SEVERA': 'Frenada severa',
-        'ACELERACION_FUERTE': 'Aceleración',
-        'ACELERACION_SEVERA': 'Aceleración severa',
-        'DERIVA_PELIGROSA': 'Deriva',
-        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
-        'ZONA_INESTABLE': 'Zona inestable',
-        'MANIOBRA_BRUSCA': 'Maniobra brusca',
-        'CAMBIO_CARGA': 'Cambio de carga'
+        // M4
+        MANIOBRA_BRUSCA: 'Maniobra brusca',
+        MANIOBRA_BRUSCA_SEVERA: 'Maniobra severa',
+        INCLINACION_LATERAL_EXCESIVA: 'Inclinación lateral',
+        INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación crítica',
+        CURVA_EXIGENTE: 'Curva exigente',
+        CURVA_EXIGENTE_ESTRICTA: 'Curva estricta',
+        ESTABILIDAD_BAJA: 'Estabilidad baja',
+        // Legacy — eventos históricos en BD (pre-M4)
+        VUELCO_INMINENTE: 'Inclinación crítica',
+        VUELCO_LATERAL: 'Inclinación crítica',
+        VUELCO_LATERAL_DERECHA: 'Inclinación crítica',
+        VUELCO_LATERAL_IZQUIERDA: 'Inclinación crítica',
+        VUELCO_FRONTAL: 'Maniobra severa',
+        VUELCO_FRONTAL_CRITICO: 'Maniobra severa',
+        RIESGO_VUELCO: 'Inclinación lateral',
+        DERIVA_PELIGROSA: 'Maniobra severa',
+        DERIVA_LATERAL_SIGNIFICATIVA: 'Curva exigente',
+        FRENADA_BRUSCA: 'Maniobra brusca',
+        FRENADA_SEVERA: 'Maniobra severa',
+        ACELERACION_FUERTE: 'Maniobra brusca',
+        ACELERACION_SEVERA: 'Maniobra severa',
+        CAMBIO_CARGA: 'Inclinación lateral',
+        CURVA_PELIGROSA: 'Curva exigente',
+        ZONA_INESTABLE: 'Inclinación lateral',
     };
     
     const typeName = typeNames[primaryType] || primaryType.toLowerCase().replace(/_/g, ' ');
@@ -217,20 +233,33 @@ function getMainDescription(
     const types = type.split(',').map(t => t.trim());
     const primaryType = types[0];
     
+    // Modelo M4: 3 familias operativas + compat con tipos legacy.
     const typeDescriptions: Record<string, string> = {
-        'CURVA_PELIGROSA': 'Curva peligrosa',
-        'RIESGO_VUELCO': 'Riesgo de vuelco',
-        'VUELCO_INMINENTE': 'Vuelco inminente',
-        'FRENADA_BRUSCA': 'Frenada brusca',
-        'FRENADA_SEVERA': 'Frenada severa',
-        'ACELERACION_FUERTE': 'Aceleración fuerte',
-        'ACELERACION_SEVERA': 'Aceleración severa',
-        'DERIVA_PELIGROSA': 'Deriva peligrosa',
-        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
-        'ZONA_INESTABLE': 'Zona inestable',
-        'MANIOBRA_BRUSCA': 'Maniobra brusca',
-        'CAMBIO_CARGA': 'Cambio de carga',
-        'ESTABILIDAD_BAJA': 'Estabilidad baja'
+        // M4
+        MANIOBRA_BRUSCA: 'Maniobra brusca',
+        MANIOBRA_BRUSCA_SEVERA: 'Maniobra brusca severa',
+        INCLINACION_LATERAL_EXCESIVA: 'Inclinación lateral excesiva',
+        INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación lateral crítica',
+        CURVA_EXIGENTE: 'Curva exigente',
+        CURVA_EXIGENTE_ESTRICTA: 'Curva exigente estricta',
+        ESTABILIDAD_BAJA: 'Estabilidad baja',
+        // Legacy — eventos en BD pre-M4
+        VUELCO_INMINENTE: 'Inclinación lateral crítica',
+        VUELCO_LATERAL: 'Inclinación lateral crítica',
+        VUELCO_LATERAL_DERECHA: 'Inclinación lateral crítica',
+        VUELCO_LATERAL_IZQUIERDA: 'Inclinación lateral crítica',
+        VUELCO_FRONTAL: 'Maniobra brusca severa',
+        VUELCO_FRONTAL_CRITICO: 'Maniobra brusca severa',
+        RIESGO_VUELCO: 'Inclinación lateral excesiva',
+        DERIVA_PELIGROSA: 'Maniobra brusca severa',
+        DERIVA_LATERAL_SIGNIFICATIVA: 'Curva exigente',
+        FRENADA_BRUSCA: 'Maniobra brusca',
+        FRENADA_SEVERA: 'Maniobra brusca severa',
+        ACELERACION_FUERTE: 'Maniobra brusca',
+        ACELERACION_SEVERA: 'Maniobra brusca severa',
+        CAMBIO_CARGA: 'Inclinación lateral excesiva',
+        CURVA_PELIGROSA: 'Curva exigente',
+        ZONA_INESTABLE: 'Inclinación lateral excesiva',
     };
     
     let description = typeDescriptions[primaryType] || 'Evento de estabilidad';
