@@ -1385,9 +1385,12 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             }
         });
 
-        // Determinar archivos faltantes para cada vehículo
-        // Los archivos obligatorios son: ESTABILIDAD, GPS, ROTATIVO
-        const requiredFileTypes = ['ESTABILIDAD', 'GPS', 'ROTATIVO'];
+        // Determinar archivos faltantes para cada vehículo.
+        // ✅ FIX 2026-04-23: sólo ESTABILIDAD y GPS son obligatorios. ROTATIVO es
+        // opcional — el pipeline (IngestionProcessor.ts:346-347) lo considera opcional
+        // y crea sesiones sin él. Antes el panel mostraba "Falta ROTATIVO" a vehículos
+        // que nunca lo graban, generando falsos positivos en "vehículos con problemas".
+        const requiredFileTypes = ['ESTABILIDAD', 'GPS'];
 
         for (const [vehicleId, vehicle] of vehicleSummary.entries()) {
             // ✅ NUEVO: Filtrar sessionIds para asegurar que solo incluimos sesiones que existen

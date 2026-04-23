@@ -1178,6 +1178,12 @@ export async function processPendingJobs(
                     });
                 }
 
+                // ✅ FIX 2026-04-23: cuando el procesador completa sin crear sesiones
+                // (todas rechazadas o omitidas por filtros legítimos — duración <120s,
+                // sin GPS, etc.) persistimos la razón en errorDetails. Antes quedaba
+                // `Prisma.JsonNull`, haciendo imposible distinguir un job exitoso de
+                // uno "zombie" sin crear nada.
+                const hasNoSessions = (processingResult.sessionIds?.length ?? 0) === 0;
                 await prisma.ingestionJob.updateMany({
                     where: {
                         id: { in: jobsToProcess.map(j => j.id) }
@@ -1186,7 +1192,15 @@ export async function processPendingJobs(
                         status: 'COMPLETED',
                         completedAt: new Date(),
                         sessionIds: processingResult.sessionIds,
-                        errorDetails: Prisma.JsonNull,
+                        errorDetails: hasNoSessions
+                            ? ({
+                                completedReason: 'NO_SESSIONS_CREATED',
+                                sesionesCreadas: processingResult.sesionesCreadas ?? 0,
+                                sesionesRechazadasPorFiltro: processingResult.sesionesRechazadasPorFiltro ?? 0,
+                                sesionesOmitidas: processingResult.sesionesOmitidas ?? 0,
+                                updatedAt: new Date().toISOString()
+                            } as object)
+                            : Prisma.JsonNull,
                         errorMessage: null
                     }
                 });

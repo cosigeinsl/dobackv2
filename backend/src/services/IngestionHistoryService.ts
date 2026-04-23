@@ -32,10 +32,31 @@ export class IngestionHistoryService {
      */
     static async logOperation(data: IngestionLogData): Promise<void> {
         try {
+            // ✅ FIX 2026-04-23: los callers en IngestionProcessor pasan `parsed.vehicleId`
+            // que es el identifier del archivo (ej "DOBACK024"), no el UUID. La FK
+            // `IngestionHistory_vehicleId_fkey` apunta a `Vehicle.id` (UUID), así que
+            // cualquier identifier rompe el insert. Resolvemos aquí silenciosamente.
+            let vehicleUuid = data.vehicleId;
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.vehicleId);
+            if (!isUuid) {
+                const v = await prisma.vehicle.findFirst({
+                    where: { identifier: data.vehicleId, organizationId: data.organizationId },
+                    select: { id: true }
+                });
+                if (!v) {
+                    logger.warn('IngestionHistory: vehículo no encontrado por identifier (skip log)', {
+                        identifier: data.vehicleId,
+                        organizationId: data.organizationId
+                    });
+                    return;
+                }
+                vehicleUuid = v.id;
+            }
+
             await prisma.ingestionHistory.create({
                 data: {
                     organizationId: data.organizationId,
-                    vehicleId: data.vehicleId,
+                    vehicleId: vehicleUuid,
                     date: data.date,
                     operationType: data.operationType,
                     status: data.status,
