@@ -132,6 +132,13 @@ El método debe recalcularse cuando:
   re-correr el script y validar que los ratios entre vehículos siguen
   homogéneos.
 
+**Mantenimiento automático**: el cron `stability-corroboration-incremental`
+(definido en `backend/src/cron/index.ts`, ejecutado a las 03:30 Europe/Madrid)
+procesa incrementalmente cualquier evento nuevo sin fila en la tabla de
+corroboración. Esto garantiza que los eventos que lleguen con retraso
+(ingestas tardías, reprocesamientos) queden corroborados al día siguiente
+sin intervención manual.
+
 ## Decisiones de dirección requeridas
 
 Este ADR queda como **propuesto** hasta que dirección responda a las 4

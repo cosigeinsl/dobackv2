@@ -14,6 +14,7 @@ import { MetricAggregationService } from '../services/MetricAggregationService';
 import { PerformanceAlertService } from '../services/PerformanceAlertService';
 import { initializeReportScheduler } from '../services/ReportScheduler';
 import { ScheduledReportService } from '../services/ScheduledReportService';
+import { corroborateStabilityEvents } from '../services/StabilityEventCorroborationService';
 import { isFleetMindEnabled } from '../config/env';
 import { enqueueReindexOrg } from '../services/fleetmind/FleetMindQueueService';
 import { prisma } from '../lib/prisma';
@@ -299,6 +300,27 @@ export function initializeCronJobs(): void {
     // }
     //
     // logger.info('✅ Cron jobs de ingesta automática configurados (07:30, 10:30, 13:30, 16:30)');
+
+    // ==================== CORROBORACIÓN GPS DE EVENTOS DE ESTABILIDAD ====================
+    // Corrobora incrementalmente (sólo eventos sin fila en stability_event_corroboration).
+    // Método y umbrales en ADR-0018. Ejecuta a las 03:30 para coincidir con ventana de baja carga.
+    scheduledTasks.push(cron.schedule(
+        '30 3 * * *',
+        async () => {
+            await withMutex('stability-corroboration-incremental', async () => {
+                logger.info('🛰️ Ejecutando corroboración GPS incremental de eventos de estabilidad');
+                try {
+                    const result = await corroborateStabilityEvents({ incrementalOnly: true });
+                    logger.info('✅ Corroboración GPS incremental completada', result);
+                } catch (error) {
+                    logger.error('❌ Error en corroboración GPS incremental', error);
+                }
+            });
+        },
+        { timezone: 'Europe/Madrid' }
+    ));
+
+    logger.info('✅ Cron de corroboración GPS configurado (incremental diario 03:30)');
 
     // ==================== FLEETMIND: RAG RE-INDEX DIARIO ====================
     scheduledTasks.push(cron.schedule(

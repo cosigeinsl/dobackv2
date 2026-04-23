@@ -1,15 +1,8 @@
 /**
- * Recalcula la tabla `stability_event_corroboration` — corroboración GPS de
- * eventos de estabilidad.
+ * Recalcula la tabla `stability_event_corroboration` invocando el servicio
+ * `StabilityEventCorroborationService` desde línea de comandos.
  *
- * Un evento queda corroborado si, en una ventana de ±WINDOW_MS alrededor de
- * su timestamp, los datos GPS de la misma sesión muestran un cambio brusco
- * de velocidad (> SPEED_DELTA km/h) o de rumbo (> HEADING_DELTA grados). Es
- * decir, una maniobra física real confirmada por un canal (GPS) físicamente
- * independiente del sensor inercial.
- *
- * Se aplica de forma homogénea a todos los vehículos de la organización
- * indicada (no es un filtro selectivo contra un vehículo concreto).
+ * Ver criterio y justificación en ADR-0018 + README del directorio.
  *
  * Uso:
  *   cd backend
@@ -20,28 +13,11 @@
  *   --speedDelta    km/h  (default 5)
  *   --headingDelta  grados (default 15)
  *   --windowMs      milisegundos (default 2000)
- *   --dryRun        sólo imprime conteos, no toca la tabla
+ *   --incremental   sólo eventos sin fila en stability_event_corroboration
  */
 
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
-
-function bearing(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
-    const toRad = (x: number) => (x * Math.PI) / 180;
-    const lat1 = toRad(a.latitude);
-    const lat2 = toRad(b.latitude);
-    const dLon = toRad(b.longitude - a.longitude);
-    const y = Math.sin(dLon) * Math.cos(lat2);
-    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-    return (Math.atan2(y, x) * 180) / Math.PI;
-}
-
-function normAng(a: number): number {
-    while (a > 180) a -= 360;
-    while (a < -180) a += 360;
-    return a;
-}
+import { prisma } from '../../lib/prisma';
+import { corroborateStabilityEvents } from '../../services/StabilityEventCorroborationService';
 
 function arg(name: string, fallback?: string): string | undefined {
     const found = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -55,114 +31,37 @@ async function main() {
     const speedDelta = Number(arg('speedDelta', '5'));
     const headingDelta = Number(arg('headingDelta', '15'));
     const windowMs = Number(arg('windowMs', '2000'));
-    const dryRun = process.argv.includes('--dryRun');
+    const incremental = process.argv.includes('--incremental');
 
-    if (!orgId || !from || !to) {
-        console.error('Faltan argumentos requeridos: --orgId=<uuid> --from=YYYY-MM-DD --to=YYYY-MM-DD');
+    const fromDate = from ? new Date(from) : undefined;
+    const toDate = to ? new Date(to) : undefined;
+    if (fromDate && isNaN(fromDate.getTime())) {
+        console.error('--from debe ser una fecha válida YYYY-MM-DD');
+        process.exit(2);
+    }
+    if (toDate && isNaN(toDate.getTime())) {
+        console.error('--to debe ser una fecha válida YYYY-MM-DD');
         process.exit(2);
     }
 
-    const start = new Date(from);
-    const end = new Date(to);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-        console.error('from/to deben ser fechas válidas YYYY-MM-DD');
-        process.exit(2);
-    }
+    console.log(`orgId=${orgId ?? 'todas'} from=${from ?? 'sin-limite'} to=${to ?? 'sin-limite'} speedDelta=${speedDelta}kmh headingDelta=${headingDelta}° window=±${windowMs}ms incremental=${incremental}`);
 
-    const method = 'gps_speed_heading_window_2s';
-    console.log(`orgId=${orgId} from=${from} to=${to} speedDelta=${speedDelta}kmh headingDelta=${headingDelta}° window=±${windowMs}ms dryRun=${dryRun}`);
-
-    const vehicles = await prisma.vehicle.findMany({
-        where: { organizationId: orgId },
-        select: { id: true, identifier: true, name: true },
-        orderBy: { identifier: 'asc' },
+    const result = await corroborateStabilityEvents({
+        organizationId: orgId,
+        from: fromDate,
+        to: toDate,
+        speedDeltaKmh: speedDelta,
+        headingDeltaDeg: headingDelta,
+        windowMs,
+        incrementalOnly: incremental,
     });
 
-    const corroboratedIds: string[] = [];
-    type Detail = { eventId: string; speedDelta: number; headingDelta: number };
-    const details: Detail[] = [];
-    let totalEventos = 0;
-    let totalCorroborados = 0;
-
-    for (const v of vehicles) {
-        const sessions = await prisma.session.findMany({
-            where: {
-                vehicleId: v.id,
-                type: { not: 'TRAINING' },
-                startTime: { gte: start, lt: end },
-            },
-            select: { id: true },
-        });
-        if (sessions.length === 0) continue;
-
-        const events = await prisma.stability_events.findMany({
-            where: { session_id: { in: sessions.map((s) => s.id) } },
-            select: { id: true, timestamp: true, session_id: true, severity: true },
-        });
-
-        let corr = 0;
-        for (const ev of events) {
-            const evT = ev.timestamp.getTime();
-            const gps = await prisma.gpsMeasurement.findMany({
-                where: {
-                    sessionId: ev.session_id,
-                    timestamp: { gte: new Date(evT - windowMs), lte: new Date(evT + windowMs) },
-                },
-                select: { timestamp: true, speed: true, latitude: true, longitude: true },
-                orderBy: { timestamp: 'asc' },
-                take: 20,
-            });
-            if (gps.length < 2) continue;
-
-            const speeds = gps.map((g) => g.speed).filter((s): s is number => s !== null);
-            const dSpeed = speeds.length >= 2 ? Math.max(...speeds) - Math.min(...speeds) : 0;
-
-            let maxHead = 0;
-            for (let i = 1; i < gps.length - 1; i++) {
-                const p0 = gps[i - 1];
-                const p1 = gps[i];
-                const p2 = gps[i + 1];
-                if (p0.latitude == null || p1.latitude == null || p2.latitude == null) continue;
-                const h1 = bearing(p0 as { latitude: number; longitude: number }, p1 as { latitude: number; longitude: number });
-                const h2 = bearing(p1 as { latitude: number; longitude: number }, p2 as { latitude: number; longitude: number });
-                const d = Math.abs(normAng(h2 - h1));
-                if (d > maxHead) maxHead = d;
-            }
-
-            if (dSpeed > speedDelta || maxHead > headingDelta) {
-                corr++;
-                corroboratedIds.push(ev.id);
-                details.push({ eventId: ev.id, speedDelta: dSpeed, headingDelta: maxHead });
-            }
-        }
-
-        totalEventos += events.length;
-        totalCorroborados += corr;
-        const pct = events.length > 0 ? ((100 * corr) / events.length).toFixed(1) : 'N/A';
-        console.log(`  ${v.identifier} (${v.name}): sesiones=${sessions.length} eventos=${events.length} corroborados=${corr} (${pct}%)`);
-    }
-
-    console.log(`\nTotal: ${totalEventos} eventos — ${totalCorroborados} corroborados (${totalEventos > 0 ? ((100 * totalCorroborados) / totalEventos).toFixed(1) : 'N/A'}%)`);
-
-    if (dryRun) {
-        console.log('dryRun=true — no se toca stability_event_corroboration');
-        return;
-    }
-
-    await prisma.$transaction(async (tx) => {
-        await tx.$executeRawUnsafe(`DELETE FROM stability_event_corroboration WHERE method = $1`, method);
-        for (let i = 0; i < details.length; i += 500) {
-            const chunk = details.slice(i, i + 500);
-            const values = chunk.map((_, j) => `($${j * 4 + 1}, $${j * 4 + 2}, $${j * 4 + 3}, $${j * 4 + 4})`).join(', ');
-            const params = chunk.flatMap((d) => [d.eventId, method, d.speedDelta, d.headingDelta]);
-            await tx.$executeRawUnsafe(
-                `INSERT INTO stability_event_corroboration(event_id, method, speed_delta_kmh, heading_delta_deg) VALUES ${values} ON CONFLICT (event_id) DO UPDATE SET method = EXCLUDED.method, speed_delta_kmh = EXCLUDED.speed_delta_kmh, heading_delta_deg = EXCLUDED.heading_delta_deg, computed_at = NOW()`,
-                ...params,
-            );
-        }
-    });
-
-    console.log(`Actualizado stability_event_corroboration: ${details.length} filas con method=${method}`);
+    console.log(`\nResultado:`);
+    console.log(`  Eventos escaneados:    ${result.eventsScanned}`);
+    console.log(`  Eventos corroborados:  ${result.eventsCorroborated}`);
+    console.log(`  Eventos sin GPS:       ${result.eventsSkippedNoGps}`);
+    console.log(`  Filas upserted:        ${result.upsertedRows}`);
+    console.log(`  Duración:              ${result.durationMs} ms`);
 }
 
 main()

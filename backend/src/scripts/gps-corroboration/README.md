@@ -27,20 +27,26 @@ Los umbrales se pueden ajustar con `--speedDelta`, `--headingDelta` y
 
 ## Uso
 
+### Modo automático (recomendado)
+
+El cron programado `stability-corroboration-incremental` (definido en
+`backend/src/cron/index.ts`) ejecuta la corroboración incremental cada día
+a las 03:30 Europe/Madrid, procesando sólo los eventos que aún no tienen
+fila en `stability_event_corroboration`. No requiere intervención manual.
+
+### Ejecución manual (full recompute o rango concreto)
+
 ```bash
 cd backend
-# Ejemplo: recalcula corroboración de CMadrid sobre todo el histórico
+# Recompute completo sobre un rango de fechas
 npx ts-node src/scripts/gps-corroboration/recompute-corroboration.ts \
     --orgId=9d91c088-5941-40d7-8ff0-7bcd104fd563 \
     --from=2025-09-01 \
     --to=2026-04-23
 
-# Dry-run (imprime sin tocar la tabla)
+# Sólo eventos nuevos sin corroborar (idéntico a lo que hace el cron)
 npx ts-node src/scripts/gps-corroboration/recompute-corroboration.ts \
-    --orgId=9d91c088-5941-40d7-8ff0-7bcd104fd563 \
-    --from=2025-09-01 \
-    --to=2026-04-23 \
-    --dryRun
+    --incremental
 ```
 
 En VPS, ejecutar dentro de un contenedor independiente para evitar que
