@@ -83,15 +83,18 @@ function getMainDescription(
 ): string {
     const primaryType = type.split(',')[0].trim();
 
-    // humanizeEventType aplica LEGACY_TYPE_MAP y devuelve el label M4.
+    // humanizeEventType aplica LEGACY_TYPE_MAP y devuelve el label de la
+    // taxonomía final (español).
     let description = humanizeEventType(primaryType);
 
-    // Dirección: solo tiene sentido en CURVA_EXIGENTE y MANIOBRA_BRUSCA
-    // (INCLINACION_LATERAL_EXCESIVA es una postura, no un giro).
+    // Dirección: solo tiene sentido en CARGA_LATERAL_ELEVADA y
+    // MANIOBRA_BRUSCA. INCLINACION_LATERAL_EXCESIVA es postura (no giro),
+    // RIESGO_COMPUESTO_DE_VUELCO es síntesis (sin lado).
     if (turnDirection && turnDirection !== 'recto') {
         const family = mapLegacyType(primaryType);
         const acceptsDirection =
-            family?.startsWith('CURVA_EXIGENTE') || family?.startsWith('MANIOBRA_BRUSCA');
+            family?.startsWith('CARGA_LATERAL_ELEVADA') ||
+            family?.startsWith('MANIOBRA_BRUSCA');
         if (acceptsDirection) {
             if (turnDirection === 'derecha') description += ' a la derecha';
             else if (turnDirection === 'izquierda') description += ' a la izquierda';

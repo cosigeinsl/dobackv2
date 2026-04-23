@@ -227,15 +227,17 @@ const getSeverityColor = (severity: string, eventType?: 'stability' | 'speed'): 
     return eventType === 'speed' ? getSpeedSeverityColor(severity) : getStabilitySeverityColor(severity);
 };
 
-// Nombre del tipo de evento, alineado con M4 (3 familias operativas).
-// Tipos legacy persistidos en BD (pre-M4) se traducen a la familia M4 más cercana.
-const M4_LABELS: Record<string, string> = {
+// Taxonomía final (4 eventos operativos, español) + tabla de compatibilidad
+// para tipos legacy (M3/M4) persistidos en BD. Cualquier label fuera de
+// ambas tablas cae al fallback raw del tipo original.
+const FINAL_LABELS: Record<string, string> = {
     MANIOBRA_BRUSCA: 'Maniobra Brusca',
     MANIOBRA_BRUSCA_SEVERA: 'Maniobra Brusca (severa)',
+    CARGA_LATERAL_ELEVADA: 'Carga Lateral Elevada',
+    CARGA_LATERAL_ELEVADA_ESTRICTA: 'Carga Lateral Elevada (estricta)',
     INCLINACION_LATERAL_EXCESIVA: 'Inclinación Lateral',
     INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación Crítica',
-    CURVA_EXIGENTE: 'Curva Exigente',
-    CURVA_EXIGENTE_ESTRICTA: 'Curva Exigente (estricta)',
+    RIESGO_COMPUESTO_DE_VUELCO: 'Riesgo Compuesto',
     ESTABILIDAD_BAJA: 'Estabilidad Baja',
 };
 
@@ -251,21 +253,24 @@ const LEGACY_LABELS: Record<string, string> = {
     ROLLOVER_RISK: 'Inclinación Lateral',
     DERIVA_PELIGROSA: 'Maniobra Brusca (severa)',
     DANGEROUS_DRIFT: 'Maniobra Brusca (severa)',
-    DERIVA_LATERAL_SIGNIFICATIVA: 'Curva Exigente',
+    DERIVA_LATERAL_SIGNIFICATIVA: 'Carga Lateral Elevada',
     FRENADA_BRUSCA: 'Maniobra Brusca',
     FRENADA_SEVERA: 'Maniobra Brusca (severa)',
     ACELERACION_FUERTE: 'Maniobra Brusca',
     ACELERACION_SEVERA: 'Maniobra Brusca (severa)',
     CAMBIO_CARGA: 'Inclinación Lateral',
-    CURVA_PELIGROSA: 'Curva Exigente',
+    CURVA_PELIGROSA: 'Carga Lateral Elevada',
     ZONA_INESTABLE: 'Inclinación Lateral',
     ABRUPT_MANEUVER: 'Maniobra Brusca',
     HARSH_MANEUVER: 'Maniobra Brusca',
+    // Legacy M4 intermedio
+    CURVA_EXIGENTE: 'Carga Lateral Elevada',
+    CURVA_EXIGENTE_ESTRICTA: 'Carga Lateral Elevada (estricta)',
 };
 
 const getEventTypeName = (type: string): string => {
     const firstType = (type || '').toString().toUpperCase().split(',')[0].trim();
-    return M4_LABELS[firstType] ?? LEGACY_LABELS[firstType] ?? type ?? 'Evento';
+    return FINAL_LABELS[firstType] ?? LEGACY_LABELS[firstType] ?? type ?? 'Evento';
 };
 
 // Función para obtener nombre de severidad

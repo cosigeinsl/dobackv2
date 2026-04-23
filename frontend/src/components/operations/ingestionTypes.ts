@@ -83,28 +83,30 @@ export const PROBLEM_TYPE_LABELS: Record<string, { label: string; color: string 
     RECHAZADA_FILTRO_AUTOMATICO: { label: 'Rechazada por filtro', color: '#ff9800' }
 };
 
-// Modelo M4 + compat con tipos legacy (eventos persistidos pre-M4).
-// Los labels de eventos legacy se traducen a la familia M4 más cercana.
+// Taxonomía final (4 eventos operativos, español) + compat con tipos
+// legacy (M3 y M4 intermedio) persistidos en BD. Legacy se traduce a la
+// familia final más cercana.
 export const EVENT_TYPE_LABELS: Record<string, string> = {
-    // M4 — familias operativas
+    // Taxonomía final
     MANIOBRA_BRUSCA: 'Maniobra brusca',
     MANIOBRA_BRUSCA_SEVERA: 'Maniobra brusca severa',
+    CARGA_LATERAL_ELEVADA: 'Carga lateral elevada',
+    CARGA_LATERAL_ELEVADA_ESTRICTA: 'Carga lateral elevada (estricta)',
     INCLINACION_LATERAL_EXCESIVA: 'Inclinación lateral excesiva',
     INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación lateral crítica',
-    CURVA_EXIGENTE: 'Curva exigente',
-    CURVA_EXIGENTE_ESTRICTA: 'Curva exigente estricta',
+    RIESGO_COMPUESTO_DE_VUELCO: 'Riesgo compuesto de vuelco',
     ESTABILIDAD_BAJA: 'Estabilidad baja',
-    // Legacy (mapeados al modelo M4 para visualización uniforme)
-    CURVA_VELOCIDAD_EXCESIVA: 'Curva exigente',
+    // Legacy M3
+    CURVA_VELOCIDAD_EXCESIVA: 'Carga lateral elevada',
     RIESGO_VUELCO: 'Inclinación lateral excesiva',
     VUELCO_FRONTAL_CRITICO: 'Maniobra brusca severa',
     VUELCO_INMINENTE: 'Inclinación lateral crítica',
     DERIVA_PELIGROSA_DERECHA: 'Maniobra brusca severa',
     DERIVA_PELIGROSA_IZQUIERDA: 'Maniobra brusca severa',
     DERIVA_PELIGROSA: 'Maniobra brusca severa',
-    DERIVA_LATERAL_SIGNIFICATIVA: 'Curva exigente',
-    CURVA_RAPIDA_DERECHA: 'Curva exigente',
-    CURVA_RAPIDA_IZQUIERDA: 'Curva exigente',
+    DERIVA_LATERAL_SIGNIFICATIVA: 'Carga lateral elevada',
+    CURVA_RAPIDA_DERECHA: 'Carga lateral elevada',
+    CURVA_RAPIDA_IZQUIERDA: 'Carga lateral elevada',
     ACELERACION_FUERTE: 'Maniobra brusca',
     ACELERACION_SEVERA: 'Maniobra brusca severa',
     FRENADA_BRUSCA: 'Maniobra brusca',
@@ -116,6 +118,9 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
     VUELCO_LATERAL_IZQUIERDA: 'Inclinación lateral crítica',
     VUELCO_FRONTAL: 'Maniobra brusca severa',
     VUELCO_CRITICO: 'Inclinación lateral crítica',
+    // Legacy M4 intermedio
+    CURVA_EXIGENTE: 'Carga lateral elevada',
+    CURVA_EXIGENTE_ESTRICTA: 'Carga lateral elevada (estricta)',
     vuelco_inminente: 'Vuelco inminente',
     transferencia_carga_critica: 'Transferencia de carga crítica',
     suspension_asimetrica: 'Suspensión asimétrica',
