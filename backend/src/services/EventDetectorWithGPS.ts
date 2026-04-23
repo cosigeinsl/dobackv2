@@ -8,7 +8,8 @@ import { isFrontalRolloverRisk } from '../utils/sifCalculator';
 import { LATERAL_ACCEL_THRESHOLDS_MS2, SLOPE_THRESHOLDS_DEG } from '../utils/unitsConfig';
 import { classifyEventDescriptively } from '../utils/descriptiveEventClassification';
 import { canonicalizeTypes, pickPrimaryType } from '../utils/eventTypeCanonicalizer';
-import { DYNAMIC_ROTATION_AXIS } from '../config/eventDetection';
+import { DYNAMIC_ROTATION_AXIS, COMPOUND_DETECTION } from '../config/eventDetection';
+import { runCompoundEvaluation } from './compoundEventDetector';
 import { getDefaultLens } from './LensService';
 import { logAudit, AuditDecisionTypes } from './AuditService';
 import * as crypto from 'crypto';
@@ -1700,6 +1701,52 @@ export class EventDetectorWithGPS {
                 'E'
             );
             // #endregion
+
+            // ══════════════════════════════════════════════════════════════
+            // EVENTO COMPUESTO (RIESGO_COMPUESTO_DE_VUELCO) — shadow/live
+            // Se evalúa sobre los primarios ya canonicalizados a la taxonomía
+            // final (pasaron por canonicalizeTypes arriba). En 'shadow' solo
+            // loggea; en 'live' agregaría el evento sintético a `eventos`
+            // antes del save. La activación live se decide cambiando
+            // COMPOUND_DETECTION.MODE en config/eventDetection.ts.
+            // ══════════════════════════════════════════════════════════════
+            try {
+                const primariesForCompound = eventos.map(e => ({
+                    type: String(e.tipo).split(',')[0].trim(),
+                    timestamp: e.timestamp.getTime(),
+                }));
+                const timelineForCompound = estabilidadConGPS.map(m => ({
+                    timestamp: m.timestamp.getTime(),
+                    si: typeof m.si === 'number' ? m.si : undefined,
+                    roll: typeof m.roll === 'number' ? m.roll : undefined,
+                }));
+                const shadowFires: number[] = [];
+                for (let i = 0; i < primariesForCompound.length; i++) {
+                    const res = runCompoundEvaluation(
+                        primariesForCompound[i],
+                        primariesForCompound,
+                        { timeline: timelineForCompound },
+                        { sessionId },
+                    );
+                    if (res.fired) shadowFires.push(i);
+                }
+                if (shadowFires.length > 0 && COMPOUND_DETECTION.MODE === 'shadow') {
+                    logger.info('compound-shadow-summary', {
+                        sessionId,
+                        firedCount: shadowFires.length,
+                        primariesEvaluated: primariesForCompound.length,
+                    });
+                }
+                // NOTA: en 'live' acá se agregaría un evento sintético a
+                // `eventos` por cada shadowFire (dedupeado por ventana) —
+                // bloqueado deliberadamente hasta validar la regla v1.
+            } catch (compoundError) {
+                // El compound detector NUNCA debe romper el pipeline principal.
+                logger.warn('compound-eval-error (non-fatal)', {
+                    sessionId,
+                    error: compoundError instanceof Error ? compoundError.message : String(compoundError),
+                });
+            }
 
             let guardados = 0;
             const eventosGuardados: Array<{ timestamp: Date; lat: number | null; lon: number | null }> = [];
