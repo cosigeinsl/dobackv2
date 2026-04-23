@@ -1,8 +1,12 @@
 /**
  * Clasificación Descriptiva de Eventos
- * 
+ *
  * Basado en el GENERADOR INFORMES (app.py líneas 110-140)
- * Clasifica eventos en 6 tipos descriptivos basándose en patrones dinámicos
+ * Clasifica eventos en 6 tipos descriptivos basándose en patrones dinámicos.
+ *
+ * FIX FÍSICO (2026-04-23): el campo antes llamado `gz` se renombró a
+ * `yawRate` porque el yaw rate validado del sistema vive en `gy`, no en `gz`.
+ * Los callers deben alimentar este campo desde `m[DYNAMIC_ROTATION_AXIS]`.
  */
 
 export type DescriptiveEventType =
@@ -14,13 +18,14 @@ export type DescriptiveEventType =
     | 'COMBINACION_LEVE';
 
 export interface EventWindow {
-    /** Aceleración lateral (ay) en m/s² */
+    /** Aceleración lateral (ay) en m/s². */
     ay: number[];
-    /** Velocidad angular (gz) en rad/s o °/s */
-    gz: number[];
-    /** Inclinación lateral (roll) en grados */
+    /** Velocidad angular alrededor del eje vertical (yaw rate) en rad/s o °/s.
+     * Validado: corresponde al campo físico `gy` del CSV. */
+    yawRate: number[];
+    /** Inclinación lateral (roll) en grados. */
     roll: number[];
-    /** Duración en número de muestras */
+    /** Duración en número de muestras. */
     duration: number;
 }
 
@@ -42,7 +47,7 @@ export interface DescriptiveClassificationResult {
 export function classifyEventDescriptively(
     window: EventWindow
 ): DescriptiveClassificationResult {
-    const { ay, gz, roll, duration } = window;
+    const { ay, yawRate: gz, roll, duration } = window;
 
     // Calcular estadísticas de la ventana
     const meanAy = Math.abs(ay.reduce((sum, v) => sum + Math.abs(v), 0) / ay.length);

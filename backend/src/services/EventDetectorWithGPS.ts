@@ -8,6 +8,7 @@ import { isFrontalRolloverRisk } from '../utils/sifCalculator';
 import { LATERAL_ACCEL_THRESHOLDS_MS2, SLOPE_THRESHOLDS_DEG } from '../utils/unitsConfig';
 import { classifyEventDescriptively } from '../utils/descriptiveEventClassification';
 import { canonicalizeTypes, pickPrimaryType } from '../utils/eventTypeCanonicalizer';
+import { DYNAMIC_ROTATION_AXIS } from '../config/eventDetection';
 import { getDefaultLens } from './LensService';
 import { logAudit, AuditDecisionTypes } from './AuditService';
 import * as crypto from 'crypto';
@@ -1066,7 +1067,8 @@ export class EventDetectorWithGPS {
 
                 const descriptiveClassification = classifyEventDescriptively({
                     ay: window.map(m => n(m.ay)),
-                    gz: window.map(m => n(m.gz)),
+                    // FIX FÍSICO 2026-04-23: alimentar con el yaw rate validado (gy), no gz.
+                    yawRate: window.map(m => n(m[DYNAMIC_ROTATION_AXIS])),
                     roll: window.map(m => m.roll || 0),
                     duration: window.length
                 });
@@ -1462,7 +1464,8 @@ export class EventDetectorWithGPS {
 
                 const descriptiveClassification = classifyEventDescriptively({
                     ay: window.map(m => n(m.ay)),
-                    gz: window.map(m => n(m.gz)),
+                    // FIX FÍSICO 2026-04-23: alimentar con el yaw rate validado (gy), no gz.
+                    yawRate: window.map(m => n(m[DYNAMIC_ROTATION_AXIS])),
                     roll: window.map(m => m.roll || 0),
                     duration: window.length
                 });

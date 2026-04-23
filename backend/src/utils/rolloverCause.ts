@@ -1,4 +1,5 @@
 import { StabilityMeasurements } from '../types/stability';
+import { DYNAMIC_ROTATION_AXIS } from '../config/eventDetection';
 
 export type RolloverCause =
     | 'Pendiente lateral'
@@ -10,7 +11,11 @@ export type RolloverCause =
 
 /**
  * Detecta la causa más probable del riesgo de vuelco para una medición actual.
- * Se basa en las reglas de negocio proporcionadas por el usuario.
+ *
+ * FIX FÍSICO (2026-04-23): el yaw rate ahora se lee de `gy` (validado
+ * experimentalmente), no de `gz` como asumía el código original. La elección
+ * vive en `config/eventDetection.ts::DYNAMIC_ROTATION_AXIS`.
+ *
  * @param current Medición actual de estabilidad
  * @param previous Medición inmediatamente anterior (opcional, para derivadas)
  */
@@ -20,7 +25,7 @@ export function detectRolloverCause(
 ): RolloverCause {
     const roll = Math.abs(current.roll); // °
     const ay = Math.abs(current.ay); // m/s²
-    const yawRate = Math.abs(current.gz); // rad/s   (suponemos gyro Z ≈ yaw_rate)
+    const yawRate = Math.abs(current[DYNAMIC_ROTATION_AXIS]); // validado: gy ≈ yaw_rate
 
     // 1) Pendiente lateral
     if (roll > 5 && ay < 0.5) {
@@ -37,7 +42,8 @@ export function detectRolloverCause(
         const dt = (current.timestamp.getTime() - previous.timestamp.getTime()) / 1000; // s
         if (dt > 0) {
             // 3) Maniobra brusca: cambios rápidos en yaw_rate o ay
-            const dyawDt = Math.abs(yawRate - Math.abs(previous.gz)) / dt; // rad/s²
+            const prevYaw = Math.abs(previous[DYNAMIC_ROTATION_AXIS]);
+            const dyawDt = Math.abs(yawRate - prevYaw) / dt; // rad/s²
             const dayDt = Math.abs(ay - Math.abs(previous.ay)) / dt; // m/s³
             if (roll < 5 && (dyawDt > 1 || dayDt > 3)) {
                 return 'Maniobra brusca';
