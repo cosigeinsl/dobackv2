@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { redisPubSub } from './RedisPubSubService';
 import { CC_REDIS_CHANNELS } from '../types/commandCenter';
+import { detectStabilityEventType } from './stabilityDetectionRules';
 
 
 
@@ -96,56 +97,16 @@ function classifyRiskLevel(si: number): StabilityLevel | null {
 }
 
 /**
- * ✅ DETECTA TIPOS DE EVENTOS SEGÚN REGLAS M3
+ * Wrapper legacy: delega en el sistema declarativo.
+ * La lógica real y la metadata viven en `stabilityDetectionRules.ts`, así que
+ * el catálogo forense y el detector nunca pueden desincronizarse.
  */
 function detectarTipoEventoM3(
     curr: StabilityDataPoint,
     prev?: StabilityDataPoint,
     vehicleSpeed: number = 0
 ): string {
-    const si = curr.si;
-    const roll = Math.abs(curr.roll || 0);
-    const ay = Math.abs(curr.ay);
-    const gx = Math.abs(curr.gz); // ✅ Usar gz (yaw rate) en lugar de gx
-    const gz = Math.abs(curr.gz);
-
-    // ✅ VUELCO_INMINENTE: si < 0.10 y (roll > 10° o gx > 30°/s)
-    if (si < 0.10 && (roll > 10 || gx > 30)) {
-        return 'VUELCO_INMINENTE';
-    }
-
-    // ✅ DERIVA_PELIGROSA: gx > 45°/s y si < 0.50
-    if (gx > 45 && si < 0.50) {
-        return 'DERIVA_PELIGROSA';
-    }
-
-    // ✅ MANIOBRA_BRUSCA: ay > 3 m/s²
-    if (ay > 3) {
-        return 'MANIOBRA_BRUSCA';
-    }
-
-    // ✅ DERIVA_LATERAL_SIGNIFICATIVA: yaw_rate - ay/v > 0.15 rad/s
-    const yawRate = gz;
-    const lateralDeriva = Math.abs(yawRate - (ay / Math.max(vehicleSpeed, 1)));
-    if (lateralDeriva > 0.15) {
-        return 'DERIVA_LATERAL_SIGNIFICATIVA';
-    }
-
-    // ✅ CAMBIO_CARGA: Δroll > 10% y Δsi > 10% y si < 0.50
-    if (prev) {
-        const deltaRoll = Math.abs(roll - Math.abs(prev.roll || 0));
-        const deltaSi = Math.abs(si - prev.si);
-        if (deltaRoll > 10 && deltaSi > 0.10 && si < 0.50) {
-            return 'CAMBIO_CARGA';
-        }
-    }
-
-    // ✅ RIESGO_VUELCO: si < 0.50 (caso general)
-    if (si < 0.50) {
-        return 'RIESGO_VUELCO';
-    }
-
-    return 'RIESGO_VUELCO'; // Por defecto
+    return detectStabilityEventType({ curr, prev, vehicleSpeed });
 }
 
 /**
