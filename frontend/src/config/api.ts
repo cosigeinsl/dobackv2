@@ -82,6 +82,8 @@ export const FORENSICS_ENDPOINTS = {
     MANUAL_TEST_BY_ID: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}`,
     MANUAL_TEST_GT: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}/ground-truth`,
     MANUAL_TEST_REANALYZE: (id: string) => `${API_BASE_URL}/api/admin/forensics/manual/tests/${id}/reanalyze`,
+    /** Catálogo de tipos de evento con reglas, umbrales y taxonomía canónica (ADMIN). */
+    EVENT_CATALOG: `${API_BASE_URL}/api/admin/forensics/event-catalog`,
 } as const;
 
 // Endpoints de reportes

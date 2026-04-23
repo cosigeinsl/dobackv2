@@ -91,8 +91,10 @@ function getMainDescription(
         'ACELERACION_FUERTE': 'Aceleración fuerte',
         'ACELERACION_SEVERA': 'Aceleración severa',
         'DERIVA_PELIGROSA': 'Deriva peligrosa',
+        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
         'ZONA_INESTABLE': 'Zona inestable',
         'MANIOBRA_BRUSCA': 'Maniobra brusca',
+        'CAMBIO_CARGA': 'Cambio de carga',
         'ESTABILIDAD_BAJA': 'Estabilidad baja'
     };
     
@@ -156,7 +158,11 @@ export function generateShortNarrative(data: EventNarrativeData): string {
         'FRENADA_BRUSCA': 'Frenada brusca',
         'FRENADA_SEVERA': 'Frenada severa',
         'ACELERACION_FUERTE': 'Aceleración',
-        'ACELERACION_SEVERA': 'Aceleración severa'
+        'ACELERACION_SEVERA': 'Aceleración severa',
+        'DERIVA_PELIGROSA': 'Deriva peligrosa',
+        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
+        'MANIOBRA_BRUSCA': 'Maniobra brusca',
+        'CAMBIO_CARGA': 'Cambio de carga'
     };
     
     const typeName = typeNames[type] || type;

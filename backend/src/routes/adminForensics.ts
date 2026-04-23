@@ -18,6 +18,7 @@ import { parseEstabilidadRobust } from '../services/parsers/RobustStabilityParse
 import { parseGPSRobust } from '../services/parsers/RobustGPSParser';
 import { parseRotativoRobust } from '../services/parsers/RobustRotativoParser';
 import { SEVERITY_THRESHOLDS, SIF_THRESHOLDS, getSeverity } from '../config/thresholds';
+import { buildEventCatalog, LOGICAL_INCONSISTENCIES } from '../services/forensicEventCatalog';
 
 const router: Router = Router();
 
@@ -51,100 +52,6 @@ const analyzeQuerySchema = listQuerySchema.extend({
     topSuspects: z.coerce.number().int().min(0).max(500).default(50),
     diffWindowSec: z.coerce.number().int().min(1).max(60).default(10),
 });
-
-/**
- * Inconsistencias lógicas detectadas en la taxonomía del detector de eventos.
- * Listado estático — cada entrada describe una combinación de tipos de evento
- * que es físicamente imposible en un camión de bomberos.
- */
-const LOGICAL_INCONSISTENCIES: Array<{
-    id: string;
-    title: string;
-    explanation: string;
-    triggeringTypes: string[][];
-    reference: string;
-}> = [
-    {
-        id: 'INCONS-01',
-        title: 'CURVA_RAPIDA + VUELCO_FRONTAL pueden coexistir',
-        explanation: 'Una curva produce aceleración lateral → riesgo de vuelco LATERAL (roll). Vuelco frontal implica pitch por frenada/aceleración longitudinal, no curva. La combinación es físicamente imposible.',
-        triggeringTypes: [
-            ['CURVA_RAPIDA_DERECHA', 'VUELCO_FRONTAL'],
-            ['CURVA_RAPIDA_DERECHA', 'VUELCO_FRONTAL_CRITICO'],
-            ['CURVA_RAPIDA_IZQUIERDA', 'VUELCO_FRONTAL'],
-            ['CURVA_RAPIDA_IZQUIERDA', 'VUELCO_FRONTAL_CRITICO'],
-        ],
-        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:114-126 — falta en CONTRADICTION_GROUPS',
-    },
-    {
-        id: 'INCONS-02',
-        title: 'FRENADA_SEVERA + VUELCO_LATERAL pueden coexistir',
-        explanation: 'Frenada fuerte produce pitch (cabeceo hacia adelante) → riesgo FRONTAL, no lateral. El vuelco lateral requiere roll por curva, no frenada.',
-        triggeringTypes: [
-            ['FRENADA_SEVERA', 'VUELCO_LATERAL_DERECHA'],
-            ['FRENADA_SEVERA', 'VUELCO_LATERAL_IZQUIERDA'],
-            ['FRENADA_BRUSCA', 'VUELCO_LATERAL_DERECHA'],
-            ['FRENADA_BRUSCA', 'VUELCO_LATERAL_IZQUIERDA'],
-        ],
-        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:41-59',
-    },
-    {
-        id: 'INCONS-03',
-        title: 'MANIOBRA_BRUSCA sin eje definido',
-        explanation: 'Es un fallback sin especificar si la maniobra es longitudinal o lateral. Ambiguo para diagnóstico forense.',
-        triggeringTypes: [['MANIOBRA_BRUSCA']],
-        reference: 'backend/src/services/EventDetectorWithGPS.ts:485-488',
-    },
-    {
-        id: 'INCONS-04',
-        title: 'Umbral SIF=0.17 diseñado para turismos, no camiones de bomberos',
-        explanation: 'El umbral crítico SIF=0.17 fue calibrado para vehículos livianos. Un camión de bomberos nunca alcanza valores tan bajos en operación normal, lo que hace que el umbral sea inútil o falso positivo.',
-        triggeringTypes: [],
-        reference: 'backend/src/config/thresholds.ts:13-14',
-    },
-    {
-        id: 'INCONS-05',
-        title: 'Etiqueta VUELCO_FRONTAL en camión de bomberos',
-        explanation: 'Un camión de bomberos no vuelca frontalmente (físicamente improbable dada su geometría). La métrica SIF detecta PITCH crítico por frenada, no riesgo de vuelco frontal real. La etiqueta induce a error al operario.',
-        triggeringTypes: [['VUELCO_FRONTAL'], ['VUELCO_FRONTAL_CRITICO']],
-        reference: 'backend/src/services/EventDetectorWithGPS.ts:1260-1272, sifCalculator.ts:17,89',
-    },
-    {
-        id: 'INCONS-06',
-        title: 'VUELCO_LATERAL + DERIVA_PELIGROSA en direcciones opuestas',
-        explanation: 'Un vehículo no puede volcar lateralmente hacia un lado y simultáneamente derivar hacia el contrario. El mismo eje de rotación (roll+yaw) debería compartir dirección.',
-        triggeringTypes: [
-            ['VUELCO_LATERAL_IZQUIERDA', 'DERIVA_PELIGROSA_DERECHA'],
-            ['VUELCO_LATERAL_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
-        ],
-        reference: 'detectado empíricamente 2026-04-20 en DOBACK024/16-abr eventos 23:54-55',
-    },
-    {
-        id: 'INCONS-07',
-        title: 'Evento combina dos lados a la vez',
-        explanation: 'Cualquier combinación de _DERECHA y _IZQUIERDA en el mismo evento es físicamente imposible. El canonicalizador debería excluir estas combinaciones de raíz.',
-        triggeringTypes: [
-            ['VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA'],
-            ['DERIVA_PELIGROSA_DERECHA', 'DERIVA_PELIGROSA_IZQUIERDA'],
-            ['CURVA_RAPIDA_DERECHA', 'CURVA_RAPIDA_IZQUIERDA'],
-        ],
-        reference: 'backend/src/utils/eventTypeCanonicalizer.ts:114-126 CONTRADICTION_GROUPS (verificar cumplimiento)',
-    },
-    {
-        id: 'INCONS-08',
-        title: 'Artefacto de sensor (cluster < 1s con extremos físicos)',
-        explanation: 'Ráfaga corta (< 1s) con |roll| > 20° y |pitch| > 30° y |gy| > 150°/s es compatible con arranque del dispositivo, impacto sobre la carcasa o reinicialización del IMU — no una maniobra real del vehículo. El sistema no los filtra y genera eventos GRAVES falsos.',
-        triggeringTypes: [],
-        reference: 'caso 2026-04-16 09:42:42.700 → 09:42:44.700 (15 muestras consecutivas con pitch 29°→47°)',
-    },
-    {
-        id: 'INCONS-09',
-        title: 'Velocidad GPS imposible en camión de bomberos',
-        explanation: 'GPS speed > 150 km/h en un camión de bomberos es dato corrupto (glitch del módulo GPS o corrupción del archivo). Debe filtrarse antes de alimentar cualquier cálculo derivado de velocidad.',
-        triggeringTypes: [],
-        reference: 'backend/src/config/thresholds.ts GPS_SPEEDS.MAX_VALID=200 demasiado permisivo para camión',
-    },
-];
 
 /**
  * Solo ADMIN o GLOBAL_ADMIN pueden acceder.
@@ -1625,6 +1532,23 @@ router.get('/headers', async (req, res) => {
     } catch (error) {
         logger.error('[adminForensics] headers error', error);
         return res.status(500).json({ success: false, error: 'Error interno leyendo cabeceras' });
+    }
+});
+
+/**
+ * GET /api/admin/forensics/event-catalog
+ *
+ * Catálogo completo de tipos de eventos con sus reglas de cálculo, leído en
+ * vivo desde `config/thresholds.ts` y `utils/eventTypeCanonicalizer.ts`.
+ * Fuente única de verdad para la pestaña "Catálogo" del módulo Forensics.
+ */
+router.get('/event-catalog', (_req, res) => {
+    try {
+        const catalog = buildEventCatalog();
+        return res.json({ success: true, catalog });
+    } catch (error) {
+        logger.error('[adminForensics] event-catalog error', error);
+        return res.status(500).json({ success: false, error: 'Error interno construyendo catálogo' });
     }
 });
 

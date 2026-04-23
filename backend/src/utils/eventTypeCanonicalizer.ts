@@ -23,11 +23,13 @@ export type StabilityEventType =
     | 'DERIVA_PELIGROSA'
     | 'DERIVA_PELIGROSA_DERECHA'
     | 'DERIVA_PELIGROSA_IZQUIERDA'
+    | 'DERIVA_LATERAL_SIGNIFICATIVA'
     | 'FRENADA_SEVERA'
     | 'FRENADA_BRUSCA'
     | 'ACELERACION_SEVERA'
     | 'ACELERACION_FUERTE'
     | 'MANIOBRA_BRUSCA'
+    | 'CAMBIO_CARGA'
     | 'RIESGO_VUELCO'
     | 'ZONA_INESTABLE'
     | 'CURVA_RAPIDA_DERECHA'
@@ -38,7 +40,7 @@ export type StabilityEventType =
  * Familias de tipos de eventos
  * Tipos dentro de la misma familia no pueden coexistir (solo el de mayor nivel)
  */
-const TYPE_FAMILIES: Record<string, StabilityEventType[]> = {
+export const TYPE_FAMILIES: Record<string, StabilityEventType[]> = {
     // Familia FRENADA: solo el nivel más alto
     FRENADA: ['FRENADA_SEVERA', 'FRENADA_BRUSCA'],
     
@@ -61,7 +63,7 @@ const TYPE_FAMILIES: Record<string, StabilityEventType[]> = {
 /**
  * Niveles de severidad dentro de cada familia (mayor número = más severo)
  */
-const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
+export const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
     // VUELCO_INMINENTE: máximo nivel
     VUELCO_INMINENTE: 100,
     
@@ -81,22 +83,30 @@ const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
     DERIVA_PELIGROSA_DERECHA: 65,
     DERIVA_PELIGROSA_IZQUIERDA: 65,
     DERIVA_PELIGROSA: 60,
-    
+
+    // DERIVA LATERAL (modelo bicicleta): pérdida de adherencia detectada
+    // como diferencia yaw_rate vs yaw esperado. No-direccional, emite M3.
+    DERIVA_LATERAL_SIGNIFICATIVA: 58,
+
     // ACELERACION/FRENADA: nivel medio
     FRENADA_SEVERA: 55,
     ACELERACION_SEVERA: 55,
-    
+
     // RIESGO_VUELCO: nivel medio-bajo
     RIESGO_VUELCO: 50,
-    
+
+    // CAMBIO_CARGA: desplazamiento súbito de carga detectado por deltas
+    // roll/SI entre muestras consecutivas. Específico, emite M3.
+    CAMBIO_CARGA: 48,
+
     // CURVA: nivel bajo
     CURVA_RAPIDA_DERECHA: 45,
     CURVA_RAPIDA_IZQUIERDA: 45,
-    
+
     // FRENADA/ACELERACION: nivel bajo
     FRENADA_BRUSCA: 40,
     ACELERACION_FUERTE: 40,
-    
+
     // MANIOBRA: nivel bajo
     MANIOBRA_BRUSCA: 35,
     
@@ -111,7 +121,7 @@ const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
  * Grupos de contradicción
  * Tipos que no pueden coexistir porque son mutuamente excluyentes
  */
-const CONTRADICTION_GROUPS: Array<StabilityEventType[]> = [
+export const CONTRADICTION_GROUPS: Array<StabilityEventType[]> = [
     // VUELCO_LATERAL_DERECHA y VUELCO_LATERAL_IZQUIERDA son contradictorios
     ['VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA'],
 
@@ -319,7 +329,7 @@ export function getTypeSeverity(type: string): number {
 /**
  * Labels legibles para PDF/UI. Abreviados para caber en columnas de reporte.
  */
-const EVENT_TYPE_LABELS: Record<string, string> = {
+export const EVENT_TYPE_LABELS: Record<string, string> = {
     VUELCO_INMINENTE: 'Vuelco Inminente',
     VUELCO_CRITICO: 'Vuelco Crítico',
     VUELCO_FRONTAL_CRITICO: 'Vuelco Front. Crít.',
@@ -330,11 +340,13 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
     DERIVA_PELIGROSA: 'Deriva Peligrosa',
     DERIVA_PELIGROSA_DERECHA: 'Deriva Der.',
     DERIVA_PELIGROSA_IZQUIERDA: 'Deriva Izq.',
+    DERIVA_LATERAL_SIGNIFICATIVA: 'Deriva Lateral',
     FRENADA_SEVERA: 'Frenada Severa',
     FRENADA_BRUSCA: 'Frenada Brusca',
     ACELERACION_SEVERA: 'Aceleración Severa',
     ACELERACION_FUERTE: 'Aceleración Fuerte',
     MANIOBRA_BRUSCA: 'Maniobra Brusca',
+    CAMBIO_CARGA: 'Cambio de Carga',
     RIESGO_VUELCO: 'Riesgo Vuelco',
     ZONA_INESTABLE: 'Zona Inestable',
     CURVA_RAPIDA_DERECHA: 'Curva Rápida Der.',

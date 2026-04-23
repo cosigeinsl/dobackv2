@@ -1,7 +1,9 @@
 /**
- * Forensics Index — wrapper con tabs para los dos modos de auditoría raw:
+ * Forensics Index — wrapper con tabs para los modos de auditoría raw:
  *   · auto    → Validador Forense (cruza raw del servidor vs procesado)
  *   · manual  → Subida Manual TP-DBHM (sube archivos ad-hoc para checklist oficial)
+ *   · tests   → Historial de pruebas TP-DBHM persistidas
+ *   · catalog → Catálogo de tipos de evento y reglas de cálculo (read-only)
  *
  * La tab activa se refleja en `?tab=` para permalink. Los demás params de la
  * URL se preservan al cambiar (el validador auto depende de `?vehicleId=&date=`).
@@ -16,10 +18,12 @@ import Tabs from '@mui/material/Tabs';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import HistoryIcon from '@mui/icons-material/History';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
 
 const ForensicValidator = lazy(() => import('./ForensicValidator'));
 const ForensicManualUpload = lazy(() => import('./ForensicManualUpload'));
 const ForensicTestsList = lazy(() => import('./ForensicTestsList'));
+const ForensicEventCatalog = lazy(() => import('./ForensicEventCatalog'));
 
 const TabFallback = () => (
     <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -27,12 +31,16 @@ const TabFallback = () => (
     </Box>
 );
 
-type TabId = 'auto' | 'manual' | 'tests';
+type TabId = 'auto' | 'manual' | 'tests' | 'catalog';
 
 const ForensicsIndex: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const raw = searchParams.get('tab');
-    const tab: TabId = raw === 'manual' ? 'manual' : raw === 'tests' ? 'tests' : 'auto';
+    const tab: TabId =
+        raw === 'manual' ? 'manual'
+        : raw === 'tests' ? 'tests'
+        : raw === 'catalog' ? 'catalog'
+        : 'auto';
 
     const handleChange = (_e: React.SyntheticEvent, value: TabId) => {
         const next = new URLSearchParams(searchParams);
@@ -65,12 +73,19 @@ const ForensicsIndex: React.FC = () => {
                         icon={<HistoryIcon fontSize="small" />}
                         iconPosition="start"
                     />
+                    <Tab
+                        value="catalog"
+                        label="Catálogo de eventos"
+                        icon={<MenuBookIcon fontSize="small" />}
+                        iconPosition="start"
+                    />
                 </Tabs>
             </Box>
             <Suspense fallback={<TabFallback />}>
                 {tab === 'auto' && <ForensicValidator />}
                 {tab === 'manual' && <ForensicManualUpload />}
                 {tab === 'tests' && <ForensicTestsList />}
+                {tab === 'catalog' && <ForensicEventCatalog />}
             </Suspense>
         </Box>
     );

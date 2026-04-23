@@ -149,7 +149,10 @@ function getShortNarrative(type: string, turnDirection?: string): string {
         'ACELERACION_FUERTE': 'Aceleración',
         'ACELERACION_SEVERA': 'Aceleración severa',
         'DERIVA_PELIGROSA': 'Deriva',
-        'ZONA_INESTABLE': 'Zona inestable'
+        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
+        'ZONA_INESTABLE': 'Zona inestable',
+        'MANIOBRA_BRUSCA': 'Maniobra brusca',
+        'CAMBIO_CARGA': 'Cambio de carga'
     };
     
     const typeName = typeNames[primaryType] || primaryType.toLowerCase().replace(/_/g, ' ');
@@ -223,8 +226,10 @@ function getMainDescription(
         'ACELERACION_FUERTE': 'Aceleración fuerte',
         'ACELERACION_SEVERA': 'Aceleración severa',
         'DERIVA_PELIGROSA': 'Deriva peligrosa',
+        'DERIVA_LATERAL_SIGNIFICATIVA': 'Deriva lateral',
         'ZONA_INESTABLE': 'Zona inestable',
         'MANIOBRA_BRUSCA': 'Maniobra brusca',
+        'CAMBIO_CARGA': 'Cambio de carga',
         'ESTABILIDAD_BAJA': 'Estabilidad baja'
     };
     

@@ -234,8 +234,10 @@ const getEventTypeName = (type: string): string => {
     if (firstType === 'ROLLOVER_RISK' || firstType === 'RIESGO_VUELCO') return 'Riesgo de Vuelco';
     if (firstType === 'ROLLOVER_IMMINENT' || firstType === 'VUELCO_INMINENTE') return 'Vuelco Inminente';
     if (firstType === 'DANGEROUS_DRIFT' || firstType === 'DERIVA_PELIGROSA') return 'Deriva Peligrosa';
+    if (firstType === 'DERIVA_LATERAL_SIGNIFICATIVA') return 'Deriva Lateral';
     if (firstType === 'ABRUPT_MANEUVER' || firstType === 'MANIOBRA_BRUSCA') return 'Maniobra Brusca';
     if (firstType === 'HARSH_MANEUVER') return 'Maniobra Brusca';
+    if (firstType === 'CAMBIO_CARGA') return 'Cambio de Carga';
     return type || 'Evento';
 };
 
