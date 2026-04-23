@@ -1,12 +1,15 @@
 /**
- * Golden tests para el detector M4 (3 familias operativas).
+ * Golden tests — detectores primarios de la taxonomía final (español).
  *
- * Cubre: MANIOBRA_BRUSCA, INCLINACION_LATERAL_EXCESIVA, CURVA_EXIGENTE
- * y sus variantes severas, orden de evaluación, null-handling, y el nuevo
- * contrato de `null` cuando ninguna regla dispara (no hay evento detectable).
+ * Cubre MANIOBRA_BRUSCA, CARGA_LATERAL_ELEVADA, INCLINACION_LATERAL_EXCESIVA
+ * + variantes severas. Verifica:
+ *   · Eje yaw leído desde config (DYNAMIC_ROTATION_AXIS='gy').
+ *   · Contrato de `null` cuando ninguna regla dispara.
+ *   · Orden severo-antes-de-base.
+ *   · Umbrales provisionales (pueden ajustarse editando EVENT_THRESHOLDS).
  *
- * Recordatorio: estos umbrales son provisionales (ay en escala raw ≈ mg).
- * Si ajustás un umbral físico, actualizá también el caso de test correspondiente.
+ * RECORDATORIO: los umbrales en `config/eventDetection.ts` son provisionales.
+ * Si ajustás un valor, actualizá también aquí el caso correspondiente.
  */
 
 import {
@@ -16,20 +19,18 @@ import {
     type DetectionContext,
 } from '../stabilityDetectionRules';
 
-const basePt = { si: 0.80, roll: 0, ay: 0, gy: 0 };
-const ctx = (overrides: Partial<DetectionContext['curr']> = {}, prev?: DetectionContext['prev'], vehicleSpeed?: number): DetectionContext => ({
+const basePt = { si: 0.80, roll: 0, ay: 0, gy: 0, gz: 0 };
+const ctx = (overrides: Partial<DetectionContext['curr']> = {}): DetectionContext => ({
     curr: { ...basePt, ...overrides },
-    prev,
-    vehicleSpeed,
 });
 
-describe('stabilityDetectionRules M4', () => {
+describe('stabilityDetectionRules — taxonomía final', () => {
     describe('integridad del catálogo', () => {
-        it('define exactamente 6 reglas (3 familias × 2 niveles)', () => {
+        it('define exactamente 6 reglas (3 primarias × 2 niveles)', () => {
             expect(STABILITY_DETECTION_RULES).toHaveLength(6);
         });
 
-        it('cada regla tiene predicate + metadata completa', () => {
+        it('cada regla trae predicate + metadata completa', () => {
             for (const rule of STABILITY_DETECTION_RULES) {
                 expect(typeof rule.predicate).toBe('function');
                 expect(rule.type).toBeTruthy();
@@ -46,49 +47,75 @@ describe('stabilityDetectionRules M4', () => {
             expect(new Set(types).size).toBe(types.length);
         });
 
-        it('todas las variantes severas aparecen antes de su base (permite primary-match)', () => {
+        it('cada familia tiene su variante severa ANTES de la base', () => {
             const order = STABILITY_DETECTION_RULES.map(r => r.type);
-            for (const fam of ['CURVA_EXIGENTE', 'INCLINACION_LATERAL_EXCESIVA', 'MANIOBRA_BRUSCA']) {
-                const severe = order.findIndex(t => t.startsWith(fam) && t !== fam);
-                const base = order.indexOf(fam);
-                expect(severe).toBeGreaterThanOrEqual(0);
-                expect(base).toBeGreaterThan(severe);
+            const pairs: Array<[string, string]> = [
+                ['INCLINACION_LATERAL_EXCESIVA_CRITICA', 'INCLINACION_LATERAL_EXCESIVA'],
+                ['CARGA_LATERAL_ELEVADA_ESTRICTA', 'CARGA_LATERAL_ELEVADA'],
+                ['MANIOBRA_BRUSCA_SEVERA', 'MANIOBRA_BRUSCA'],
+            ];
+            for (const [severe, base] of pairs) {
+                expect(order.indexOf(severe)).toBeLessThan(order.indexOf(base));
+                expect(order.indexOf(severe)).toBeGreaterThanOrEqual(0);
             }
         });
     });
 
     describe('MANIOBRA_BRUSCA', () => {
-        it('dispara la variante base con |gy| > 15 y |roll| < 10', () => {
+        it('base: |gy| > 15 con roll bajo', () => {
             expect(detectStabilityEventType(ctx({ gy: 20, roll: 5 }))).toBe('MANIOBRA_BRUSCA');
         });
 
-        it('dispara la variante severa con |gy| >= 25', () => {
+        it('severa: |gy| >= 25 con roll bajo', () => {
             expect(detectStabilityEventType(ctx({ gy: 30, roll: 5 }))).toBe('MANIOBRA_BRUSCA_SEVERA');
         });
 
-        it('NO dispara si |roll| >= 10 (inclinación consolidada descarta maniobra pura)', () => {
+        it('no dispara con roll >= 10 (inclinación consolidada)', () => {
             expect(detectStabilityEventType(ctx({ gy: 20, roll: 15 }))).toBeNull();
         });
 
         it('usa |gy| (negativos cuentan)', () => {
             expect(detectStabilityEventType(ctx({ gy: -30, roll: 0 }))).toBe('MANIOBRA_BRUSCA_SEVERA');
         });
+
+        it('NO usa gz como yaw rate (validación de DYNAMIC_ROTATION_AXIS)', () => {
+            // gz alto pero gy=0: no dispara; si el detector usara gz, fallaría.
+            expect(detectStabilityEventType(ctx({ gy: 0, gz: 40, roll: 5 }))).toBeNull();
+        });
+    });
+
+    describe('CARGA_LATERAL_ELEVADA', () => {
+        it('base: |ay| > 300 con roll y yaw bajos', () => {
+            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA');
+        });
+
+        it('estricta: |ay| > 350', () => {
+            expect(detectStabilityEventType(ctx({ ay: 400, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA_ESTRICTA');
+        });
+
+        it('no dispara con roll >= 20', () => {
+            expect(detectStabilityEventType(ctx({ ay: 320, roll: 25, gy: 5 }))).toBeNull();
+        });
+
+        it('no dispara con yaw >= 10 (maniobra dominante)', () => {
+            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 12 }))).toBeNull();
+        });
     });
 
     describe('INCLINACION_LATERAL_EXCESIVA', () => {
-        it('dispara la variante base con |roll| > 20 y baja dinámica', () => {
+        it('base: |roll| > 20 en baja dinámica', () => {
             expect(detectStabilityEventType(ctx({ roll: 25, ay: 50, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA');
         });
 
-        it('dispara la variante crítica con |roll| >= 30', () => {
+        it('crítica: |roll| >= 30', () => {
             expect(detectStabilityEventType(ctx({ roll: 35, ay: 50, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA_CRITICA');
         });
 
-        it('NO dispara si hay aceleración lateral alta (|ay| >= 100)', () => {
+        it('no dispara si |ay| >= 100 (dinámica alta)', () => {
             expect(detectStabilityEventType(ctx({ roll: 25, ay: 150, gy: 1 }))).toBeNull();
         });
 
-        it('NO dispara si hay rotación (|gy| >= 3)', () => {
+        it('no dispara si |gy| >= 3 (rotación presente)', () => {
             expect(detectStabilityEventType(ctx({ roll: 25, ay: 50, gy: 5 }))).toBeNull();
         });
 
@@ -97,46 +124,13 @@ describe('stabilityDetectionRules M4', () => {
         });
     });
 
-    describe('CURVA_EXIGENTE', () => {
-        it('dispara la variante base con |ay| > 300, roll moderado, gy moderado', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 5 }))).toBe('CURVA_EXIGENTE');
-        });
-
-        it('dispara la variante estricta con |ay| > 350', () => {
-            expect(detectStabilityEventType(ctx({ ay: 400, roll: 15, gy: 5 }))).toBe('CURVA_EXIGENTE_ESTRICTA');
-        });
-
-        it('NO dispara si |roll| >= 20 (ya no es curva limpia)', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 25, gy: 5 }))).toBeNull();
-        });
-
-        it('NO dispara si |gy| >= 10 (maniobra dominante)', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 12 }))).toBeNull();
-        });
-    });
-
     describe('fallback: ninguna regla', () => {
-        it('retorna null para muestra estable (SI alto, todo en 0)', () => {
+        it('retorna null para muestra estable', () => {
             expect(detectStabilityEventType(ctx({ si: 0.9 }))).toBeNull();
         });
 
-        it('SI bajo por sí solo NO dispara evento (ya no es gate)', () => {
+        it('SI bajo por sí solo NO dispara (ya no es gate)', () => {
             expect(detectStabilityEventType(ctx({ si: 0.10, roll: 5, ay: 10, gy: 2 }))).toBeNull();
-        });
-    });
-
-    describe('orden de evaluación (mayor severidad gana)', () => {
-        it('CURVA_EXIGENTE_ESTRICTA gana sobre CURVA_EXIGENTE cuando ambas aplican', () => {
-            // ay=400 cumple >350 y >300
-            expect(detectStabilityEventType(ctx({ ay: 400, roll: 10, gy: 5 }))).toBe('CURVA_EXIGENTE_ESTRICTA');
-        });
-
-        it('INCLINACION_CRITICA gana sobre INCLINACION base', () => {
-            expect(detectStabilityEventType(ctx({ roll: 35, ay: 50, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA_CRITICA');
-        });
-
-        it('MANIOBRA_SEVERA gana sobre MANIOBRA base', () => {
-            expect(detectStabilityEventType(ctx({ gy: 30, roll: 5 }))).toBe('MANIOBRA_BRUSCA_SEVERA');
         });
     });
 
@@ -144,10 +138,14 @@ describe('stabilityDetectionRules M4', () => {
         it('agrupa los 6 tipos en sus 3 familias', () => {
             expect(getEventFamily('MANIOBRA_BRUSCA')).toBe('MANIOBRA_BRUSCA');
             expect(getEventFamily('MANIOBRA_BRUSCA_SEVERA')).toBe('MANIOBRA_BRUSCA');
+            expect(getEventFamily('CARGA_LATERAL_ELEVADA')).toBe('CARGA_LATERAL_ELEVADA');
+            expect(getEventFamily('CARGA_LATERAL_ELEVADA_ESTRICTA')).toBe('CARGA_LATERAL_ELEVADA');
             expect(getEventFamily('INCLINACION_LATERAL_EXCESIVA')).toBe('INCLINACION_LATERAL_EXCESIVA');
             expect(getEventFamily('INCLINACION_LATERAL_EXCESIVA_CRITICA')).toBe('INCLINACION_LATERAL_EXCESIVA');
-            expect(getEventFamily('CURVA_EXIGENTE')).toBe('CURVA_EXIGENTE');
-            expect(getEventFamily('CURVA_EXIGENTE_ESTRICTA')).toBe('CURVA_EXIGENTE');
+        });
+
+        it('RIESGO_COMPUESTO_DE_VUELCO es su propia familia', () => {
+            expect(getEventFamily('RIESGO_COMPUESTO_DE_VUELCO')).toBe('RIESGO_COMPUESTO_DE_VUELCO');
         });
 
         it('retorna null para tipos desconocidos o legacy', () => {

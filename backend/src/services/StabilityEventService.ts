@@ -5,6 +5,7 @@ import { logger } from '../utils/logger';
 import { redisPubSub } from './RedisPubSubService';
 import { CC_REDIS_CHANNELS } from '../types/commandCenter';
 import { detectStabilityEventType } from './stabilityDetectionRules';
+import { EVENT_PRIORITY, priorityToLegacySeverity } from '../config/eventDetection';
 
 
 
@@ -235,7 +236,7 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
     for (let i = 0; i < stabilityData.length; i++) {
         const pt = stabilityData[i];
         const tipo = detectStabilityEventType({
-            curr: { si: pt.si, roll: pt.roll, ay: pt.ay, gy: pt.gy, pitch: pt.pitch },
+            curr: { si: pt.si, roll: pt.roll, ay: pt.ay, gy: pt.gy, gz: pt.gz, pitch: pt.pitch },
         });
         if (tipo) activeMask[i] = 1;
     }
@@ -282,15 +283,15 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         const point = criticalPoints[idx];
         const si = point.si;
 
-        // M4: detectar tipo y derivar severidad del tipo (no ya del SI).
-        // SI queda como contexto en el candidate.
+        // Taxonomía final: detectar tipo; severidad por tabla de prioridad,
+        // no derivada del sufijo. SI queda como contexto en el candidate.
         const tipoEvento = detectStabilityEventType({
-            curr: { si: point.si, roll: point.roll, ay: point.ay, gy: point.gy, pitch: point.pitch },
+            curr: { si: point.si, roll: point.roll, ay: point.ay, gy: point.gy, gz: point.gz, pitch: point.pitch },
         });
         if (!tipoEvento) continue; // doble guardia — no debería ocurrir tras activeMask
 
-        const esSevero = tipoEvento.endsWith('_SEVERA') || tipoEvento.endsWith('_CRITICA') || tipoEvento.endsWith('_ESTRICTA');
-        const severidad: 'GRAVE' | 'MODERADA' | 'LEVE' = esSevero ? 'GRAVE' : 'MODERADA';
+        const priority = EVENT_PRIORITY[tipoEvento];
+        const severidad: 'GRAVE' | 'MODERADA' | 'LEVE' = priorityToLegacySeverity(priority);
 
         const currentTime = new Date(point.timestamp).getTime();
 
