@@ -10,11 +10,14 @@ import { detectStabilityEventType } from './stabilityDetectionRules';
 
 export interface StabilityDataPoint {
     timestamp: string;
-    si: number; // stability index (0-1)
+    si: number; // stability index (0-1) — contexto, ya no es gate principal del detector
     roll: number | null;
     pitch: number | null;
-    ay: number; // lateral acceleration
-    gz: number; // yaw rate
+    ay: number; // aceleración lateral (escala raw del CSV, aprox mg)
+    /** Yaw rate operativo validado (campo `gy` del CSV, no `gz`). */
+    gy: number;
+    /** Mantenido por compatibilidad; el detector M4 usa `gy` como yaw rate. */
+    gz: number;
     accmag?: number;
 }
 
@@ -33,14 +36,6 @@ export interface CANPoint {
 }
 
 export type StabilityLevel = 'critical' | 'danger' | 'moderate' | 'punto_interes' | 'GRAVE' | 'MODERADA' | 'LEVE';
-
-export type RolloverCause =
-    | 'pendiente_lateral'
-    | 'curva_brusca'
-    | 'maniobra_brusca'
-    | 'terreno_irregular'
-    | 'perdida_adherencia'
-    | 'sin_causa_clara';
 
 export interface StabilityEvent {
     id: string;
@@ -64,117 +59,6 @@ export interface StabilityEvent {
         vehicleSpeed: number;
         rotativo: boolean;
     };
-}
-
-/**
- * ✅ CLASIFICACIÓN DE SEVERIDAD POR SI (REGLAS M3)
- * Regla absoluta: Un evento solo puede generarse si 0 ≤ SI < 0.50
- */
-function clasificarSeveridadPorSI(si: number): 'GRAVE' | 'MODERADA' | 'LEVE' | null {
-    // ✅ REGLA M3: Solo generar eventos si SI < 0.50
-    if (si >= 0.50) return null;
-
-    // ✅ CLASIFICACIÓN M3:
-    if (si < 0.20) return 'GRAVE';      // 🔴 Riesgo extremo o vuelco inminente
-    if (si < 0.35) return 'MODERADA';   // 🟠 Deslizamiento controlable
-    return 'LEVE';                      // 🟡 Maniobra exigida pero estable
-}
-
-/**
- * @deprecated Usar clasificarSeveridadPorSI() según reglas M3
- */
-function classifyRiskLevel(si: number): StabilityLevel | null {
-    const severidad = clasificarSeveridadPorSI(si);
-    if (!severidad) return null;
-
-    // Mapear a tipos legacy
-    switch (severidad) {
-        case 'GRAVE': return 'critical';
-        case 'MODERADA': return 'danger';
-        case 'LEVE': return 'moderate';
-        default: return null;
-    }
-}
-
-/**
- * Wrapper legacy: delega en el sistema declarativo.
- * La lógica real y la metadata viven en `stabilityDetectionRules.ts`, así que
- * el catálogo forense y el detector nunca pueden desincronizarse.
- */
-function detectarTipoEventoM3(
-    curr: StabilityDataPoint,
-    prev?: StabilityDataPoint,
-    vehicleSpeed: number = 0
-): string {
-    return detectStabilityEventType({ curr, prev, vehicleSpeed });
-}
-
-/**
- * @deprecated Usar detectarTipoEventoM3() según reglas M3
- */
-function detectRolloverCause(
-    curr: StabilityDataPoint,
-    prev?: StabilityDataPoint,
-    vehicleSpeed: number = 0
-): RolloverCause {
-    const roll = Math.abs(curr.roll || 0);
-    const ay = Math.abs(curr.ay);
-    const yawRate = Math.abs(curr.gz);
-
-    // 1. Pendiente lateral: roll > 5° y ay < 0.5 m/s²
-    if (roll > 5 && ay < 0.5) {
-        return 'pendiente_lateral';
-    }
-
-    // 2. Curva brusca: ay > 1.5 m/s², yaw_rate > 0.1 rad/s, roll < 5°
-    if (ay > 1.5 && yawRate > 0.1 && roll < 5) {
-        return 'curva_brusca';
-    }
-
-    // 3. Maniobra brusca: roll > 3°, ay > 1.0 m/s², yaw_rate > 0.05 rad/s
-    if (roll > 3 && ay > 1.0 && yawRate > 0.05) {
-        return 'maniobra_brusca';
-    }
-
-    // 4. Terreno irregular: frecuencia alta en aceleración vertical
-    if (prev) {
-        const deltaAy = Math.abs(curr.ay - prev.ay);
-        if (deltaAy > 2.0) {
-            return 'terreno_irregular';
-        }
-    }
-
-    // 5. Pérdida de adherencia: alto ay y yaw_rate con velocidad alta
-    if (vehicleSpeed > 30 && ay > 2.0 && yawRate > 0.15) {
-        return 'perdida_adherencia';
-    }
-
-    // 6. Sin causa clara identificable
-    return 'sin_causa_clara';
-}
-
-/**
- * Mapea causas de vuelco a tipos de eventos
- */
-function causeToEventTypes(cause: RolloverCause): string[] {
-    const typeMap: Record<RolloverCause, string[]> = {
-        pendiente_lateral: ['pendiente_lateral'],
-        curva_brusca: ['curva_brusca'],
-        maniobra_brusca: ['maniobra_brusca'],
-        terreno_irregular: ['terreno_irregular'],
-        perdida_adherencia: ['perdida_adherencia'],
-        sin_causa_clara: ['sin_causa_clara']
-    };
-
-    return typeMap[cause] || ['sin_causa_clara'];
-}
-
-/**
- * Compara niveles de estabilidad para determinar prioridad
- */
-function compareStabilityLevel(a: StabilityLevel, b: StabilityLevel): number {
-    const levels = { critical: 4, danger: 3, moderate: 2, punto_interes: 1 };
-    return levels[a] - levels[b];
 }
 
 /**
@@ -338,42 +222,44 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
     let exactCount = 0;
     let discardedCount = 0;
 
-    // ── Minimum sustained duration filter ─────────────────────────
-    // A real stability event (dangerous maneuver) keeps SI below threshold
-    // for SECONDS. Isolated single-point crossings of the threshold are
-    // not actionable — they come from sensor variability (e.g. DOBACK024
-    // has SI baseline ~0.87 with stddev ~0.08, causing frequent momentary
-    // crossings of 0.50 that aren't real events).
+    // ── M4 detection + minimum sustained duration filter ─────────────
+    // Un evento real dura SEGUNDOS. Cruces aislados de una única muestra no
+    // son accionables (ruido de sensor). Exigimos que alguna regla M4 dispare
+    // en MIN_SUSTAINED_SAMPLES muestras consecutivas (≈500 ms a 10 Hz) antes
+    // de registrar un punto crítico.
     //
-    // Require SI < 0.50 for MIN_SUSTAINED_SAMPLES consecutive samples
-    // before considering it a critical point. At 10Hz, 5 samples = 500ms.
-    // Original SI values are NOT modified (unlike a smoothing filter).
+    // SI ya NO es gate del detector (solo contexto en el candidate). El gate
+    // es "alguna regla M4 dispara" evaluada sobre cada muestra.
     const MIN_SUSTAINED_SAMPLES = 5;
+    const activeMask = new Uint8Array(stabilityData.length);
+    for (let i = 0; i < stabilityData.length; i++) {
+        const pt = stabilityData[i];
+        const tipo = detectStabilityEventType({
+            curr: { si: pt.si, roll: pt.roll, ay: pt.ay, gy: pt.gy, pitch: pt.pitch },
+        });
+        if (tipo) activeMask[i] = 1;
+    }
+
     const sustainedMask = new Uint8Array(stabilityData.length);
     let sustainedRun = 0;
     for (let i = 0; i < stabilityData.length; i++) {
-        const si = stabilityData[i].si;
-        if (typeof si === 'number' && si >= 0 && si <= 1 && si < 0.50) {
+        if (activeMask[i]) {
             sustainedRun++;
         } else {
-            // Mark the run that just ended (if it was long enough)
             if (sustainedRun >= MIN_SUSTAINED_SAMPLES) {
                 for (let j = i - sustainedRun; j < i; j++) sustainedMask[j] = 1;
             }
             sustainedRun = 0;
         }
     }
-    // Handle run at end of data
     if (sustainedRun >= MIN_SUSTAINED_SAMPLES) {
         for (let j = stabilityData.length - sustainedRun; j < stabilityData.length; j++) sustainedMask[j] = 1;
     }
 
     let isolatedFiltered = 0;
-    const criticalPoints = stabilityData.filter((point, idx) => {
-        const si = point.si;
-        const isCritical = typeof si === 'number' && !isNaN(si) && si >= 0 && si <= 1 && si < 0.50;
-        if (isCritical && !sustainedMask[idx]) { isolatedFiltered++; return false; }
-        return isCritical;
+    const criticalPoints = stabilityData.filter((_, idx) => {
+        if (activeMask[idx] && !sustainedMask[idx]) { isolatedFiltered++; return false; }
+        return sustainedMask[idx] === 1;
     });
 
     logger.info('Iniciando generación de eventos de estabilidad optimizada', {
@@ -396,14 +282,17 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         const point = criticalPoints[idx];
         const si = point.si;
 
-        // ✅ CLASIFICAR SEVERIDAD SEGÚN REGLAS M3
-        const severidad = clasificarSeveridadPorSI(si);
-        if (!severidad) {
-            continue; // No debería pasar por el filtro anterior, pero por seguridad
-        }
+        // M4: detectar tipo y derivar severidad del tipo (no ya del SI).
+        // SI queda como contexto en el candidate.
+        const tipoEvento = detectStabilityEventType({
+            curr: { si: point.si, roll: point.roll, ay: point.ay, gy: point.gy, pitch: point.pitch },
+        });
+        if (!tipoEvento) continue; // doble guardia — no debería ocurrir tras activeMask
+
+        const esSevero = tipoEvento.endsWith('_SEVERA') || tipoEvento.endsWith('_CRITICA') || tipoEvento.endsWith('_ESTRICTA');
+        const severidad: 'GRAVE' | 'MODERADA' | 'LEVE' = esSevero ? 'GRAVE' : 'MODERADA';
 
         const currentTime = new Date(point.timestamp).getTime();
-        const prevPoint = idx > 0 ? criticalPoints[idx - 1] : undefined;
 
         // Buscar datos GPS más cercanos
         let gps = gpsMap.get(point.timestamp.toISOString());
@@ -472,29 +361,9 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
             rotativo: false
         };
 
-        // Convertir a StabilityDataPoint para detectRolloverCause
-        const stabilityPoint: StabilityDataPoint = {
-            timestamp: point.timestamp.toISOString(),
-            si: point.si,
-            roll: point.roll,
-            pitch: point.pitch,
-            ay: point.ay,
-            gz: point.gz,
-            accmag: point.accmag
-        };
+        // (tipoEvento ya fue detectado antes del bloque GPS/CAN; ver arriba)
 
-        // ✅ DETECTAR TIPO DE EVENTO SEGÚN REGLAS M3
-        const tipoEvento = detectarTipoEventoM3(stabilityPoint, prevPoint ? {
-            timestamp: prevPoint.timestamp.toISOString(),
-            si: prevPoint.si,
-            roll: prevPoint.roll,
-            pitch: prevPoint.pitch,
-            ay: prevPoint.ay,
-            gz: prevPoint.gz,
-            accmag: prevPoint.accmag
-        } : undefined, vehicleSpeed);
-
-        // ✅ LOGGING SEGÚN REGLAS M3
+        // ✅ LOGGING SEGÚN REGLAS M4
         if (severidad === 'GRAVE' || idx % 100 === 0) {
             logger.debug('Evento detectado', {
                 timestamp: point.timestamp,

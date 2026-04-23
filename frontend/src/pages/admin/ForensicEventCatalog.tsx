@@ -90,7 +90,7 @@ interface EventCatalog {
         sustainedSamplesRequired: number;
         note: string;
     };
-    detectionRulesM3: DetectionRule[];
+    detectionRules: DetectionRule[];
     canonicalTypes: {
         types: Array<{ type: string; label: string; severity: number }>;
         families: Array<{ family: string; types: string[] }>;
@@ -219,11 +219,11 @@ const ForensicEventCatalog: React.FC = () => {
                 </Typography>
             </Paper>
 
-            {/* Reglas M3 */}
+            {/* Reglas de detección */}
             <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
                 <SectionTitle
-                    title="2. Reglas de detección M3 (StabilityEventService)"
-                    subtitle="El detector retorna el PRIMER tipo cuya condición se cumple. Orden importa."
+                    title="2. Reglas de detección (StabilityEventService)"
+                    subtitle="El detector retorna el PRIMER tipo cuya condición se cumple. Si ninguna dispara, no hay evento."
                 />
                 <TableContainer>
                     <Table size="small">
@@ -236,7 +236,7 @@ const ForensicEventCatalog: React.FC = () => {
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {catalog.detectionRulesM3.map((rule, i) => (
+                            {catalog.detectionRules.map((rule, i) => (
                                 <TableRow key={rule.type} sx={{ bgcolor: i % 2 ? 'action.hover' : 'background.paper' }}>
                                     <TableCell>
                                         <Tooltip title={rule.source} placement="top">

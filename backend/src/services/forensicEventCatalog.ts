@@ -91,7 +91,7 @@ export interface EventCatalog {
         sustainedSamplesRequired: number;
         note: string;
     };
-    detectionRulesM3: DetectionRule[];
+    detectionRules: DetectionRule[];
     canonicalTypes: {
         /** Todos los tipos canónicos con severidad numérica y label humano */
         types: Array<{ type: string; label: string; severity: number }>;
@@ -239,10 +239,11 @@ const PRISMA_ENUMS: EnumDefinition[] = [
 ];
 
 /**
- * Metadata de reglas M3 — se deriva del MISMO array que usa el detector.
- * La función `predicate` (no serializable) se descarta; el resto viaja a la UI.
+ * Metadata de reglas de detección — se deriva del MISMO array que usa el
+ * detector (`STABILITY_DETECTION_RULES`). La función `predicate` (no
+ * serializable) se descarta; el resto viaja a la UI.
  */
-function buildDetectionRulesM3(): DetectionRule[] {
+function buildDetectionRules(): DetectionRule[] {
     return STABILITY_DETECTION_RULES.map(({ predicate: _, ...meta }) => ({ ...meta }));
 }
 
@@ -392,21 +393,23 @@ export function buildEventCatalog(): EventCatalog {
         },
     ];
 
+    // Severidad en M4: se deriva del SUFIJO del tipo emitido por el detector.
+    // SI permanece en el contexto del evento, pero no es gate de disparo.
     const severityBands: SeverityBand[] = [
         {
             label: 'GRAVE',
-            condition: `SI < ${SEVERITY_THRESHOLDS.GRAVE.max.toFixed(2)}`,
-            meaning: 'Riesgo extremo o vuelco inminente.',
+            condition: 'tipo con sufijo _SEVERA / _CRITICA / _ESTRICTA',
+            meaning: 'Variante severa de la familia: umbrales más estrictos del detector.',
         },
         {
             label: 'MODERADA',
-            condition: `${SEVERITY_THRESHOLDS.MODERADA.min.toFixed(2)} ≤ SI < ${SEVERITY_THRESHOLDS.MODERADA.max.toFixed(2)}`,
-            meaning: 'Deslizamiento controlable; atención del conductor requerida.',
+            condition: 'tipo base (sin sufijo severo)',
+            meaning: 'Variante base: regla operativa dispara, riesgo relevante pero sin criterios extremos.',
         },
         {
             label: 'LEVE',
-            condition: `${SEVERITY_THRESHOLDS.LEVE.min.toFixed(2)} ≤ SI < ${SEVERITY_THRESHOLDS.LEVE.max.toFixed(2)}`,
-            meaning: 'Maniobra exigida pero estable.',
+            condition: '(no utilizado en M4 — reservado para futuros matices)',
+            meaning: 'No se emite hoy. Se mantiene como posible banda auxiliar.',
         },
     ];
 
@@ -414,7 +417,7 @@ export function buildEventCatalog(): EventCatalog {
         {
             name: 'Sustained samples',
             description:
-                'Exige al menos 5 muestras consecutivas con SI < 0.50 (≈500 ms a 10 Hz) antes de emitir un evento. Evita que un pico de sensor se registre como evento.',
+                'Exige al menos 5 muestras consecutivas con alguna regla M4 activa (≈500 ms a 10 Hz) antes de emitir un evento. Evita que un pico de sensor se registre como evento.',
             source: 'backend/src/services/StabilityEventService.ts (MIN_SUSTAINED_SAMPLES=5)',
         },
         {
@@ -437,9 +440,10 @@ export function buildEventCatalog(): EventCatalog {
         severity: {
             bands: severityBands,
             sustainedSamplesRequired: 5,
-            note: 'SI ≥ 0.50 no genera evento en ningún caso (regla M3).',
+            note:
+                'M4: el gate del detector NO es SI. Se dispara cuando alguna regla (MANIOBRA_BRUSCA / INCLINACION_LATERAL_EXCESIVA / CURVA_EXIGENTE) se cumple durante ≥ 5 muestras consecutivas. SI se conserva como contexto/enriquecimiento del evento.',
         },
-        detectionRulesM3: buildDetectionRulesM3(),
+        detectionRules: buildDetectionRules(),
         canonicalTypes: {
             types: canonicalTypes,
             families,
