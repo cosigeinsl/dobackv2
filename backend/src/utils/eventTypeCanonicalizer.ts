@@ -1,93 +1,92 @@
 /**
- * Canonicalizador de Tipos de Eventos de Estabilidad (modelo M4).
+ * Canonicalizador de Tipos de Eventos de Estabilidad — taxonomía final (español).
  *
- * Modelo operativo (reemplaza la taxonomía anterior):
- *   · MANIOBRA_BRUSCA                  + MANIOBRA_BRUSCA_SEVERA
- *   · INCLINACION_LATERAL_EXCESIVA     + INCLINACION_LATERAL_EXCESIVA_CRITICA
- *   · CURVA_EXIGENTE                   + CURVA_EXIGENTE_ESTRICTA
- *   · ESTABILIDAD_BAJA (fallback para eventos históricos sin mapeo válido)
+ * 4 eventos operativos:
+ *   1. MANIOBRA_BRUSCA              (+ MANIOBRA_BRUSCA_SEVERA)
+ *   2. CARGA_LATERAL_ELEVADA        (+ CARGA_LATERAL_ELEVADA_ESTRICTA)
+ *   3. INCLINACION_LATERAL_EXCESIVA (+ INCLINACION_LATERAL_EXCESIVA_CRITICA)
+ *   4. RIESGO_COMPUESTO_DE_VUELCO   (evento de síntesis)
+ *   + ESTABILIDAD_BAJA              (fallback — no es evento real)
  *
- * Dentro de cada familia la variante severa y la base son mutuamente
- * excluyentes (solo la severa sobrevive). Las familias entre sí pueden
- * coexistir porque capturan fenómenos físicos distintos.
+ * Convivencia histórica: la BD contiene eventos de dos modelos anteriores:
+ *   · M3 legacy (VUELCO_*, DERIVA_*, FRENADA_*, ACELERACION_*, CURVA_RAPIDA_*, …)
+ *   · M4 español intermedio (CURVA_EXIGENTE, algunas variantes)
  *
- * Los eventos persistidos antes del switch a M4 llevan tipos legacy
- * (VUELCO_INMINENTE, DERIVA_PELIGROSA, FRENADA_SEVERA, …). Se traducen al
- * modelo nuevo vía `LEGACY_TYPE_MAP` — la traducción es APROXIMADA y está
- * documentada en cada entrada.
+ * Ambos se traducen a la taxonomía final vía `LEGACY_TYPE_MAP` — flat, sin
+ * encadenamiento. Los eventos históricos NO se reescriben en BD; solo se
+ * muestran con la nueva etiqueta.
+ *
+ * La prioridad/severidad ya NO se deriva del sufijo — lee `EVENT_PRIORITY`
+ * de `config/eventDetection.ts`.
  */
 
-export type StabilityEventType =
-    | 'MANIOBRA_BRUSCA'
-    | 'MANIOBRA_BRUSCA_SEVERA'
-    | 'INCLINACION_LATERAL_EXCESIVA'
-    | 'INCLINACION_LATERAL_EXCESIVA_CRITICA'
-    | 'CURVA_EXIGENTE'
-    | 'CURVA_EXIGENTE_ESTRICTA'
-    | 'ESTABILIDAD_BAJA';
+import { EVENT_PRIORITY, type CanonicalEventType, type EventPriority } from '../config/eventDetection';
 
-/**
- * Prioridad numérica del tipo (mayor = más severo).
- * La usamos para resolver familias (solo la severa de cada familia sobrevive)
- * y para ordenar los tipos en UI/reportes.
- */
-export const SEVERITY_LEVELS: Record<StabilityEventType, number> = {
-    INCLINACION_LATERAL_EXCESIVA_CRITICA: 90,
-    CURVA_EXIGENTE_ESTRICTA: 80,
-    MANIOBRA_BRUSCA_SEVERA: 70,
-    INCLINACION_LATERAL_EXCESIVA: 60,
-    CURVA_EXIGENTE: 55,
-    MANIOBRA_BRUSCA: 50,
-    ESTABILIDAD_BAJA: 10,
+export type StabilityEventType = CanonicalEventType;
+
+/** Orden numérico para comparar severidad. Mayor = más severo. */
+const PRIORITY_ORDER: Record<EventPriority, number> = {
+    MEDIA: 10,
+    MEDIA_ALTA: 20,
+    ALTA: 30,
+    MUY_ALTA: 40,
 };
 
+/** Prioridad numérica por tipo (derivada de EVENT_PRIORITY). */
+export const SEVERITY_LEVELS: Record<StabilityEventType, number> = Object.fromEntries(
+    Object.entries(EVENT_PRIORITY).map(([type, prio]) => [type, PRIORITY_ORDER[prio]]),
+) as Record<StabilityEventType, number>;
+
 /**
- * Familias: dentro de cada familia solo puede coexistir el tipo de mayor
- * severidad (severo sustituye a base).
+ * Familias: dentro de cada una, solo el tipo de mayor severidad sobrevive.
+ * El evento compuesto y el fallback son familias de un solo tipo.
  */
 export const TYPE_FAMILIES: Record<string, StabilityEventType[]> = {
     MANIOBRA_BRUSCA: ['MANIOBRA_BRUSCA_SEVERA', 'MANIOBRA_BRUSCA'],
+    CARGA_LATERAL_ELEVADA: ['CARGA_LATERAL_ELEVADA_ESTRICTA', 'CARGA_LATERAL_ELEVADA'],
     INCLINACION_LATERAL_EXCESIVA: [
         'INCLINACION_LATERAL_EXCESIVA_CRITICA',
         'INCLINACION_LATERAL_EXCESIVA',
     ],
-    CURVA_EXIGENTE: ['CURVA_EXIGENTE_ESTRICTA', 'CURVA_EXIGENTE'],
 };
 
 /**
- * Grupos de contradicción (tipos mutuamente excluyentes).
- * En M4 no hay direccionalidad (izq/der) ni pares físicamente imposibles:
- * las 3 familias son ortogonales por diseño de sus umbrales.
+ * Grupos de contradicción (mutuamente excluyentes).
+ * En la taxonomía final las 3 primarias son ortogonales por diseño de sus
+ * umbrales. El evento compuesto puede coexistir con ellas (es su síntesis).
  */
 export const CONTRADICTION_GROUPS: StabilityEventType[][] = [];
 
-/** Labels humanos para UI / PDF / narrativa. */
-export const EVENT_TYPE_LABELS: Record<string, string> = {
-    MANIOBRA_BRUSCA: 'Maniobra Brusca',
-    MANIOBRA_BRUSCA_SEVERA: 'Maniobra Brusca (severa)',
-    INCLINACION_LATERAL_EXCESIVA: 'Inclinación Lateral Excesiva',
-    INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación Lateral Crítica',
-    CURVA_EXIGENTE: 'Curva Exigente',
-    CURVA_EXIGENTE_ESTRICTA: 'Curva Exigente (estricta)',
-    ESTABILIDAD_BAJA: 'Estabilidad Baja',
+/** Labels en español para UI / PDF / narrativa. */
+export const EVENT_TYPE_LABELS: Record<StabilityEventType, string> = {
+    MANIOBRA_BRUSCA: 'Maniobra brusca',
+    MANIOBRA_BRUSCA_SEVERA: 'Maniobra brusca severa',
+    CARGA_LATERAL_ELEVADA: 'Carga lateral elevada',
+    CARGA_LATERAL_ELEVADA_ESTRICTA: 'Carga lateral elevada (estricta)',
+    INCLINACION_LATERAL_EXCESIVA: 'Inclinación lateral excesiva',
+    INCLINACION_LATERAL_EXCESIVA_CRITICA: 'Inclinación lateral crítica',
+    RIESGO_COMPUESTO_DE_VUELCO: 'Riesgo compuesto de vuelco',
+    ESTABILIDAD_BAJA: 'Estabilidad baja',
 };
 
+// ═══════════════════════════════════════════════════════════════════════════
+// LEGACY TYPE MAP — convivencia con M3 y M4
+// ═══════════════════════════════════════════════════════════════════════════
+
 /**
- * Mapeo de tipos LEGACY (pre-M4) al modelo M4.
+ * Flat map de tipos persistidos en BD → taxonomía final.
  *
- * Criterio:
- *   · Los tipos laterales basados en roll → familia INCLINACION.
- *   · Los tipos yaw/direccionales → familia MANIOBRA.
- *   · Los tipos basados en aceleración lateral o curva → familia CURVA.
- *   · Los tipos longitudinales (FRENADA/ACELERACION) se mapean a MANIOBRA
- *     como aproximación: capturan "cambio súbito" aunque en M4 no se emiten.
+ * Cubre DOS legados:
+ *   · M3 (español, producción histórica — emitido por EventDetectorWithGPS)
+ *   · M4 (español intermedio — emitido brevemente por StabilityEventService
+ *          en Fase 1 antes de este round)
  *
- * LIMITACIÓN: los modelos no son equivalentes 1:1. Este mapping existe solo
- * para que eventos históricos se muestren con labels nuevas; NO debe usarse
- * para recalcular métricas finas.
+ * El mapeo es APROXIMADO: los modelos físicos no son equivalentes 1:1.
+ * Usar SOLO para presentación y agrupación en UI/reportes; NO para
+ * recalcular métricas.
  */
 export const LEGACY_TYPE_MAP: Record<string, StabilityEventType> = {
-    // Familia VUELCO (roll/inclinación) → INCLINACION_LATERAL_EXCESIVA
+    // ── M3 LEGACY: familia VUELCO (roll/inclinación) → INCLINACION_LATERAL_EXCESIVA
     VUELCO_INMINENTE: 'INCLINACION_LATERAL_EXCESIVA_CRITICA',
     VUELCO_CRITICO: 'INCLINACION_LATERAL_EXCESIVA_CRITICA',
     VUELCO_LATERAL: 'INCLINACION_LATERAL_EXCESIVA_CRITICA',
@@ -97,36 +96,58 @@ export const LEGACY_TYPE_MAP: Record<string, StabilityEventType> = {
     CAMBIO_CARGA: 'INCLINACION_LATERAL_EXCESIVA',
     ZONA_INESTABLE: 'INCLINACION_LATERAL_EXCESIVA',
 
-    // Vuelco frontal (pitch-based, categoría discutible en bomberos) → MANIOBRA severa
+    // ── M3 LEGACY: VUELCO frontal (pitch-based) → MANIOBRA severa (aproximación)
     VUELCO_FRONTAL: 'MANIOBRA_BRUSCA_SEVERA',
     VUELCO_FRONTAL_CRITICO: 'MANIOBRA_BRUSCA_SEVERA',
 
-    // Familia DERIVA (yaw rate alto) → MANIOBRA
+    // ── M3 LEGACY: familia DERIVA (yaw rate alto) → MANIOBRA
     DERIVA_PELIGROSA: 'MANIOBRA_BRUSCA_SEVERA',
     DERIVA_PELIGROSA_DERECHA: 'MANIOBRA_BRUSCA_SEVERA',
     DERIVA_PELIGROSA_IZQUIERDA: 'MANIOBRA_BRUSCA_SEVERA',
 
-    // Deriva lateral (modelo bicicleta ay/v) → CURVA
-    DERIVA_LATERAL_SIGNIFICATIVA: 'CURVA_EXIGENTE',
+    // ── M3 LEGACY: deriva lateral (modelo bicicleta) → CARGA_LATERAL
+    DERIVA_LATERAL_SIGNIFICATIVA: 'CARGA_LATERAL_ELEVADA',
 
-    // Familia FRENADA/ACELERACION (longitudinal) → MANIOBRA (aproximado)
+    // ── M3 LEGACY: FRENADA / ACELERACION (longitudinal) → MANIOBRA (aproximación)
     FRENADA_SEVERA: 'MANIOBRA_BRUSCA_SEVERA',
     FRENADA_BRUSCA: 'MANIOBRA_BRUSCA',
     ACELERACION_SEVERA: 'MANIOBRA_BRUSCA_SEVERA',
     ACELERACION_FUERTE: 'MANIOBRA_BRUSCA',
 
-    // Curvas rápidas direccionales → CURVA (se pierde lado)
-    CURVA_RAPIDA_DERECHA: 'CURVA_EXIGENTE',
-    CURVA_RAPIDA_IZQUIERDA: 'CURVA_EXIGENTE',
+    // ── M3 LEGACY: CURVA_RAPIDA direccional → CARGA_LATERAL (se pierde lado)
+    CURVA_RAPIDA_DERECHA: 'CARGA_LATERAL_ELEVADA',
+    CURVA_RAPIDA_IZQUIERDA: 'CARGA_LATERAL_ELEVADA',
 
-    // Identidades (nombres que coinciden literalmente entre legacy y M4)
+    // ── M4 INTERMEDIO (español — Fase 1 M4, antes de la taxonomía final)
+    //    Algunos nombres coinciden literalmente con la taxonomía final (identidad).
+    CURVA_EXIGENTE: 'CARGA_LATERAL_ELEVADA',
+    CURVA_EXIGENTE_ESTRICTA: 'CARGA_LATERAL_ELEVADA_ESTRICTA',
+
+    // ── ALIAS EN INGLÉS que aparecen en otros detectores / utilidades
+    ABRUPT_MANEUVER: 'MANIOBRA_BRUSCA',
+    HARSH_MANEUVER: 'MANIOBRA_BRUSCA',
+    ROLLOVER_IMMINENT: 'INCLINACION_LATERAL_EXCESIVA_CRITICA',
+    ROLLOVER_RISK: 'INCLINACION_LATERAL_EXCESIVA',
+    DANGEROUS_DRIFT: 'MANIOBRA_BRUSCA_SEVERA',
+
+    // ── IDENTIDADES (el mismo literal que en la taxonomía final)
     MANIOBRA_BRUSCA: 'MANIOBRA_BRUSCA',
+    MANIOBRA_BRUSCA_SEVERA: 'MANIOBRA_BRUSCA_SEVERA',
+    CARGA_LATERAL_ELEVADA: 'CARGA_LATERAL_ELEVADA',
+    CARGA_LATERAL_ELEVADA_ESTRICTA: 'CARGA_LATERAL_ELEVADA_ESTRICTA',
+    INCLINACION_LATERAL_EXCESIVA: 'INCLINACION_LATERAL_EXCESIVA',
+    INCLINACION_LATERAL_EXCESIVA_CRITICA: 'INCLINACION_LATERAL_EXCESIVA_CRITICA',
+    RIESGO_COMPUESTO_DE_VUELCO: 'RIESGO_COMPUESTO_DE_VUELCO',
     ESTABILIDAD_BAJA: 'ESTABILIDAD_BAJA',
 };
 
+// ═══════════════════════════════════════════════════════════════════════════
+// API PÚBLICA (compatibilidad con consumidores existentes)
+// ═══════════════════════════════════════════════════════════════════════════
+
 /**
- * Aplica el mapping legacy. Si el tipo ya es M4 válido, lo retorna tal cual.
- * Si no existe ni en M4 ni en el mapping, retorna null (desconocido).
+ * Aplica LEGACY_TYPE_MAP. Si el tipo ya es canónico, lo retorna tal cual.
+ * Si es desconocido (ni canónico ni legacy), retorna null.
  */
 export function mapLegacyType(raw: string): StabilityEventType | null {
     const t = raw.trim().toUpperCase();
@@ -135,14 +156,13 @@ export function mapLegacyType(raw: string): StabilityEventType | null {
 }
 
 /**
- * Canonicaliza una lista de tipos (posiblemente legacy) al modelo M4.
- * Pasos:
- *   1. Traducir cada tipo vía `mapLegacyType`.
- *   2. Deduplicar.
- *   3. Colapsar familias (solo la variante de mayor severidad por familia).
- *   4. Ordenar por severidad descendente.
+ * Canonicaliza una lista de tipos (posiblemente mixta legacy/final):
+ *   1. Traduce cada tipo vía mapLegacyType
+ *   2. Deduplica
+ *   3. Colapsa familias (solo la variante más severa por familia)
+ *   4. Ordena por severidad descendente
  *
- * Si el input queda vacío tras la traducción, devuelve `['ESTABILIDAD_BAJA']`.
+ * Si el input queda vacío tras la traducción → `['ESTABILIDAD_BAJA']`.
  */
 export function canonicalizeTypes(types: string[], _siValues?: Map<string, number>): string[] {
     const translated = new Set<StabilityEventType>();
@@ -158,19 +178,17 @@ export function canonicalizeTypes(types: string[], _siValues?: Map<string, numbe
 
 function applyFamilyCollapse(types: StabilityEventType[]): StabilityEventType[] {
     const result: StabilityEventType[] = [];
-    const processed = new Set<string>();
 
-    for (const [family, members] of Object.entries(TYPE_FAMILIES)) {
+    for (const members of Object.values(TYPE_FAMILIES)) {
         const present = types.filter(t => members.includes(t));
         if (present.length > 0) {
             const top = present.reduce((a, b) =>
                 (SEVERITY_LEVELS[a] ?? 0) >= (SEVERITY_LEVELS[b] ?? 0) ? a : b);
             result.push(top);
-            processed.add(family);
         }
     }
 
-    // Tipos fuera de familia (p. ej. ESTABILIDAD_BAJA)
+    // Tipos fuera de familia (RIESGO_COMPUESTO_DE_VUELCO, ESTABILIDAD_BAJA)
     for (const t of types) {
         const belongsToFamily = Object.values(TYPE_FAMILIES).some(m => m.includes(t));
         if (!belongsToFamily) result.push(t);
@@ -179,18 +197,19 @@ function applyFamilyCollapse(types: StabilityEventType[]): StabilityEventType[] 
     return Array.from(new Set(result));
 }
 
-/** Tipo principal (el de mayor severidad) para filtros/orden. */
+/** Tipo principal (mayor severidad) para filtros/orden. */
 export function pickPrimaryType(types: string[]): string {
     if (types.length === 0) return 'ESTABILIDAD_BAJA';
-    const canonical = canonicalizeTypes(types);
-    return canonical[0] ?? 'ESTABILIDAD_BAJA';
+    return canonicalizeTypes(types)[0] ?? 'ESTABILIDAD_BAJA';
 }
 
+/** Un tipo es válido si es canónico o tiene mapping legacy. */
 export function isValidEventType(type: string): boolean {
     const t = type.trim().toUpperCase();
     return t in SEVERITY_LEVELS || t in LEGACY_TYPE_MAP;
 }
 
+/** Severidad numérica de un tipo (con fallback a 0). */
 export function getTypeSeverity(type: string): number {
     const mapped = mapLegacyType(type);
     if (!mapped) return 0;
@@ -199,22 +218,39 @@ export function getTypeSeverity(type: string): number {
 
 /**
  * Convierte un tipo (posiblemente legacy) a label humano para UI/PDF.
- * Soporta formatos compuestos ("TIPO1,TIPO2") y legacy con severidad prefija
- * ("MODERADA:TIPO"). Después del split, cada elemento pasa por el mapping.
+ * Soporta compuestos ("T1,T2") y prefijos de severidad legacy ("MODERADA:TIPO").
  */
 export function humanizeEventType(raw: string): string {
     const upper = raw.trim().toUpperCase();
     const cleaned = upper.includes(':') ? upper.split(':').pop()! : upper;
 
-    const translateOne = (token: string) => {
+    const translateOne = (token: string): string => {
         const mapped = mapLegacyType(token);
         if (mapped) return EVENT_TYPE_LABELS[mapped];
-        // Fallback estético si el tipo es completamente desconocido
-        return token.replace(/_/g, ' ');
+        return token.replace(/_/g, ' '); // fallback estético
     };
 
     if (cleaned.includes(',')) {
         return cleaned.split(',').map(t => translateOne(t.trim())).join(', ');
     }
     return translateOne(cleaned);
+}
+
+/**
+ * Dado un label humano (o tipo canónico), devuelve TODOS los tipos físicos
+ * (legacy + canónico) que le corresponden — útil para queries SQL que
+ * filtren el histórico completo.
+ *
+ * Ejemplo:
+ *   getPhysicalTypesForCanonical('MANIOBRA_BRUSCA_SEVERA')
+ *   → ['MANIOBRA_BRUSCA_SEVERA', 'DERIVA_PELIGROSA', 'DERIVA_PELIGROSA_DERECHA',
+ *      'DERIVA_PELIGROSA_IZQUIERDA', 'FRENADA_SEVERA', 'ACELERACION_SEVERA',
+ *      'VUELCO_FRONTAL', 'VUELCO_FRONTAL_CRITICO', 'DANGEROUS_DRIFT']
+ */
+export function getPhysicalTypesForCanonical(canonical: StabilityEventType): string[] {
+    const result: string[] = [canonical];
+    for (const [legacy, target] of Object.entries(LEGACY_TYPE_MAP)) {
+        if (target === canonical && legacy !== canonical) result.push(legacy);
+    }
+    return result;
 }
