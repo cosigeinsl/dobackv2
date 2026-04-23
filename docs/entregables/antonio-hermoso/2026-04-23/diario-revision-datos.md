@@ -87,5 +87,14 @@ Cosigein para que se revise en sitio.
   límite), 0 reinicios inesperados. Uptime 16 h 48 min tras arranque
   automático de ayer 14:59 (hora local).
 - Base de datos y Redis saludables.
-- Tabla `stability_event_corroboration` con 3.880 identificadores (sin
-  cambios respecto a ayer, no hay eventos nuevos que corroborar).
+- Tabla `stability_event_corroboration`: se han detectado **54 eventos
+  nuevos** del 11.11 insertados en las últimas 24 h (con fechas históricas
+  — reprocesamiento de archivos existentes, no captura nueva). Para
+  mantener los reportes consistentes, se ha re-ejecutado el recálculo de
+  corroboración y la tabla ha pasado de 3.880 a **3.885 identificadores**
+  (se aportaron 5 corroborados sobre los 54 nuevos). Los porcentajes por
+  vehículo se mantienen prácticamente iguales (11.11 39,7 % → 39,5 %; el
+  resto sin variación).
+- Esta observación valida la necesidad del proceso automático de
+  corroboración continua (pendiente, documentado en el ADR-0018 como
+  mantenimiento futuro).
