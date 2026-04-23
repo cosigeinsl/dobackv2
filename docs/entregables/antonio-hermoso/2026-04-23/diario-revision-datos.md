@@ -69,17 +69,30 @@ Cosigein para que se revise en sitio.
 - Sesiones creadas últimas 24 h: **0** (igual que ayer).
 - Conteo de sesiones: idéntico a ayer — sin regresiones.
 
-## Incidencias / acciones externas aún sin respuesta
+## Decisiones aprobadas hoy por dirección
 
-- Dispositivo 11.11: pendiente autorización de dirección para reemplazo y
-  pendiente Cosigein para diagnóstico hardware + protocolo de verificación.
-- Dispositivo 41.11: pendiente Cosigein (totalmente caído, 36 días).
-- **Nueva petición a Cosigein tras el hallazgo de hoy:** revisar in-situ
-  el cableado CAN de 11.11 y 11.30, y confirmar si los vehículos están
-  operativos (motor arrancando) durante las ventanas en las que el
-  dispositivo abre sesión.
-- Metodología de corroboración GPS (ADR-0018 propuesto): pendiente
-  autorización de dirección para formalizarla como estándar permanente.
+Dirección ha autorizado las 4 decisiones del informe del 22-abr:
+
+1. **Reemplazo del dispositivo del 11.11** — aprobado. Solicitud formal a
+   Cosigein redactada en `../direccion/2026-04-23-solicitud-cosigein.pdf`.
+2. **Regeneración del reporte organizacional** (histórico completo con
+   corroboración GPS) — aprobada. PDF en
+   `../cliente/2026-04-historico/` listo para envío con carta de
+   acompañamiento.
+3. **Metodología de corroboración GPS como estándar permanente** —
+   aprobada. ADR-0018 pasa de "Propuesto" a "Aceptado".
+4. **Comunicación al cliente con transparencia total** (explicando el
+   fallo del dispositivo y la metodología nueva) — aprobada. Carta
+   redactada en `../cliente/2026-04-historico/carta-cliente.pdf`
+   pendiente de firma antes de envío.
+
+## Acciones externas pendientes tras las aprobaciones
+
+- **Enviar a Cosigein** la solicitud de reemplazo + diagnóstico +
+  protocolo de verificación + revisión in-situ de cableado CAN.
+- **Enviar al cliente** el PDF del histórico acompañado de la carta.
+- Dispositivo 41.11: sigue caído 36 días — incluido en la solicitud a
+  Cosigein.
 
 ## Infraestructura
 

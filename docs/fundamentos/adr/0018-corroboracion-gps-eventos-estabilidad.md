@@ -1,7 +1,7 @@
 # ADR-0018: Corroboración GPS de eventos de estabilidad
 
-**Estado:** Propuesto — **pendiente aprobación de dirección**
-**Fecha:** 2026-04-22
+**Estado:** Aceptado — **aprobado por dirección 2026-04-23**
+**Fecha:** 2026-04-22 (propuesto) / 2026-04-23 (aprobado)
 **Autor:** Antonio Hermoso González
 
 ## Contexto
@@ -139,9 +139,13 @@ corroboración. Esto garantiza que los eventos que lleguen con retraso
 (ingestas tardías, reprocesamientos) queden corroborados al día siguiente
 sin intervención manual.
 
-## Decisiones de dirección requeridas
+## Decisiones de dirección
 
-Este ADR queda como **propuesto** hasta que dirección responda a las 4
-decisiones del informe a dirección `2026-04-22-informe-11.11.pdf`. En
-particular, la decisión 3 (formalizar el método como estándar) es la que
-moverá este ADR de "Propuesto" a "Aceptado".
+Aprobado por dirección el **2026-04-23** como parte del "sí a todo" a las 4
+decisiones del informe `2026-04-22-informe-11.11.pdf`:
+
+1. Autorizado el reemplazo del dispositivo del 11.11 (canalizado a Cosigein).
+2. Autorizada la regeneración del reporte organizacional con el filtro GPS.
+3. **Formalizada esta metodología como estándar** — este ADR queda Aceptado.
+4. Autorizada la comunicación al cliente con transparencia total (secuencia
+   técnica completa: dispositivo en fallo + metodología nueva).

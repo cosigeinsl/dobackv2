@@ -36,7 +36,7 @@ Basado en [MADR](https://adr.github.io/madr/) simplificado. Ver [`0000-template.
 | [0015](./0015-subsistema-experimental-detectores.md) | Destino del subsistema experimental — Opción A (eliminar) | Aceptado — ejecutado 2026-04-16 |
 | [0016](./0016-eliminar-observability-settings.md) | Eliminar `ObservabilitySettings` del schema | Aceptado — **ejecutado 2026-04-16** (cadena completa FE+BE) |
 | [0017](./0017-velocidad-promedio-ponderada-tiempo.md) | `velocidadPromedio` como media ponderada por tiempo | Aceptado — **ejecutado 2026-04-17** |
-| [0018](./0018-corroboracion-gps-eventos-estabilidad.md) | Corroboración GPS de eventos de estabilidad | **Propuesto** — pendiente aprobación de dirección |
+| [0018](./0018-corroboracion-gps-eventos-estabilidad.md) | Corroboración GPS de eventos de estabilidad | Aceptado — **aprobado 2026-04-23** |
 
 ## Cómo añadir un nuevo ADR
 

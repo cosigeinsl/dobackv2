@@ -57,6 +57,10 @@ corroborados se calculó con el piloto F y se persistió en la tabla
 
 ## Estado
 
-**Pendiente de aprobación de dirección** antes de entregar al cliente.
-Las 4 decisiones requeridas están en el informe a dirección. Sin autorización
-explícita este PDF no debe enviarse al cliente.
+**Aprobado por dirección el 2026-04-23** ("sí a las 4 decisiones" del
+informe `2026-04-22-informe-11.11.pdf`). Modo de comunicación escogido:
+**transparencia total** (se explica el fallo del dispositivo + la
+metodología nueva).
+
+Acompañar el envío con la carta `carta-cliente.md` (borrador redactado —
+pendiente firma de dirección antes de enviar).
