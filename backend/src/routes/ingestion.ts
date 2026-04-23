@@ -1205,22 +1205,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             });
         }
 
-        const uploadedFiles = await prisma.archivoSubido.findMany({
-            where: {
-                vehiculoId: { in: vehicleIds },
-                fechaSubida: { gte: startOfDay, lt: endOfDay }
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true,
-                        identifier: true
-                    }
-                }
-            },
-            orderBy: { fechaSubida: 'desc' }
-        });
+        // ✅ FIX 2026-04-23: Derivamos uploadedFiles desde IngestionJob, no desde la tabla legacy
+        // `archivoSubido` (que el FileWatcher/pipeline nuevo ya no popula). Antes el daily-summary
+        // mostraba 0 archivos aunque el pipeline hubiera procesado todo el día, lo que llevaba a
+        // marcar vehículos como "con problemas" e inventar fallos inexistentes.
 
         // ✅ Obtener sesiones con manejo de errores (puede fallar si hay desincronización de schema)
         type SessionWithVehicle = Awaited<ReturnType<typeof prisma.session.findMany>>[number] & { Vehicle?: { id: string; name: string; identifier: string } | null };
@@ -1276,37 +1264,6 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             }[];
             lastActivity: string;
         }>();
-
-        // Procesar archivos subidos
-        uploadedFiles.forEach(file => {
-            const vehicleId = file.vehiculoId ?? 'UNKNOWN';
-            const key = vehicleId;
-
-            if (!vehicleSummary.has(key)) {
-                vehicleSummary.set(key, {
-                    vehicleId,
-                    vehicleName: file.Vehicle?.name || 'Desconocido',
-                    vehicleIdentifier: file.Vehicle?.identifier || '',
-                    successfulSessions: 0,
-                    failedUploads: 0,
-                    missingFiles: [],
-                    sessionIds: [],
-                    uploadedFiles: [],
-                    ingestionJobs: [],
-                    lastActivity: file.fechaSubida.toISOString()
-                });
-            }
-
-            const vehicle = vehicleSummary.get(key)!;
-            vehicle.uploadedFiles.push({
-                type: file.tipo ?? '',
-                filename: file.nombre ?? '',
-                uploadedAt: file.fechaSubida.toISOString()
-            });
-            if (file.fechaSubida.toISOString() > vehicle.lastActivity) {
-                vehicle.lastActivity = file.fechaSubida.toISOString();
-            }
-        });
 
         // ✅ NUEVO: Crear un Set de IDs de sesiones existentes para validación rápida
         const existingSessionIds = new Set(sessions.map(s => s.id));
@@ -1408,6 +1365,17 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 validSessionIdsCount: validSessionIds.length // ✅ NUEVO: Para debugging
             });
 
+            // ✅ FIX 2026-04-23: poblar uploadedFiles desde IngestionJob (antes se leía de
+            // la tabla legacy `archivoSubido`, que el pipeline nuevo ya no actualiza).
+            // Cada job COMPLETED o PROCESSING representa un archivo realmente presente.
+            if (job.status === 'COMPLETED' || job.status === 'PROCESSING') {
+                vehicle.uploadedFiles.push({
+                    type: job.fileType,
+                    filename: job.fileName,
+                    uploadedAt: job.detectedAt.toISOString()
+                });
+            }
+
             if (job.status === 'FAILED') {
                 vehicle.failedUploads++;
             }
@@ -1433,10 +1401,11 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
 
             if (missing.length > 0) {
                 vehicle.missingFiles = missing;
-                // Si faltan archivos obligatorios y no se creó sesión, contar como fallo
-                if (vehicle.successfulSessions === 0) {
-                    vehicle.failedUploads = Math.max(vehicle.failedUploads, 1);
-                }
+                // ✅ FIX 2026-04-23: ya NO inventamos un fallo ficticio cuando faltan archivos.
+                // Antes: `if (successfulSessions===0) failedUploads = max(failedUploads, 1)` hacía
+                // que cualquier vehículo sin archivos del día apareciera como "1 subida fallida",
+                // lo que engañaba al operador. Ahora `failedUploads` refleja solo jobs con
+                // `status='FAILED'` reales.
             }
         }
 
@@ -1469,18 +1438,17 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                     // Continuar sin sesión reciente
                 }
 
-                // ✅ Reutilizar vehicleIds obtenidos arriba (ya validado que no está vacío)
-                const recentFile = await prisma.archivoSubido.findFirst({
-                    where: {
-                        vehiculoId: { in: vehicleIds }
-                    },
-                    orderBy: { fechaSubida: 'desc' },
-                    select: { fechaSubida: true }
+                // ✅ FIX 2026-04-23: fuente es IngestionJob (el pipeline nuevo), no
+                // archivoSubido (legacy vacío desde hace meses).
+                const recentFile = await prisma.ingestionJob.findFirst({
+                    where: { organizationId: orgId },
+                    orderBy: { detectedAt: 'desc' },
+                    select: { detectedAt: true }
                 });
 
                 const mostRecentDate = recentSession && recentFile
-                    ? (recentSession.createdAt > recentFile.fechaSubida ? recentSession.createdAt : recentFile.fechaSubida)
-                    : (recentSession?.createdAt || recentFile?.fechaSubida);
+                    ? (recentSession.createdAt > recentFile.detectedAt ? recentSession.createdAt : recentFile.detectedAt)
+                    : (recentSession?.createdAt || recentFile?.detectedAt);
 
                 if (mostRecentDate) {
                     const recentDateStr = mostRecentDate.toISOString().split('T')[0];
