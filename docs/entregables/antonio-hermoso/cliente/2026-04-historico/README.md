@@ -1,16 +1,15 @@
 # Reporte organizacional — CMadrid · Histórico completo
 
-**Fecha de generación:** 2026-04-22
-**Rango cubierto:** 2025-09-29 → 2026-04-22 (≈ 7 meses — todo el periodo con datos disponibles)
-**Archivo:** `CMadrid-Historico-Sep2025-Abr2026.pdf` (385 KB)
+**Fecha de generación:** 2026-04-23 (regeneración final — sólo resumen)
+**Rango cubierto:** 2025-09-29 → 2026-04-23 (≈ 7 meses — todo el periodo con datos disponibles)
+**Archivo:** `CMadrid-Historico-Sep2025-Abr2026.pdf` (18 KB)
 
 ## Qué contiene
 
-Fichas por vehículo con:
-- Datos de estabilidad detallados **filtrados por corroboración GPS**.
-- Datos de velocidad detallados (sin cambios).
-- Todas las severidades.
-- 8 vehículos del catálogo de la organización.
+Fichas de resumen por vehículo con los **conteos de eventos de estabilidad
+filtrados por corroboración GPS**, agrupados por severidad. No incluye listado
+detallado de incidentes ni listado detallado de violaciones de velocidad —
+sólo el resumen agregado del periodo.
 
 ## Cambio metodológico respecto al reporte de Marzo 2026
 
@@ -27,7 +26,7 @@ El motivo del cambio está detallado en el informe a dirección
 
 | Vehículo | Brutos | Corroborados | % |
 |----------|:------:|:------------:|:-:|
-| 11.11    | 8.198  | **3.252**    | 39,7 % |
+| 11.11    | 8.252  | **3.257**    | 39,5 % |
 | 11.30    | 1.076  | **343**      | 31,9 % |
 | 41.11    | 473    | **227**      | 48,0 % |
 | 41.21    | 115    | **58**       | 50,4 % |
