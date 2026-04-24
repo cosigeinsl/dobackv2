@@ -1711,19 +1711,32 @@ export class EventDetectorWithGPS {
             // COMPOUND_DETECTION.MODE en config/eventDetection.ts.
             // ══════════════════════════════════════════════════════════════
             try {
-                const primariesForCompound = eventos.map(e => ({
-                    type: String(e.tipo).split(',')[0].trim(),
-                    timestamp: e.timestamp.getTime(),
-                }));
+                // Cada evento persistido puede llevar múltiples tipos colapsados
+                // por `canonicalizeTypes` (ordenados por severidad). Si tomáramos
+                // solo el primero, siempre veríamos la familia más severa y el
+                // criterio "≥2 familias en ventana" jamás dispararía aunque el
+                // evento YA reúna múltiples. Expandimos a N entries (una por tipo).
+                const primariesForCompound: Array<{ type: string; timestamp: number }> = [];
+                for (const e of eventos) {
+                    const ts = e.timestamp.getTime();
+                    const types = String(e.tipo).split(',').map(t => t.trim()).filter(Boolean);
+                    for (const t of types) primariesForCompound.push({ type: t, timestamp: ts });
+                }
                 const timelineForCompound = estabilidadConGPS.map(m => ({
                     timestamp: m.timestamp.getTime(),
                     si: typeof m.si === 'number' ? m.si : undefined,
                     roll: typeof m.roll === 'number' ? m.roll : undefined,
                 }));
+                // Iteramos sobre eventos ORIGINALES (no sobre la expansión) para
+                // emitir como máximo un shadow-fire por evento. Como pivote usamos
+                // el tipo de mayor severidad del evento (el primer literal, ya
+                // ordenado por canonicalizeTypes).
                 const shadowFires: number[] = [];
-                for (let i = 0; i < primariesForCompound.length; i++) {
+                for (let i = 0; i < eventos.length; i++) {
+                    const primaryType = String(eventos[i].tipo).split(',')[0].trim();
+                    if (!primaryType) continue;
                     const res = runCompoundEvaluation(
-                        primariesForCompound[i],
+                        { type: primaryType, timestamp: eventos[i].timestamp.getTime() },
                         primariesForCompound,
                         { timeline: timelineForCompound },
                         { sessionId },
@@ -1734,7 +1747,8 @@ export class EventDetectorWithGPS {
                     logger.info('compound-shadow-summary', {
                         sessionId,
                         firedCount: shadowFires.length,
-                        primariesEvaluated: primariesForCompound.length,
+                        eventosEvaluated: eventos.length,
+                        expandedPrimaries: primariesForCompound.length,
                     });
                 }
                 // NOTA: en 'live' acá se agregaría un evento sintético a
