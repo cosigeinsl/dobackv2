@@ -2,40 +2,60 @@
 
 Paquete conforme a la **Norma de Trabajo y Entregables** del proyecto DobackSoft V3.
 
-## Entregables canónicos según norma
+## Entregables del paquete
 
 | Archivo | Corresponde a | Plazo norma |
 |---------|---------------|-------------|
-| `diario-revision-datos.md` | **E1** — Revisión diaria de datos por vehículo | Antes de 13:00 h |
+| `diario-revision-datos.md` | **E1** — Revisión diaria de datos por vehículo | Antes de 13:00 h · actualizado a 14:40 h |
+| `informe-semanal-W17.md` | **E2** — Informe semanal W17 (corte adelantado por petición) | Normalmente viernes; adelantado este ciclo |
+| `historico-consolidado.md` | **Histórico** (fuera de norma) — foto completa de 7 meses de CMadrid | Bajo petición |
 
 ## Gestión según norma (§3)
 
 - [x] Organizado y accesible — ruta del trabajador.
-- [ ] Registrado y actualizado en Trello — pendiente sincronizar tarjeta **Entregables Diarios**.
+- [x] Registrado y actualizado en Trello — comentarios posteados en **Entregables Diarios (E1)** y **Entregables Semanales (E2)**.
 - [N/A] Carpeta compartida externa — confirmado con dirección: no existe Drive/Dropbox; el repositorio es la fuente de verdad única.
 
 ## Evidencia recopilada hoy
 
-- `ssh dobacksoft-vps` — backend healthy, 2 GB de memoria, uptime 16 h 48 min.
-- Query `Vehicle + Session` en BD producción — conteos idénticos a ayer.
-- `find /home/doback/datos_doback/<veh>/{estabilidad,gps,rotativo,can}` — último archivo por tipo.
-- **Inspección forense de los 4 archivos CAN subidos ayer**: cabeceras con "Esperando datos..." + archivos retenidos de nov/dic 2025. Los dispositivos se conectan al FTP pero el bus CAN del vehículo no está entregando lecturas.
-- Verificación: **0 archivos subidos entre 2026-04-23 00:00 y 08:50** por ningún dispositivo.
+Dos cortes, con datos distintos:
+
+- **Corte 08:50 (inicial).** Backend saludable, 2 GB de memoria. 0 archivos
+  subidos en toda la mañana por los 4 vehículos. Sesiones acumuladas idénticas
+  a ayer. Diagnóstico: los archivos CAN aparentes de ayer (22-abr) eran
+  cabeceras vacías + ficheros retenidos de nov/dic 2025 — no hubo captura real.
+- **Corte 14:40 (actualizado).** **5 archivos CAN subidos entre las 10:00 y las
+  11:30**: 41.21 (2), 11.11 (1), 11.30 (2). **13 sesiones nuevas en la base de
+  datos en las últimas 24 h**: 9 del 11.11 con fechas 21-22 abril (6 con
+  eventos reales), 1 del 41.21, 2 del 41.11 con fechas del 30-sep-2025
+  (sincronización tardía, no actividad nueva), 1 del dispositivo interno.
+- Eventos de estabilidad acumulados (todos los vehículos CMadrid): 10.044.
+- Confirmadas por GPS: 3.902 (39 %).
+
+Consultas directas en el servidor: `ssh dobacksoft-vps` + `docker exec
+dobacksoft-db` contra tablas `Vehicle`, `Session`, `stability_events`,
+`stability_event_corroboration`, `AdvancedVehicleKPI`.
 
 ## Cambios verificables respecto al día de ayer (22-abr)
 
-- **Reinterpretación de la "recuperación parcial" de ayer**: los 4 archivos CAN
-  de ayer resultan ser cabeceras vacías + archivos históricos sincronizando
-  tarde. No hubo captura real de datos. La mejora aparente era síncrona, no
-  funcional.
-- Hoy 0 archivos subidos por los 4 vehículos (vs 4 archivos CAN ayer).
-- Sesiones acumuladas idénticas a ayer — ningún vehículo incrementó.
-- Diagnóstico actualizado: los dispositivos 11.11 y 11.30 están **operativos
-  contra el FTP**, pero el **bus CAN de sus vehículos no emite**. Se transmite
-  la observación a Cosigein para revisión in-situ.
+- **Mejora:** 41.21 recupera el CAN hoy (tras 2 días sin subir).
+- **Mejora parcial:** 11.11 genera 9 sesiones nuevas con datos recientes y
+  eventos reales — el vehículo está operando aunque el fichero de estabilidad
+  no se actualice.
+- **Sin cambio:** 11.30 sigue igual en los canales reales; 41.11 sigue
+  totalmente caído (36 días).
+- Los 4 archivos CAN de ayer eran cabecera vacía + sincronización tardía, tal
+  como se diagnosticó esta mañana.
+
+## Decisiones aprobadas hoy por dirección (informadas ayer)
+
+1. Reemplazo del dispositivo 11.11 — aprobado.
+2. Regeneración del reporte organizacional al cliente con la metodología nueva — aprobada.
+3. Metodología de confirmación GPS como estándar permanente — aprobada (ADR-0018 aceptado).
+4. Comunicación al cliente con transparencia total — aprobada (carta pendiente firma).
 
 ## Otros entregables referenciados (no son de norma §2)
 
-- [`../direccion/2026-04-22-informe-11.11.md`](../direccion/2026-04-22-informe-11.11.md) — informe de ayer a dirección sobre el dispositivo del 11.11. Pendiente de respuesta.
-- [`../cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf`](../cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf) — reporte histórico cliente (7 meses) con corroboración GPS. Pendiente autorización de dirección.
-- [`../../../../fundamentos/adr/0018-corroboracion-gps-eventos-estabilidad.md`](../../../../fundamentos/adr/0018-corroboracion-gps-eventos-estabilidad.md) — ADR-0018 propuesto para formalizar el método.
+- [`../direccion/`](../direccion/) — informes entregados a dirección durante la semana.
+- [`../cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf`](../cliente/2026-04-historico/CMadrid-Historico-Sep2025-Abr2026.pdf) — reporte histórico cliente (7 meses) con confirmación GPS. Pendiente firma para envío.
+- [`../cliente/2026-03/CMadrid-Marzo-2026.pdf`](../cliente/2026-03/CMadrid-Marzo-2026.pdf) — reporte mensual marzo 2026.

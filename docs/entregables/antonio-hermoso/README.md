@@ -30,7 +30,7 @@ Todos los paquetes se generan con la skill `dobacksoft-entregables`
 | 2026-04-20 | E1 | [`2026-04-20/`](2026-04-20/) | ✅ registrado | Hallazgo crítico: firmware silenciado en 3 dispositivos (estabilidad/GPS/rotativo desde 25-26 mar). Recálculo 90 d de velocidad media completado (195 KPIs, 0 errores). |
 | 2026-04-21 | E1 | [`2026-04-21/`](2026-04-21/) | ✅ registrado | Empeoramiento: 0 archivos al FTP hoy (el CAN también ha parado). Sin respuesta de Cosigein ni flota. DOBACK028 perdió 151 sesiones en 12 h (719→568) — causa pendiente. |
 | 2026-04-22 | E1 | [`2026-04-22/`](2026-04-22/) | ⏳ pendiente Trello | Recuperación parcial del CAN en 11.11 y 11.30 (2 archivos c/u). Informe a dirección sobre dispositivo 11.11 entregado con método de corroboración GPS adoptado. Reporte histórico cliente (7 meses) generado, pendiente autorización. |
-| 2026-04-23 | E1 | [`2026-04-23/`](2026-04-23/) | ⏳ pendiente Trello | Forense de ayer: los 4 archivos CAN del 22-abr eran cabeceras vacías + archivos de nov/dic 2025 sincronizando tarde. Dispositivos se conectan al FTP pero el bus CAN del vehículo no entrega lecturas — se deriva a Cosigein para revisión in-situ. 0 archivos hoy. |
+| 2026-04-23 | E1 + E2 W17 + Histórico (bajo petición) | [`2026-04-23/`](2026-04-23/) | ✅ registrado | E1 actualizado a 14:40 h: 5 archivos CAN entre 10:00-11:30 (3 vehículos), 13 sesiones nuevas en 24 h (9 del 11.11 con eventos reales). E2 W17 adelantado por petición (20-23 abr). Histórico consolidado Sep 2025 → Abr 2026: 1.930 sesiones, 10.044 eventos, 3.902 confirmados por GPS (39 %). 4 decisiones de dirección aprobadas; reporte cliente pendiente firma. |
 
 ## Reportes al cliente CMadrid (PDFs)
 
