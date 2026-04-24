@@ -19,7 +19,6 @@
 import {
     DYNAMIC_ROTATION_AXIS,
     EVENT_THRESHOLDS,
-    AY_SCALE_CURRENT,
     CALIBRATION_STATUS,
     type CanonicalEventType,
 } from '../config/eventDetection';
@@ -103,7 +102,7 @@ export const STABILITY_DETECTION_RULES: StabilityDetectionRule[] = [
         type: 'CARGA_LATERAL_ELEVADA_ESTRICTA',
         label: 'Carga Lateral Elevada (estricta)',
         condition: `|ay| > ${T.CARGA_LATERAL_ELEVADA.ay_estricta} AND |roll| < ${T.CARGA_LATERAL_ELEVADA.roll_max} AND |yaw| < ${T.CARGA_LATERAL_ELEVADA.yaw_rate_max}`,
-        variables: [`ay (${AY_SCALE_CURRENT})`, 'roll (°)', 'yaw rate (gy)'],
+        variables: ['ay (m/s²)', 'roll (°)', 'yaw rate (gy)'],
         description:
             'Aceleración lateral muy alta sin inclinación extrema ni rotación dominante. Compatible con curva tomada cerca del límite operativo.',
         source: 'backend/src/services/stabilityDetectionRules.ts',
@@ -116,7 +115,7 @@ export const STABILITY_DETECTION_RULES: StabilityDetectionRule[] = [
         type: 'CARGA_LATERAL_ELEVADA',
         label: 'Carga Lateral Elevada',
         condition: `|ay| > ${T.CARGA_LATERAL_ELEVADA.ay_base} AND |roll| < ${T.CARGA_LATERAL_ELEVADA.roll_max} AND |yaw| < ${T.CARGA_LATERAL_ELEVADA.yaw_rate_max}`,
-        variables: [`ay (${AY_SCALE_CURRENT})`, 'roll (°)', 'yaw rate (gy)'],
+        variables: ['ay (m/s²)', 'roll (°)', 'yaw rate (gy)'],
         description:
             'Aceleración lateral alta sin inclinación extrema. Carga lateral relevante sobre el vehículo; no implica vuelco consumado.',
         source: 'backend/src/services/stabilityDetectionRules.ts',

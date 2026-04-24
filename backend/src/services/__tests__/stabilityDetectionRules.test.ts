@@ -85,42 +85,42 @@ describe('stabilityDetectionRules — taxonomía final', () => {
     });
 
     describe('CARGA_LATERAL_ELEVADA', () => {
-        it('base: |ay| > 300 con roll y yaw bajos', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA');
+        it('base: |ay| > 3.0 m/s² con roll y yaw bajos', () => {
+            expect(detectStabilityEventType(ctx({ ay: 3.2, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA');
         });
 
-        it('estricta: |ay| > 350', () => {
-            expect(detectStabilityEventType(ctx({ ay: 400, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA_ESTRICTA');
+        it('estricta: |ay| > 3.5 m/s²', () => {
+            expect(detectStabilityEventType(ctx({ ay: 4.0, roll: 15, gy: 5 }))).toBe('CARGA_LATERAL_ELEVADA_ESTRICTA');
         });
 
         it('no dispara con roll >= 20', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 25, gy: 5 }))).toBeNull();
+            expect(detectStabilityEventType(ctx({ ay: 3.2, roll: 25, gy: 5 }))).toBeNull();
         });
 
         it('no dispara con yaw >= 10 (maniobra dominante)', () => {
-            expect(detectStabilityEventType(ctx({ ay: 320, roll: 15, gy: 12 }))).toBeNull();
+            expect(detectStabilityEventType(ctx({ ay: 3.2, roll: 15, gy: 12 }))).toBeNull();
         });
     });
 
     describe('INCLINACION_LATERAL_EXCESIVA', () => {
-        it('base: |roll| > 20 en baja dinámica', () => {
-            expect(detectStabilityEventType(ctx({ roll: 25, ay: 50, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA');
+        it('base: |roll| > 20 en baja dinámica (ay<1, yaw<3)', () => {
+            expect(detectStabilityEventType(ctx({ roll: 25, ay: 0.5, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA');
         });
 
         it('crítica: |roll| >= 30', () => {
-            expect(detectStabilityEventType(ctx({ roll: 35, ay: 50, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA_CRITICA');
+            expect(detectStabilityEventType(ctx({ roll: 35, ay: 0.5, gy: 1 }))).toBe('INCLINACION_LATERAL_EXCESIVA_CRITICA');
         });
 
-        it('no dispara si |ay| >= 100 (dinámica alta)', () => {
-            expect(detectStabilityEventType(ctx({ roll: 25, ay: 150, gy: 1 }))).toBeNull();
+        it('no dispara si |ay| >= 1.0 m/s² (dinámica alta)', () => {
+            expect(detectStabilityEventType(ctx({ roll: 25, ay: 1.5, gy: 1 }))).toBeNull();
         });
 
         it('no dispara si |gy| >= 3 (rotación presente)', () => {
-            expect(detectStabilityEventType(ctx({ roll: 25, ay: 50, gy: 5 }))).toBeNull();
+            expect(detectStabilityEventType(ctx({ roll: 25, ay: 0.5, gy: 5 }))).toBeNull();
         });
 
         it('maneja roll=null como 0 (sin disparar)', () => {
-            expect(detectStabilityEventType(ctx({ roll: null, ay: 50, gy: 1 }))).toBeNull();
+            expect(detectStabilityEventType(ctx({ roll: null, ay: 0.5, gy: 1 }))).toBeNull();
         });
     });
 
@@ -130,7 +130,7 @@ describe('stabilityDetectionRules — taxonomía final', () => {
         });
 
         it('SI bajo por sí solo NO dispara (ya no es gate)', () => {
-            expect(detectStabilityEventType(ctx({ si: 0.10, roll: 5, ay: 10, gy: 2 }))).toBeNull();
+            expect(detectStabilityEventType(ctx({ si: 0.10, roll: 5, ay: 0.1, gy: 2 }))).toBeNull();
         });
     });
 

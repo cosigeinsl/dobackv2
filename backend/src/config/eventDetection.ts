@@ -39,8 +39,9 @@ export type DynamicRotationAxis = typeof DYNAMIC_ROTATION_AXIS;
 export const CALIBRATION_STATUS = {
     /** Eje yaw: validado en campo. */
     DYNAMIC_ROTATION_AXIS: 'validated' as const,
-    /** Escala de ay (raw mg vs m/s²): pendiente auditoría del parser de ingesta. */
-    AY_SCALE: 'provisional' as const,
+    /** Escala de ay: m/s² confirmado vía auditoría del parser y unitsConfig.ts:10-14
+     *  (Firmware mg → Parser mg/100 → BD m/s² → Detectores m/s²). */
+    AY_SCALE: 'validated' as const,
     /** Umbrales por evento: primera versión, ajustar con datos reales. */
     EVENT_THRESHOLDS: 'provisional' as const,
     /** Regla del evento compuesto: v1 en shadow mode. */
@@ -54,21 +55,21 @@ export const CALIBRATION_VERSION = '2026-04-v1';
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Escala en la que llega `ay` desde la ingesta al detector.
+ * Escala en la que llega `ay` al detector desde BD.
  *
- * AUDITORÍA (2026-04-23): hay inconsistencia en el código legacy:
- *   - `EventDetectorWithGPS.ts:479` usa `ay < -3.0` (m/s²)
- *   - `stabilityDetectionRules.ts` (M4) usa `|ay| > 300` (raw ≈ mg)
+ * AUDITORÍA CERRADA (2026-04-24):
+ *   - `unitsConfig.ts:10-14` declara: Firmware=mg → Parser=mg/100 → BD=m/s²
+ *   - `imuAxesMapping.ts:74` confirma: ay.conversionFromFirmware = 'mg/100 = m/s²'
+ *   - `EventDetectorWithGPS.ts:479` usa `ay < -3.0` (m/s²) consistente con lo anterior.
  *
- * Los umbrales en `EVENT_THRESHOLDS` se interpretan en la escala elegida
- * aquí. Cambiar esta constante NO recalcula eventos históricos — solo afecta
- * las nuevas emisiones.
+ * Conclusión: en `stability_measurements.ay` el valor está en m/s², con rango
+ * típico en ±39.2 m/s² (±4g). Umbrales en `EVENT_THRESHOLDS` DEBEN estar en m/s².
  *
- * TODO: auditar el parser (`RobustStabilityParser`, `sessionParsers`) para
- * confirmar en qué escala llega realmente `ay` a `stability_measurements`.
- * Hasta entonces, operamos en `'raw_mg'` (coincide con los umbrales del spec).
+ * Los umbrales del spec original (300/350/400) asumían escala raw mg; se
+ * reescalaron dividiendo por 100 para pasar a m/s² — preservando la semántica
+ * física del spec (aceleración lateral > ~0.3g).
  */
-export const AY_SCALE_CURRENT: 'raw_mg' | 'ms2' = 'raw_mg';
+export const AY_SCALE_CURRENT: 'raw_mg' | 'ms2' = 'ms2';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // UMBRALES POR EVENTO (taxonomía final)
@@ -76,10 +77,13 @@ export const AY_SCALE_CURRENT: 'raw_mg' | 'ms2' = 'raw_mg';
 
 /**
  * Umbrales de disparo de los detectores primarios. Todos provisionales.
- * Unidades:
- *   - `yaw_rate_*`  → deg/s (o la unidad nativa de `gy` — pendiente auditar)
- *   - `ay_*`        → escala definida por `AY_SCALE_CURRENT`
+ * Unidades (verificadas 2026-04-24):
+ *   - `yaw_rate_*`  → °/s (gy del CSV llega en °/s sin conversión, ver imuAxesMapping.ts:127-129)
+ *   - `ay_*`        → m/s² (BD canónica, ver AY_SCALE_CURRENT)
  *   - `roll_*`      → grados
+ *
+ * Los umbrales de `ay` del spec original (300/350/400, 100) asumían raw mg;
+ * aquí van en m/s² (equivalentes: 3.0/3.5/4.0, 1.0). Misma semántica física.
  */
 export const EVENT_THRESHOLDS = {
     MANIOBRA_BRUSCA: {
@@ -91,9 +95,9 @@ export const EVENT_THRESHOLDS = {
         roll_max: 10,
     },
     CARGA_LATERAL_ELEVADA: {
-        ay_base: 300,
-        ay_estricta: 350,
-        ay_conservadora: 400,
+        ay_base: 3.0,            // m/s² (≈ 0.3g) — spec raw_mg=300
+        ay_estricta: 3.5,        // m/s² (≈ 0.36g) — spec raw_mg=350
+        ay_conservadora: 4.0,    // m/s² (≈ 0.41g) — spec raw_mg=400
         roll_max: 20,
         yaw_rate_max: 10,
         /** Duración mínima sostenida (ms) para considerar el evento. */
@@ -102,8 +106,8 @@ export const EVENT_THRESHOLDS = {
     INCLINACION_LATERAL_EXCESIVA: {
         roll_base: 20,
         roll_critica: 30,
-        /** Por encima de este ay, la dinámica es alta — no es postura estática. */
-        ay_max: 100,
+        /** Por encima de este ay, la dinámica es alta — no es postura estática. m/s² (spec raw_mg=100). */
+        ay_max: 1.0,
         /** Por encima de este yaw rate, hay rotación — no es postura estática. */
         yaw_rate_max: 3,
     },
