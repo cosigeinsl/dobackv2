@@ -77,6 +77,8 @@ export interface CompoundEventResult {
     /** Métricas numéricas para trazabilidad. */
     metrics: {
         familiesInWindow: number;
+        /** Cuántos timestamps distintos aparecen en la ventana (eventos físicos). */
+        uniqueEventTimestamps: number;
         siDeltaInWindow: number | null;
         maxRollRisingRun: number;
     };
@@ -111,6 +113,13 @@ export function evaluateCompoundEvent(
         primariesInWindow.map(p => getEventFamily(p.type)).filter(Boolean),
     );
 
+    // Timestamps únicos de eventos en la ventana. C1 exige que la señal
+    // multi-familia venga de AL MENOS 2 eventos físicamente separados en el
+    // tiempo, no de un único episodio ya canonicalizado con múltiples tipos
+    // (eso lo produce EventDetectorWithGPS internamente y no aporta evidencia
+    // de correlación temporal).
+    const uniqueTimestamps = new Set(primariesInWindow.map(p => p.timestamp));
+
     // (b) Tendencia de SI en la ventana: ΔSI = SI al cierre − SI al inicio.
     const timelineWindow = context.timeline.filter(
         p => p.timestamp >= tMin && p.timestamp <= tMax,
@@ -139,8 +148,11 @@ export function evaluateCompoundEvent(
     const rollRising = maxRun >= COMPOUND_DETECTION.ROLL_RISING_SAMPLES;
 
     // ── Condiciones ───────────────────────────────────────────────────────
+    // C1: ≥2 familias Y ≥2 eventos distintos (coocurrencia temporal real).
+    // C2 / C3: requieren al menos 1 familia Y evidencia temporal de deterioro
+    // (SI bajando o roll creciendo).
     const triggers: CompoundEventResult['triggers'] = [];
-    if (families.size >= 2) triggers.push('multi_family');
+    if (families.size >= 2 && uniqueTimestamps.size >= 2) triggers.push('multi_family');
     const hasAtLeastOneFamily = families.size >= 1;
     if (hasAtLeastOneFamily && siWorsening) triggers.push('si_worsening');
     if (hasAtLeastOneFamily && rollRising) triggers.push('roll_rising');
@@ -156,6 +168,7 @@ export function evaluateCompoundEvent(
         pivotTimestamp: pivot.timestamp,
         metrics: {
             familiesInWindow: families.size,
+            uniqueEventTimestamps: uniqueTimestamps.size,
             siDeltaInWindow: siDelta,
             maxRollRisingRun: maxRun,
         },
@@ -197,11 +210,12 @@ export function runCompoundEvaluation(
             })),
             ...meta,
         };
-        if (COMPOUND_DETECTION.MODE === 'shadow') {
-            logger.info('[shadow-fire] RIESGO_COMPUESTO_DE_VUELCO', logPayload);
-        } else {
-            logger.info('[live-fire] RIESGO_COMPUESTO_DE_VUELCO', logPayload);
-        }
+        // Serializamos el payload dentro del message porque el transporte
+        // Winston vigente no formatea metadata (`splat`) en stdout — los
+        // operadores necesitan ver triggers/metrics/primarios en la línea
+        // del log para poder validar shadow sin abrir un parser aparte.
+        const tag = COMPOUND_DETECTION.MODE === 'shadow' ? '[shadow-fire]' : '[live-fire]';
+        logger.info(`${tag} RIESGO_COMPUESTO_DE_VUELCO ${JSON.stringify(logPayload)}`);
     }
 
     return result;

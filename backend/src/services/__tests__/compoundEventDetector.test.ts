@@ -28,19 +28,34 @@ const flatTimeline: CompoundContext = {
 };
 
 describe('compoundEventDetector', () => {
-    describe('C1: múltiples familias en la ventana', () => {
-        it('dispara cuando coexisten 2 familias en ±3s', () => {
+    describe('C1: múltiples familias en la ventana con ≥2 eventos distintos', () => {
+        it('dispara cuando coexisten 2 familias en 2 eventos separados en ±3s', () => {
             const res = evaluateCompoundEvent(maniobra, [maniobra, carga], flatTimeline);
             expect(res.fired).toBe(true);
             expect(res.triggers).toContain('multi_family');
             expect(res.metrics.familiesInWindow).toBe(2);
+            expect(res.metrics.uniqueEventTimestamps).toBe(2);
         });
 
-        it('dispara con 3 familias distintas', () => {
+        it('dispara con 3 familias distintas en 3 eventos', () => {
             const res = evaluateCompoundEvent(maniobra, [maniobra, carga, inclinacion], flatTimeline);
             expect(res.fired).toBe(true);
             expect(res.triggers).toContain('multi_family');
             expect(res.metrics.familiesInWindow).toBe(3);
+            expect(res.metrics.uniqueEventTimestamps).toBe(3);
+        });
+
+        it('NO dispara si 2 familias coexisten pero comparten el mismo timestamp', () => {
+            // Caso real en producción: un evento canonicalizado se expande a N
+            // primarios con igual `timestamp`. No hay coocurrencia temporal.
+            const twoFamiliesSameEvent = [
+                { ...maniobra, type: 'MANIOBRA_BRUSCA' },
+                { ...maniobra, type: 'INCLINACION_LATERAL_EXCESIVA' },
+            ];
+            const res = evaluateCompoundEvent(maniobra, twoFamiliesSameEvent, flatTimeline);
+            expect(res.triggers).not.toContain('multi_family');
+            expect(res.metrics.familiesInWindow).toBe(2);
+            expect(res.metrics.uniqueEventTimestamps).toBe(1);
         });
 
         it('NO dispara con un solo primario y SI/roll sin tendencia', () => {
