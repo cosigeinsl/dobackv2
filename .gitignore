@@ -232,5 +232,8 @@ _SISTEMA_VERIFICACION_COMPLETO.txt
 _TODO_ESTA_LISTO_SOLO_FALTA_INICIAR.md
 CWINDOWSsystem32cmd.exe .txt
 *.pdf
-!docs/entregables/**/*.pdf
+# Entregables (E1, E2, histórico, reportes cliente, informes a dirección) NO se
+# versionan en el repo — norma del trabajador 2026-04-24. El repo mantiene los
+# scripts (scripts/entregables/), no los outputs (docs/entregables/).
+/docs/entregables/
 tests/e2e/auth.json
