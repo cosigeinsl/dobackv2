@@ -7,11 +7,18 @@ del proyecto DobackSoft V3 (§3).
 
 Una subcarpeta por fecha de entrega `YYYY-MM-DD`. Cada una contiene:
 
-- **Canónicos según norma (§2):**
-  - `diario-revision-datos.md` — E1, antes de 13:00 h (diario).
-  - `informe-semanal-W<NN>.md` — E2, último día laboral antes de 14:00 h (semanal).
-- **Anexos informativos** con prefijo `anexo-*.md` (no exigidos por la norma; trazabilidad).
+- **Canónicos según norma (§2):** ambos formatos, PDF + Markdown.
+  - `diario-revision-datos.pdf` + `diario-revision-datos.md` — E1, antes de 13:00 h (diario).
+  - `informe-semanal-W<NN>.pdf` + `informe-semanal-W<NN>.md` — E2, último día laboral antes de 14:00 h (semanal).
+- **Anexos informativos** con prefijo `anexo-*.md/pdf` (no exigidos por la norma; trazabilidad).
 - **`README.md` del paquete** con checklist §3 (Trello, carpeta compartida, organización).
+
+**El PDF es la forma oficial para entrega, envío y firma.** El Markdown es la
+fuente editable, se mantiene versionada en el repo. Los PDFs se generan con:
+
+```bash
+node scripts/entregables/md-to-pdf.mjs <YYYY-MM-DD>
+```
 
 ## Generación
 

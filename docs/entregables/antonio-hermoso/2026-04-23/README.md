@@ -4,11 +4,16 @@ Paquete conforme a la **Norma de Trabajo y Entregables** del proyecto DobackSoft
 
 ## Entregables del paquete
 
-| Archivo | Corresponde a | Plazo norma |
-|---------|---------------|-------------|
-| `diario-revision-datos.md` | **E1** — Revisión diaria de datos por vehículo | Antes de 13:00 h · actualizado a 14:40 h |
-| `informe-semanal-W17.md` | **E2** — Informe semanal W17 (corte adelantado por petición) | Normalmente viernes; adelantado este ciclo |
-| `historico-consolidado.md` | **Histórico** (fuera de norma) — foto completa de 7 meses de CMadrid | Bajo petición |
+Entregables en formato **PDF** (forma oficial para envío y firma) y **Markdown**
+(fuente editable). El PDF se genera desde el MD con
+`scripts/entregables/md-to-pdf.mjs` y debe acompañar a todo paquete a partir de
+esta fecha.
+
+| Formato oficial | Fuente editable | Corresponde a | Plazo norma |
+|-----------------|-----------------|---------------|-------------|
+| [`diario-revision-datos.pdf`](diario-revision-datos.pdf) | `diario-revision-datos.md` | **E1** — Revisión diaria por vehículo | Antes de 13:00 h · actualizado a 14:40 h |
+| [`informe-semanal-W17.pdf`](informe-semanal-W17.pdf) | `informe-semanal-W17.md` | **E2** — Informe semanal W17 | Normalmente viernes; adelantado este ciclo |
+| [`historico-consolidado.pdf`](historico-consolidado.pdf) | `historico-consolidado.md` | **Histórico** (fuera de norma) — 7 meses CMadrid | Bajo petición |
 
 ## Gestión según norma (§3)
 
