@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DobackSoft V3 — Migración a Flask</title>
+  <style>
+    /* ─── Reset ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ─── Variables ─── */
+    :root {
+      --black:   #0f0f0f;
+      --dark:    #1a1a2e;
+      --accent:  #3b82f6;
+      --accent2: #1d4ed8;
+      --danger:  #dc2626;
+      --success: #16a34a;
+      --warn:    #d97706;
+      --light:   #f8fafc;
+      --muted:   #64748b;
+      --border:  #e2e8f0;
+      --radius:  6px;
+      font-size: 15px;
+    }
+
+    /* ─── Body ─── */
+    body {
+      font-family: 'Georgia', serif;
+      color: var(--black);
+      background: #fff;
+      line-height: 1.7;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 60px 48px;
+    }
+
+    /* ─── Cover ─── */
+    .cover {
+      text-align: center;
+      padding: 80px 0 60px;
+      border-bottom: 3px solid var(--accent);
+      margin-bottom: 60px;
+      page-break-after: always;
+    }
+    .cover .logo-text {
+      font-size: 11px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .cover h1 {
+      font-size: 42px;
+      font-weight: 700;
+      color: var(--dark);
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+    .cover h1 span { color: var(--accent); }
+    .cover .subtitle {
+      font-size: 18px;
+      color: var(--muted);
+      margin-bottom: 40px;
+    }
+    .cover .meta {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 2;
+    }
+    .cover .meta strong { color: var(--black); }
+
+    /* ─── TOC ─── */
+    .toc {
+      background: var(--light);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px 40px;
+      margin-bottom: 60px;
+      page-break-after: always;
+    }
+    .toc h2 {
+      font-size: 13px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .toc ol {
+      padding-left: 20px;
+    }
+    .toc li {
+      padding: 4px 0;
+      font-size: 15px;
+    }
+    .toc li a { color: var(--accent2); text-decoration: none; }
+    .toc li a:hover { text-decoration: underline; }
+    .toc .toc-sub { font-size: 13px; color: var(--muted); padding-left: 16px; }
+
+    /* ─── Section ─── */
+    section {
+      margin-bottom: 56px;
+    }
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-family: 'Courier New', monospace;
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: 28px;
+      color: var(--dark);
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+    h3 {
+      font-size: 18px;
+      color: var(--dark);
+      margin: 28px 0 12px;
+    }
+    h4 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 20px 0 8px;
+    }
+    p { margin-bottom: 14px; }
+    li { margin-bottom: 6px; }
+    ul, ol { padding-left: 24px; margin-bottom: 16px; }
+
+    /* ─── Callout ─── */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: #eff6ff;
+      padding: 16px 20px;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      margin: 20px 0;
+      font-size: 14px;
+    }
+    .callout.warn  { border-color: var(--warn);    background: #fffbeb; }
+    .callout.danger{ border-color: var(--danger);  background: #fef2f2; }
+    .callout.ok    { border-color: var(--success); background: #f0fdf4; }
+    .callout strong { display: block; margin-bottom: 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* ─── Table ─── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin: 20px 0;
+    }
+    th {
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: var(--light); }
+    td code { font-size: 12px; background: #f1f5f9; padding: 1px 5px; border-radius: 3px; }
+
+    /* ─── Code ─── */
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 16px 0;
+      font-family: 'Courier New', monospace;
+    }
+    code {
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    pre code { background: none; padding: 0; }
+
+    /* ─── Pros/Cons grid ─── */
+    .verdict-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin: 24px 0;
+    }
+    .verdict-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .verdict-box .vh {
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .verdict-box.pro .vh  { background: #dcfce7; color: #15803d; }
+    .verdict-box.con .vh  { background: #fee2e2; color: #991b1b; }
+    .verdict-box ul { padding: 16px 20px 16px 32px; margin: 0; }
+    .verdict-box li { font-size: 14px; margin-bottom: 8px; }
+
+    /* ─── Phase timeline ─── */
+    .phase {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 20px;
+      padding: 16px 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .phase-num {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 36px;
+      line-height: 1;
+      font-family: 'Courier New', monospace;
+    }
+    .phase-body h4 { margin-top: 0; }
+    .phase-body p { font-size: 14px; margin-bottom: 6px; }
+
+    /* ─── Emphasis box ─── */
+    .emphasis {
+      background: var(--dark);
+      color: #fff;
+      padding: 28px 32px;
+      border-radius: var(--radius);
+      margin: 28px 0;
+    }
+    .emphasis h3 { color: #93c5fd; margin-top: 0; border: none; }
+    .emphasis p { font-size: 15px; color: #cbd5e1; margin-bottom: 10px; }
+    .emphasis strong { color: #fff; }
+
+    /* ─── Module badge ─── */
+    .module-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 0;
+    }
+    .badge {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: var(--accent2);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+    }
+    .badge.core  { background: #0f172a; border-color: #0f172a; color: #e2e8f0; }
+    .badge.queue { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    .badge.auth  { background: #fce7f3; border-color: #f9a8d4; color: #9d174d; }
+    .badge.data  { background: #d1fae5; border-color: #6ee7b7; color: #064e3b; }
+    .badge.infra { background: #f3f4f6; border-color: #d1d5db; color: #374151; }
+
+    /* ─── Footer ─── */
+    footer {
+      margin-top: 80px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* ─── Print ─── */
+    @media print {
+      body { padding: 0; font-size: 13px; max-width: 100%; }
+      .cover { page-break-after: always; }
+      .toc   { page-break-after: always; }
+      section { page-break-inside: avoid; }
+      .verdict-grid { grid-template-columns: 1fr 1fr; }
+      pre { font-size: 11px; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOC -->
+<div class="toc">
+  <h2>Índice</h2>
+  <ol>
+    <li><a href="#resumen">Resumen ejecutivo</a></li>
+    <li><a href="#stack-actual">Stack actual — diagnóstico</a></li>
+    <li><a href="#stack-nuevo">Stack propuesto</a></li>
+    <li><a href="#modulos">Módulos Python necesarios</a></li>
+    <li><a href="#estructura">Estructura con Blueprints</a></li>
+    <li><a href="#fases">Fases de migración</a></li>
+    <li>
+      <a href="#pros">Ventajas del nuevo ecosistema</a>
+      <div class="toc-sub">7.1 Mantenimiento · 7.2 Developer Experience · 7.3 Operaciones</div>
+    </li>
+    <li><a href="#cons">Riesgos y desventajas</a></li>
+    <li><a href="#decision">Tabla de decisión</a></li>
+    <li><a href="#conclusion">Conclusión</a></li>
+  </ol>
+</div>
+
+<!-- 1. RESUMEN -->
+<section id="resumen">
+  <div class="section-label">01</div>
+  <h2>Resumen ejecutivo</h2>
+
+  <p>DobackSoft V3 corre actualmente sobre un stack de <strong>Node.js + Express + TypeScript + React + Docker</strong>. Esta combinación ofrece rendimiento y reactividad excelentes, pero introduce una complejidad operativa y de mantenimiento que supera las necesidades reales de la plataforma.</p>
+
+  <p>Este documento propone una reescritura completa hacia <strong>Python + Flask + Jinja2</strong>, eliminando Docker del entorno de desarrollo, simplificando el pipeline de CI/CD y reduciendo drásticamente la cantidad de herramientas que el equipo debe dominar.</p>
+
+  <p>La migración no es trivial — 92 modelos de datos, multi-tenant, workers asíncronos, WebSockets — pero el resultado final es un sistema que cualquier desarrollador Python puede mantener sin un roadmap de adopción extenso.</p>
+</section>
+
+<!-- 2. STACK ACTUAL -->
+<section id="stack-actual">
+  <div class="section-label">02</div>
+  <h2>Stack actual — diagnóstico</h2>
+
+  <table>
+    <tr><th>Capa</th><th>Tecnología</th><th>Observación</th></tr>
+    <tr><td>Runtime</td><td>Node.js 20</td><td>Requiere nvm, versiones, .nvmrc</td></tr>
+    <tr><td>Framework</td><td>Express 4 + TypeScript 5.9</td><td>Compilación obligatoria antes de correr</td></tr>
+    <tr><td>ORM</td><td>Prisma 6</td><td>DSL propio, genera cliente, requiere <code>prisma generate</code> post-pull</td></tr>
+    <tr><td>BD</td><td>PostgreSQL 17 + PostGIS + pgvector</td><td>Sin cambio — se mantiene</td></tr>
+    <tr><td>Colas</td><td>Redis 7 + BullMQ 5</td><td>BullMQ = dependencia JS-only, no portables</td></tr>
+    <tr><td>Frontend</td><td>React 18 + Vite 6 + Tailwind 4</td><td>Build step obligatorio, node_modules ~300MB</td></tr>
+    <tr><td>Estado</td><td>Zustand 5 + React Query 5 + MUI 5</td><td>Tres librerías para manejar estado + UI</td></tr>
+    <tr><td>Auth</td><td>JWT + CSRF + Passport Google OAuth</td><td>Funciona, pero scattered en 4 middlewares</td></tr>
+    <tr><td>WebSocket</td><td>3 servidores WS separados</td><td>general + alertas + command center</td></tr>
+    <tr><td>Testing</td><td>Jest 29 + Vitest + Playwright</td><td>Tres frameworks, tres configs</td></tr>
+    <tr><td>Infra dev</td><td>Docker Compose</td><td>Requerido para cualquier dev local</td></tr>
+    <tr><td>IA</td><td>OpenAI SDK 6 (FleetMind RAG)</td><td>Se mantiene, cambia solo el cliente</td></tr>
+  </table>
+
+  <div class="callout warn">
+    <strong>Problema real</strong>
+    Para levantar el entorno de desarrollo: instalar Node 20, nvm, Docker Desktop, correr <code>docker compose up</code>, <code>npm install</code> (×2: backend y frontend), <code>prisma generate</code>, compilar TypeScript. Un dev nuevo tarda entre 2 y 4 horas antes de ver algo correr. Eso es coste operativo real, repetido en cada máquina nueva.
+  </div>
+</section>
+
+<!-- 3. STACK NUEVO -->
+<section id="stack-nuevo">
+  <div class="section-label">03</div>
+  <h2>Stack propuesto</h2>
+
+  <table>
+    <tr><th>Capa</th><th>Tecnología</th><th>Motivo</th></tr>
+    <tr><td>Runtime</td><td>Python 3.12</td><td>Instalado en cualquier sistema, sin nvm ni versiones conflictivas</td></tr>
+    <tr><td>Framework</td><td>Flask 3 + <code>flask[async]</code></td><td>WSGI + async parcial via asgiref; sin compilación</td></tr>
+    <tr><td>Servidor</td><td>Gunicorn (prod) / Flask dev server (local)</td><td>Sin Docker, configurable con systemd o supervisor</td></tr>
+    <tr><td>ORM</td><td>SQLAlchemy 2 + Alembic</td><td>Migraciones robustas, battle-tested 20+ años</td></tr>
+    <tr><td>PostGIS</td><td>GeoAlchemy2</td><td>Extensión SQLAlchemy para geometrías espaciales</td></tr>
+    <tr><td>Colas</td><td>Celery 5 + Redis</td><td>Estándar de la industria Python, scheduler incluido (Celery Beat)</td></tr>
+    <tr><td>Frontend</td><td>Jinja2 + CSS plano</td><td>Sin build step, sin node_modules, cero dependencias JS para render</td></tr>
+    <tr><td>Interactividad</td><td>HTMX (opcional)</td><td>Permite requests parciales sin escribir JS complejo</td></tr>
+    <tr><td>Auth</td><td>Flask-Login + Flask-JWT-Extended + Authlib</td><td>Un blueprint de auth, tres módulos con documentación extensa</td></tr>
+    <tr><td>WebSocket</td><td>Flask-SocketIO</td><td>Un servidor unificado, namespace por módulo</td></tr>
+    <tr><td>Testing</td><td>pytest + pytest-flask</td><td>Un framework, una config, fixtures reutilizables</td></tr>
+    <tr><td>Infra dev</td><td>PostgreSQL + Redis directo</td><td>Sin Docker</td></tr>
+    <tr><td>IA</td><td>openai Python SDK</td><td>Mismo proveedor, cliente oficial Python</td></tr>
+  </table>
+
+  <div class="callout">
+    <strong>Nota sobre async</strong>
+    <code>flask[async]</code> instala <code>asgiref</code> y permite definir vistas con <code>async def</code>. Las corrutinas se ejecutan en un thread pool, no en un event loop ASGI real. El throughput async no es comparable a FastAPI/Uvicorn, pero es suficiente para las cargas actuales del sistema y permite migrar código gradualmente.
+  </div>
+</section>
+
+<!-- 4. MÓDULOS -->
+<section id="modulos">
+  <div class="section-label">04</div>
+  <h2>Módulos Python necesarios</h2>
+
+  <h3>Core del framework</h3>
+  <div class="module-list">
+    <span class="badge core">flask</span>
+    <span class="badge core">flask[async]</span>
+    <span class="badge core">gunicorn</span>
+    <span class="badge core">python-dotenv</span>
+    <span class="badge core">asgiref</span>
+  </div>
+
+  <h3>Base de datos y ORM</h3>
+  <div class="module-list">
+    <span class="badge data">sqlalchemy[asyncio]</span>
+    <span class="badge data">alembic</span>
+    <span class="badge data">geoalchemy2</span>
+    <span class="badge data">psycopg2-binary</span>
+    <span class="badge data">pgvector</span>
+  </div>
+
+  <h3>Colas y tareas asíncronas</h3>
+  <div class="module-list">
+    <span class="badge queue">celery[redis]</span>
+    <span class="badge queue">celery[beat]</span>
+    <span class="badge queue">redis</span>
+    <span class="badge queue">flower</span>
+  </div>
+
+  <h3>Autenticación y seguridad</h3>
+  <div class="module-list">
+    <span class="badge auth">flask-login</span>
+    <span class="badge auth">flask-jwt-extended</span>
+    <span class="badge auth">authlib</span>
+    <span class="badge auth">bcrypt</span>
+    <span class="badge auth">flask-wtf</span>
+    <span class="badge auth">flask-limiter</span>
+  </div>
+
+  <h3>WebSocket y tiempo real</h3>
+  <div class="module-list">
+    <span class="badge">flask-socketio</span>
+    <span class="badge">python-socketio</span>
+    <span class="badge">eventlet</span>
+  </div>
+
+  <h3>Validación y serialización</h3>
+  <div class="module-list">
+    <span class="badge">pydantic</span>
+    <span class="badge">marshmallow</span>
+    <span class="badge">marshmallow-sqlalchemy</span>
+  </div>
+
+  <h3>Exportaciones y reportes</h3>
+  <div class="module-list">
+    <span class="badge">reportlab</span>
+    <span class="badge">weasyprint</span>
+    <span class="badge">openpyxl</span>
+    <span class="badge">pillow</span>
+  </div>
+
+  <h3>IA y datos</h3>
+  <div class="module-list">
+    <span class="badge">openai</span>
+    <span class="badge">numpy</span>
+    <span class="badge">pandas</span>
+    <span class="badge">scipy</span>
+    <span class="badge">httpx</span>
+  </div>
+
+  <h3>Observabilidad y logging</h3>
+  <div class="module-list">
+    <span class="badge infra">loguru</span>
+    <span class="badge infra">sentry-sdk[flask]</span>
+    <span class="badge infra">prometheus-flask-exporter</span>
+  </div>
+
+  <h3>Testing</h3>
+  <div class="module-list">
+    <span class="badge infra">pytest</span>
+    <span class="badge infra">pytest-flask</span>
+    <span class="badge infra">pytest-asyncio</span>
+    <span class="badge infra">factory-boy</span>
+    <span class="badge infra">playwright</span>
+  </div>
+</section>
+
+<!-- 5. ESTRUCTURA -->
+<section id="estructura">
+  <div class="section-label">05</div>
+  <h2>Estructura con Blueprints</h2>
+
+  <p>Flask Blueprints son el equivalente directo de los routers de Express. Cada módulo de negocio vive en su propio blueprint: rutas, templates, servicios y tests agrupados por dominio, no por tipo de archivo.</p>
+
+  <pre>dobacksoft/
+├── app/
+│   ├── __init__.py          # create_app() factory
+│   ├── extensions.py        # db, login_manager, jwt, socketio, celery
+│   ├── config.py            # Config, DevelopmentConfig, ProductionConfig
+│   │
+│   ├── blueprints/
+│   │   ├── auth/
+│   │   │   ├── __init__.py
+│   │   │   ├── routes.py    # /login, /logout, /register, /oauth
+│   │   │   ├── services.py
+│   │   │   └── templates/auth/
+│   │   │
+│   │   ├── dashboard/
+│   │   │   ├── routes.py
+│   │   │   ├── services.py
+│   │   │   └── templates/dashboard/
+│   │   │
+│   │   ├── stability/       # Procesador de estabilidad vehicular
+│   │   ├── telemetry/       # Datos CAN/GPS
+│   │   ├── ai/              # FleetMind RAG
+│   │   ├── geofences/
+│   │   ├── operations/
+│   │   ├── reports/         # PDF, Excel, CSV
+│   │   ├── admin/
+│   │   ├── training/        # Submódulo kiosko (JWT propio)
+│   │   └── api/             # REST endpoints para clientes externos
+│   │
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── vehicle.py
+│   │   ├── session.py
+│   │   ├── organization.py  # Multi-tenant
+│   │   ├── alert.py
+│   │   └── ...              # 92 modelos migrados desde Prisma
+│   │
+│   ├── services/            # Lógica de negocio (sin dependencia de Flask)
+│   │   ├── stability_processor.py
+│   │   ├── map_matching.py  # Valhalla client
+│   │   ├── kpi_calculator.py
+│   │   └── alert_service.py
+│   │
+│   ├── workers/             # Tareas Celery
+│   │   ├── __init__.py
+│   │   ├── processing.py    # Equivalente a BullMQ workers
+│   │   ├── ai_worker.py
+│   │   └── beat_schedule.py # Equivalente a cron jobs (9+ jobs)
+│   │
+│   ├── sockets/             # Flask-SocketIO namespaces
+│   │   ├── general.py
+│   │   ├── alerts.py
+│   │   └── command_center.py
+│   │
+│   ├── middleware/
+│   │   ├── require_org.py   # Multi-tenant: equivalente a requireOrg
+│   │   └── rate_limiter.py
+│   │
+│   ├── templates/           # Jinja2 base + shared
+│   │   ├── base.html
+│   │   ├── macros/
+│   │   └── errors/
+│   │
+│   └── static/
+│       ├── css/
+│       │   ├── base.css
+│       │   ├── components.css
+│       │   └── modules/
+│       └── js/              # Mínimo JS, solo donde necesario
+│
+├── migrations/              # Alembic
+├── tests/
+│   ├── conftest.py
+│   ├── unit/
+│   └── integration/
+├── celery_worker.py
+├── requirements.txt
+├── requirements-dev.txt
+├── .env.example
+└── wsgi.py</pre>
+
+  <div class="callout ok">
+    <strong>Ventaja de blueprints sobre el router actual</strong>
+    En Express, las rutas están en <code>routes/</code>, los servicios en <code>services/</code>, los controllers en <code>controllers/</code> — para entender un módulo hay que saltar entre tres directorios. Con blueprints, todo lo relativo a <em>stability</em> vive en <code>blueprints/stability/</code>. Un dev puede entender, modificar y testear ese módulo sin salir de la carpeta.
+  </div>
+</section>
+
+<!-- 6. FASES -->
+<section id="fases">
+  <div class="section-label">06</div>
+  <h2>Fases de migración</h2>
+
+  <p>La migración no puede ser big-bang. Se propone una estrategia por fases que permite tener el sistema corriendo durante la transición.</p>
+
+  <div class="phase">
+    <div class="phase-num">1</div>
+    <div class="phase-body">
+      <h4>Fundaciones</h4>
+      <p>Crear estructura Flask. Configurar SQLAlchemy + Alembic. Migrar los 92 modelos Prisma a SQLAlchemy (puede parcialmente automatizarse). Configurar Celery + Redis. Configurar Flask-SocketIO. Setup de pytest.</p>
+      <p><em>Sin lógica de negocio aún. Solo infraestructura.</em></p>
+    </div>
+  </div>
+
+  <div class="phase">
+    <div class="phase-num">2</div>
+    <div class="phase-body">
+      <h4>Auth y multi-tenant</h4>
+      <p>Migrar sistema de auth: Flask-Login + Flask-JWT-Extended + Authlib (Google OAuth). Migrar middleware <code>require_org</code>. Establecer la regla multi-tenant en Flask (equivalente a <code>req.orgId</code> → <code>g.org_id</code>). Cookies httpOnly + CSRF con Flask-WTF.</p>
+    </div>
+  </div>
+
+  <div class="phase">
+    <div class="phase-num">3</div>
+    <div class="phase-body">
+      <h4>Módulos core</h4>
+      <p>Por orden de importancia de negocio: stability → telemetry → dashboard → operaciones. Cada módulo: migrar servicios, rutas, y templates Jinja2 (reemplazando componentes React). Los workers BullMQ se reescriben como tareas Celery.</p>
+    </div>
+  </div>
+
+  <div class="phase">
+    <div class="phase-num">4</div>
+    <div class="phase-body">
+      <h4>Módulos secundarios</h4>
+      <p>AI/FleetMind, geofences, reportes PDF, exports Excel, admin, training (kiosko con JWT propio). La mayoría son CRUD + lógica de reportería — se migran más rápido.</p>
+    </div>
+  </div>
+
+  <div class="phase">
+    <div class="phase-num">5</div>
+    <div class="phase-body">
+      <h4>QA y cutover</h4>
+      <p>Tests de regresión completos. Playwright E2E contra el nuevo sistema. Validación de datos migrados. Cutover gradual: primero entorno staging, luego producción con rollback plan a Node.js.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- 7. PROS -->
+<section id="pros">
+  <div class="section-label">07</div>
+  <h2>Ventajas del nuevo ecosistema</h2>
+
+  <div class="emphasis">
+    <h3>El argumento más importante: mantenimiento</h3>
+    <p>El stack actual requiere dominar <strong>TypeScript, Express, Prisma DSL, React, Vite, Zustand, React Query, BullMQ, y Docker</strong> para poder tocar cualquier parte del sistema. Un desarrollador Python competente puede entrar al nuevo stack y ser productivo en horas, no semanas.</p>
+    <p><strong>Eso no es un detalle cosmético. Es la diferencia entre un sistema que depende de tres personas específicas y uno que puede mantener cualquier miembro del equipo.</strong></p>
+  </div>
+
+  <h3>7.1 Mantenimiento</h3>
+  <ul>
+    <li><strong>Sin paso de compilación.</strong> TypeScript requiere compilar antes de correr. Python se ejecuta directamente. Cambiar una línea y ver el resultado es inmediato en modo desarrollo.</li>
+    <li><strong>Sin <code>prisma generate</code> post-pull.</strong> SQLAlchemy lee los modelos Python directamente. No hay cliente generado que se desincronice.</li>
+    <li><strong>Blueprints cohesivos.</strong> Todo el código de un módulo en un directorio. Para mantener <em>stability</em>, el desarrollador solo necesita conocer <code>blueprints/stability/</code>.</li>
+    <li><strong>Alembic es predecible.</strong> Las migraciones son Python puro. Se pueden leer, editar y depurar sin DSL propietario. Llevan 15+ años en producción.</li>
+    <li><strong>Un stack de testing.</strong> pytest reemplaza Jest + Vitest. Una herramienta, una configuración, fixtures reutilizables entre módulos.</li>
+    <li><strong>Logs directos.</strong> Winston en Node requiere configuración para salida legible en dev. Loguru en Python tiene output formateado por defecto, sin configuración.</li>
+    <li><strong>Sin file hell.</strong> Muchos menos archivos y estructura más organizada.</li>
+  </ul>
+
+  <h3>7.2 Developer Experience</h3>
+  <ul>
+    <li><strong>Sin Docker para desarrollo.</strong> Instalar PostgreSQL y Redis directamente toma 10 minutos. Un dev nuevo levanta el entorno con <code>pip install -r requirements.txt && flask run</code>.</li>
+    <li><strong>Sin node_modules.</strong> El directorio <code>node_modules</code> del stack actual pesa ~300MB y contiene miles de archivos. Un virtualenv Python es minúsculo en comparación.</li>
+    <li><strong>Sin Vite, sin build del frontend.</strong> Las templates Jinja2 se sirven directamente. Editar un template se ve reflejado en el navegador al recargar, sin pipeline de build.</li>
+    <li><strong>Tipos opcionales pero disponibles.</strong> Python type hints con mypy ofrecen seguridad de tipos sin la rigidez de TypeScript compilado.</li>
+    <li><strong>Ecosistema de datos nativo.</strong> Para análisis vehicular, NumPy/SciPy/Pandas son superiores a cualquier equivalente JS. Ya no hay que traducir algoritmos de Python a TypeScript.</li>
+    <li><strong>Celery Beat como cron.</strong> Los 9+ cron jobs actuales se definen en un archivo Python. Sin configuraciones de node-cron dispersas.</li>
+  </ul>
+
+  <h3>7.3 Operaciones y despliegue</h3>
+  <ul>
+    <li><strong>Gunicorn como servidor de producción</strong> está en producción en millones de servidores. Se configura con un archivo de texto. Sin Dockerfile, sin docker-compose, sin imágenes que buildear.</li>
+    <li><strong>systemd nativo.</strong> Un servicio systemd para Flask y otro para Celery es todo lo que se necesita en producción. Restart automático, logs en journald, sin overhead de contenedores.</li>
+    <li><strong>Menor superficie de ataque.</strong> Menos dependencias = menos vectores de vulnerabilidad. npm tiene historial de supply chain attacks; pip también tiene riesgos, pero el ecosistema es más pequeño.</li>
+    <li><strong>Requirements deterministas.</strong> <code>pip freeze > requirements.txt</code> produce un snapshot exacto y reproducible del entorno.</li>
+    <li><strong>Flask-SocketIO unificado.</strong> Un servidor SocketIO con namespaces reemplaza los tres servidores WebSocket actuales. Menos procesos, menos puertos, menos complejidad.</li>
+  </ul>
+</section>
+
+<!-- 8. RIESGOS DE TRADUCCIÓN -->
+<section id="cons">
+  <div class="section-label">08</div>
+  <h2>Riesgos de traducción técnica</h2>
+
+  <p>Migrar no es copiar código. Cada capa del sistema actual tiene un equivalente en Python, pero los equivalentes no son idénticos — tienen semánticas distintas, modelos mentales distintos, y comportamientos en edge cases que divergen. Esos puntos de fricción son los riesgos reales de este proceso.</p>
+
+  <h3>Modelos de datos: Prisma DSL → SQLAlchemy</h3>
+  <p>Prisma define el schema en su propio lenguaje declarativo (<code>.prisma</code>). SQLAlchemy lo define en clases Python. No existe una herramienta de conversión automática confiable para los 92 modelos del sistema — la migración es manual y requiere verificar cada tipo de dato, cada relación y cada índice.</p>
+  <p>Los casos más delicados son los tipos espaciales de PostGIS (geometrías, puntos GPS) y los vectores de pgvector (embeddings de FleetMind). GeoAlchemy2 y la extensión pgvector para SQLAlchemy los soportan, pero la sintaxis de las queries cambia y hay que revalidar que los resultados sean equivalentes.</p>
+
+  <div class="callout warn">
+    <strong>Riesgo concreto</strong>
+    Un tipo <code>Geometry(Point, srid=4326)</code> en GeoAlchemy2 no se comporta exactamente igual que el tipo <code>geometry</code> de Prisma en todas las operaciones de PostGIS. Cada query espacial debe probarse contra datos reales antes de considerar el módulo migrado.
+  </div>
+
+  <h3>Colas de trabajo: BullMQ → Celery</h3>
+  <p>BullMQ (JavaScript) y Celery (Python) hacen lo mismo a alto nivel — ejecutar tareas en background con Redis como broker — pero difieren en cómo manejan reintentos, prioridades, estado de jobs y backoff exponencial. Un worker de BullMQ que reintenta 5 veces con backoff personalizado no se traduce directamente a una tarea Celery: hay que entender la semántica de cada configuración y reescribirla explícitamente.</p>
+  <p>Los 9+ cron jobs actuales pasan a Celery Beat, que funciona como un scheduler interno. El cambio de paradigma es menor, pero cada job debe revalidarse en staging antes del cutover.</p>
+
+  <h3>Modelo async: Event Loop → Thread Pool</h3>
+  <p>Node.js es no-bloqueante por diseño: un solo proceso maneja miles de conexiones concurrentes sin bloquear. El modelo mental es el de un event loop que nunca espera — si una operación tarda, cede el control a otra.</p>
+  <p><code>flask[async]</code> simula esto con un thread pool. Permite escribir <code>async def</code> en las vistas, pero internamente cada corrutina corre en un hilo separado — el modelo mental es distinto y el comportamiento bajo carga alta también. Para las cargas actuales del sistema esto no es un problema práctico, pero es una diferencia que quien mantenga el código debe entender para no asumir comportamientos que no existen.</p>
+
+  <h3>Frontend: React SPA → Jinja2 + servidor</h3>
+  <p>React es una aplicación que vive en el navegador. Cuando el usuario interactúa, el estado cambia y la UI se actualiza sin recargar la página — el servidor solo provee datos. Jinja2 es el opuesto: el servidor genera HTML completo y lo envía. Cada interacción que requiera actualización parcial necesita una recarga o el uso de HTMX para simular el comportamiento reactivo.</p>
+  <p>En la práctica, la UI actual no hace uso extremo de la reactividad de React. La mayoría de las pantallas son vistas de datos tabulares, gráficas y mapas que se cargan una vez por navegación — un patrón que Jinja2 replica sin fricción. Los casos que realmente requieren actualización parcial en tiempo real (alertas WebSocket, estado de procesamiento) son acotados y manejables con HTMX o eventos de SocketIO directos. La pérdida de reactividad en este sistema concreto es menor de lo que la comparación genérica React vs. Jinja sugiere.</p>
+
+  <h3>WebSockets: 3 servidores → Flask-SocketIO namespaces</h3>
+  <p>El sistema actual tiene tres servidores WebSocket separados (general, alertas, command center), cada uno con su ciclo de vida propio. Flask-SocketIO los unifica en un solo servidor con namespaces. La consolidación simplifica el deploy, pero los eventos y su semántica deben re-mapearse — un cliente que escucha <code>/alerts</code> en el servidor actual no se conecta igual a un namespace de SocketIO.</p>
+
+  <h3>Type safety: compilación → runtime</h3>
+  <p>TypeScript detecta errores de tipos antes de ejecutar el código — si pasás un string donde se espera un número, el compilador lo rechaza. Python detecta esos errores en runtime, cuando el código ya está corriendo. <code>mypy</code> agrega análisis estático de tipos a Python, pero es opcional y su cobertura depende de cuántos type hints se escriban. La transición implica aceptar que parte de la seguridad de tipos que hoy es automática pasa a depender de la disciplina del equipo y de los tests.</p>
+
+  <h3>Tests: Jest + Vitest → pytest</h3>
+  <p>Toda la suite de tests actual está escrita en JavaScript para Jest (backend) y Vitest (frontend). No hay conversión automática — cada test debe reescribirse en pytest. Los tests E2E de Playwright son los únicos que sobreviven sin reescritura total, porque prueban el navegador, no el lenguaje — aunque sí requieren actualizar los selectores porque los componentes React desaparecen y el HTML generado por Jinja tendrá una estructura diferente.</p>
+</section>
+
+<!-- 9. DECISIÓN -->
+<section id="decision">
+  <div class="section-label">09</div>
+  <h2>Tabla de decisión</h2>
+
+  <table>
+    <tr>
+      <th>Criterio</th>
+      <th>Stack actual (Node.js)</th>
+      <th>Stack propuesto (Flask)</th>
+      <th>Ganador</th>
+    </tr>
+    <tr>
+      <td>Onboarding de nuevos devs</td>
+      <td>2–4 horas solo para levantar entorno</td>
+      <td>15–30 minutos</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Tiempo de ciclo (cambio → ver resultado)</td>
+      <td>Compilar TypeScript + hot reload</td>
+      <td>Guardar y recargar navegador</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Mantenimiento de modelos</td>
+      <td>Prisma DSL + generate</td>
+      <td>Python puro + Alembic</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Análisis de datos / algoritmos</td>
+      <td>JS (limitado)</td>
+      <td>NumPy/SciPy/Pandas</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Throughput async bajo carga alta</td>
+      <td>Event loop Node.js (excelente)</td>
+      <td>Thread pool asgiref (moderado)</td>
+      <td>Node.js ✓</td>
+    </tr>
+    <tr>
+      <td>Reactividad de UI</td>
+      <td>React SPA (excelente)</td>
+      <td>Jinja + HTMX (buena)</td>
+      <td>Node.js ✓</td>
+    </tr>
+    <tr>
+      <td>Dependencias de desarrollo</td>
+      <td>Node, Docker, nvm, npm</td>
+      <td>Python, pip</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Tamaño del ecosistema</td>
+      <td>npm (más grande)</td>
+      <td>PyPI (más maduro)</td>
+      <td>Empate</td>
+    </tr>
+    <tr>
+      <td>Deploy de producción</td>
+      <td>Docker Compose</td>
+      <td>Gunicorn + systemd</td>
+      <td>Flask ✓ (más simple)</td>
+    </tr>
+    <tr>
+      <td>Testing unificado</td>
+      <td>Jest + Vitest + Playwright</td>
+      <td>pytest + Playwright</td>
+      <td>Flask ✓</td>
+    </tr>
+    <tr>
+      <td>Type safety</td>
+      <td>TypeScript (estricto en compilación)</td>
+      <td>Python type hints (opcional)</td>
+      <td>Node.js ✓</td>
+    </tr>
+  </table>
+
+  <p><strong>Resultado:</strong> Flask gana en 8 de 11 criterios. Las ventajas de Node.js son reales pero están concentradas en throughput y UI reactiva — dos áreas mitigables con HTMX y Celery respectivamente.</p>
+</section>
+
+<!-- 10. CONCLUSIÓN -->
+<section id="conclusion">
+  <div class="section-label">10</div>
+  <h2>Conclusión</h2>
+
+  <p>Node.js con Express es más rápido en escenarios de alta concurrencia y React produce interfaces más reactivas que Jinja. Ambas afirmaciones son objetivamente ciertas — pero la segunda requiere un matiz: la UI actual no explota la reactividad de React de forma extrema. La mayoría de las vistas son renderizados de datos tabulares, gráficas y mapas que se cargan una vez por navegación. Eso es fácilmente replicable con Jinja2 y HTMX para las partes que necesiten actualización parcial. La brecha real entre React y Jinja en este sistema concreto es mucho menor de lo que sugiere la comparación abstracta. La pregunta es si las ventajas del stack actual justifican su costo técnico: compilación obligatoria, un ORM con DSL propio, tres frameworks de testing distintos, un sistema de módulos de frontend separado del backend, y Docker como requisito para correr cualquier cosa localmente.</p>
+
+  <p>Flask invierte esa ecuación. Pierde en throughput puro y en reactividad de UI, pero elimina por completo la capa de herramientas que no pertenece al dominio del negocio. No hay paso de compilación. No hay cliente generado que se desincroniza. No hay <code>node_modules</code>. Las templates viven junto al código que las sirve. Las migraciones son Python puro, legibles y editables sin documentación externa.</p>
+
+  <div class="emphasis">
+    <h3>El argumento técnico central</h3>
+    <p>El stack actual resuelve dos problemas reales: concurrencia alta y UI reactiva. El resto de su complejidad — TypeScript, Prisma DSL, Vite, BullMQ — es accidental: existe porque el ecosistema JavaScript la arrastra, no porque el dominio del sistema lo requiera.</p>
+    <p><strong>Python + Flask resuelve el mismo dominio con menos capas de abstracción, menos herramientas, y un ecosistema de análisis de datos nativo que el stack actual no puede igualar.</strong></p>
+  </div>
+
+  <p>Los riesgos de traducción descritos en la sección anterior son reales y deben gestionarse con rigor — especialmente los tipos espaciales PostGIS, la semántica de Celery, y la pérdida de reactividad en frontend. Pero son riesgos acotados y localizables: cada uno tiene un punto de validación claro y un criterio de aceptación definible.</p>
+
+  <div class="callout ok">
+    <strong>Próximos pasos recomendados</strong>
+    <ol style="margin-top: 8px; padding-left: 20px; font-size: 14px;">
+      <li>Spike acotado: migrar el blueprint <em>auth</em> completo. Es el módulo más representativo en complejidad de traducción (JWT, CSRF, OAuth) y el más aislado del resto.</li>
+      <li>Validar las queries espaciales PostGIS con GeoAlchemy2 contra datos reales antes de migrar los módulos de estabilidad y telemetría.</li>
+      <li>Definir criterio de rollback: si los modelos SQLAlchemy no cubren el 80% del schema al cierre de la fase de fundaciones, evaluar continuar en Node.js.</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <span>DobackSoft V3 — Documento técnico interno</span>
+  <span>Abril 2026 · v1.0 · Propuesta de migración</span>
+</footer>
+
+</body>
+</html>

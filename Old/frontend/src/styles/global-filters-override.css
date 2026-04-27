@@ -1,0 +1,153 @@
+/* 
+  DOBACKSOFT - Global Filters Bar
+  Sistema de diseño: Command-center profesional
+  Versión: 3.0
+*/
+
+/* === LAYOUT BASE === */
+.global-filters-bar {
+  --fb-height: 32px;
+  --fb-border: rgba(0, 0, 0, 0.15);
+  --fb-focus: #1e3a8a;
+  
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #fff;
+  border-bottom: 1px solid var(--fb-border);
+  min-height: var(--fb-height);
+  width: 100%;
+}
+
+/* === INPUTS COMPACTOS === */
+.global-filters-bar .MuiFormControl-root {
+  margin: 0;
+  padding: 0;
+}
+
+.global-filters-bar .MuiOutlinedInput-root {
+  height: var(--fb-height);
+  min-height: var(--fb-height);
+  background: #fff;
+  margin: 0;
+  padding: 0;
+}
+
+.global-filters-bar .MuiOutlinedInput-input {
+  padding: 2px 8px;
+  height: var(--fb-height);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1e3a8a;
+  box-sizing: border-box;
+}
+
+/* === SELECTS === */
+.global-filters-bar .MuiSelect-select {
+  padding: 2px 32px 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1e3a8a;
+  min-height: 24px;
+  height: 24px;
+  box-sizing: border-box;
+}
+
+.global-filters-bar .MuiSelect-icon {
+  color: var(--fb-focus);
+  right: 8px;
+}
+
+/* === AUTOCOMPLETE === */
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root {
+  height: var(--fb-height);
+  min-height: var(--fb-height);
+  padding: 0;
+}
+
+.global-filters-bar .MuiAutocomplete-input {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1e3a8a;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Chips: texto simple, sin fondo azul */
+.global-filters-bar .MuiChip-root {
+  height: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: transparent;
+  color: #1e3a8a;
+  border: none;
+}
+
+/* === BORDES === */
+.global-filters-bar .MuiOutlinedInput-notchedOutline,
+.global-filters-bar fieldset {
+  border-color: var(--fb-border);
+  border-width: 1px;
+  height: auto;
+}
+
+.global-filters-bar .MuiFormControl-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+.global-filters-bar .Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--fb-focus);
+  border-width: 1px;
+}
+
+/* === ICONOS === */
+.global-filters-bar .MuiSvgIcon-root {
+  color: var(--fb-focus);
+  font-size: 1.1rem;
+}
+
+/* === POPPERS Y DROPDOWNS === */
+.global-filters-bar .MuiAutocomplete-popper,
+.global-filters-bar .MuiPopover-root,
+.global-filters-bar .MuiMenu-paper,
+.global-filters-bar .MuiPickersPopper-paper {
+  z-index: 10000;
+}
+
+.global-filters-bar .MuiAutocomplete-paper {
+  max-height: 70vh;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.global-filters-bar .MuiAutocomplete-option {
+  font-size: 0.75rem;
+  padding: 8px 12px;
+  color: #000;
+}
+
+.global-filters-bar .MuiAutocomplete-option[aria-selected="true"],
+.global-filters-bar .MuiAutocomplete-option.Mui-focused {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* === UTILIDADES === */
+.global-filters-bar .MuiFormHelperText-root {
+  display: none;
+}
+
+/* Scrollbar neutra en dropdowns */
+.global-filters-bar ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.global-filters-bar ::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.global-filters-bar ::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
