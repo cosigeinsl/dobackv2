@@ -134,7 +134,7 @@ Auditoría 11-abr — pipeline parcialmente parado:
 | 2 | Validación GPS satélites en RobustGpsParser | Backend |
 | 3 | Tests unitarios con valores físicos conocidos (g↔m/s², °↔rad) | Backend |
 | 4 | UPDATE SQL retroactivo: `accmag = accmag/100 WHERE accmag > 100` | DBA |
-| 5 | UPDATE GPS: `satellites = NULL WHERE satellites > 32 OR < 0` | DBA |
+| 5 | UPDATE GPS: `satellites = NULL WHERE satellites > 32 OR satellites < 0` | DBA |
 | 6 | Reproceso de sesiones afectadas (recálculo SI + eventos) | Backend |
 | 7 | Notificar a CMadrid sobre la corrección histórica | Operaciones |
 
@@ -162,7 +162,7 @@ Por orden de impacto sobre el cliente:
 | Vehículos transmitiendo en últimas 24 h | `monitor_vehiculos.sh` | 6/8 (excluyendo taller) |
 | `accmag` con escala correcta | `% rows WHERE accmag BETWEEN 0 AND 20` | > 99 % tras reproceso |
 | GPS válidos | `% rows WHERE satellites BETWEEN 0 AND 32` | 100 % tras fix parser |
-| Cola BullMQ con jobs en backlog | Redis `LLEN bull:ingest` | 0 (procesando al día) |
+| Cola BullMQ con jobs en backlog | Redis `LLEN bull:ingestion:wait` (ver namespace en `docs/RUNBOOK.md`) | 0 (procesando al día) |
 | Sesiones procesadas / sesiones subidas | comparar `ls VPS` vs `Session.count` | ratio 1:1 |
 
 ---
