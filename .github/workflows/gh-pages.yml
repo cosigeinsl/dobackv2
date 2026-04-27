@@ -71,7 +71,7 @@ jobs:
           find _deploy -type f | head -20
 
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _deploy/
       - id: deployment
